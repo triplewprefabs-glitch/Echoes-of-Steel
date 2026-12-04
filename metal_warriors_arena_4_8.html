@@ -2496,7 +2496,7 @@
         if (lSpec.id === 'serra_circular_braco') {
           if (state.leftCooldownTimer > 0) return;
           state.leftCooldownTimer = Math.max(lSpec.cooldown, 1.5);
-          leftArmAction = { kind: 'saw_drill', elapsed: 0, duration: 1.48, hitTimes: {}, sparkCooldown: 0, facing: state.facing };
+          leftArmAction = { kind: 'saw_drill', elapsed: 0, duration: 1.48, hitTimes: {}, sparkCooldown: 0, facing: state.facing, baseArmX: playerPivots.armL ? playerPivots.armL.position.x : 0 };
           return;
         }
 
@@ -4875,7 +4875,10 @@
           var thrust = Math.min(1, a.elapsed / 0.16);
           var retract = a.elapsed > 1.0 ? Math.min(1, (a.elapsed - 1.0) / 0.42) : 0;
           var thrustOffset = a.elapsed <= 1.0 ? thrust : 1 - retract;
-          if (arm) arm.rotation.z = aimPitchAngle + (a.elapsed > 1.0 ? 0.92 * retract : -0.10 * thrustOffset);
+          if (arm) {
+            arm.rotation.z = aimPitchAngle + (a.elapsed > 1.0 ? 0.92 * retract : -0.10 * thrustOffset);
+            arm.position.x = a.baseArmX + (isTankAction ? 0.20 : (isSpiderAction ? 0.14 : 0.27)) * thrustOffset;
+          }
           if (elbow) { elbow.rotation.z = -0.08 + 0.18 * retract; elbow.rotation.x += 31 * dt; }
           if (body) body.rotation.z = (isTankAction ? -0.055 : 0.075) * (a.elapsed <= 1.0 ? thrustOffset : (1 - retract));
           if (head) head.rotation.z = -0.06 * thrustOffset + 0.10 * retract;
@@ -4919,7 +4922,7 @@
           if (a.elapsed >= a.duration) { disposeNodeTree(a.trail); a.trail = null; }
         }
         if (a.elapsed >= a.duration) {
-          if (arm) arm.rotation.z = aimPitchAngle;
+          if (arm) { arm.rotation.z = aimPitchAngle; if (a.kind === 'saw_drill') arm.position.x = a.baseArmX; }
           if (elbow) { elbow.rotation.z = 0; elbow.rotation.x = 0; }
           if (body) body.rotation.z = 0;
           if (head) head.rotation.z = 0;
