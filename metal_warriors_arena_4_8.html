@@ -1441,10 +1441,11 @@
                 mesh.checkCollisions = false;
                 if (mesh.material) {
                   var ghostMat = mesh.material.clone('clone_mat_' + Math.random());
-                  ghostMat.alpha = 0.94;
+                  ghostMat.alpha = 1.0;
                   if (ghostMat.diffuseColor && mesh.material.diffuseColor) ghostMat.diffuseColor.copyFrom(mesh.material.diffuseColor);
                   if (ghostMat.emissiveColor && mesh.material.emissiveColor) ghostMat.emissiveColor.copyFrom(mesh.material.emissiveColor);
-                  ghostMat.transparencyMode = B.Material.MATERIAL_ALPHABLEND;
+                  ghostMat.transparencyMode = B.Material.MATERIAL_OPAQUE;
+                  ghostMat.alphaMode = B.Engine.ALPHA_DISABLE;
                   ghostMat.disableLighting = false;
                   mesh.material = ghostMat;
                 }
@@ -1464,8 +1465,11 @@
           grp.getChildMeshes(false).forEach(function(mesh) {
             if (mesh.material && mesh.material.clone) {
               var exactMat = mesh.material.clone('holo_exact_' + Math.random());
-              exactMat.alpha = Math.min(exactMat.alpha || 1, 0.94);
-              exactMat.transparencyMode = B.Material.MATERIAL_ALPHABLEND;
+              exactMat.alpha = 1.0;
+              exactMat.transparencyMode = B.Material.MATERIAL_OPAQUE;
+              exactMat.alphaMode = B.Engine.ALPHA_DISABLE;
+              if (mesh.material.diffuseColor && exactMat.diffuseColor) exactMat.diffuseColor.copyFrom(mesh.material.diffuseColor);
+              if (mesh.material.emissiveColor && exactMat.emissiveColor) exactMat.emissiveColor.copyFrom(mesh.material.emissiveColor);
               mesh.material = exactMat;
             }
             mesh.isPickable = false; mesh.checkCollisions = false;
@@ -1753,7 +1757,7 @@
         grappleState = {
           phase: 'shooting', x: hookX, y: hookY, startX: hookX, startY: hookY,
           vx: 0, vy: 25.0, maxDist: 14.0, velvet: true,
-          activeTimer: 10.0, swayTime: 0, anchorX: hookX, anchorY: hookY,
+          activeTimer: 10.0, swayTime: 0, anchorX: hookX, anchorY: hookY, originalFacing: state.facing,
           nodes: nodes, anchorType: null, anchorCol: null, anchorSide: 0,
           whipTimer: 0, lineMesh: createGrappleLineMesh(nodes)
         };
@@ -2517,7 +2521,14 @@
 
         if (lSpec.id === 'arpao_tracao') {
           // Um toque em K dispara; a fase ativa não depende de manter K pressionado.
-          if (!grappleState && state.leftCooldownTimer <= 0) startGrappleArm();
+          if (grappleState) {
+            cancelGrappleArm(false);
+            state.leftCooldownTimer = 15.0;
+            playerVel.x = 0; playerVel.y = -1.5;
+            if (playerBodySpinGroup) { playerBodySpinGroup.rotation.y = state.facing >= 0 ? 0 : Math.PI; playerBodySpinGroup.rotation.z = 0; }
+            playSynth('grapple_latch');
+            toast('Arpão solto! Recarga de 15 segundos.');
+          } else if (state.leftCooldownTimer <= 0) startGrappleArm();
           return;
         }
 
@@ -4236,7 +4247,7 @@
           return { x: wx / lenW, y: wy / lenW };
         }
         if (state.spiderAttached && state.spiderSurface === 'ceiling') {
-          var cx = ax;
+          var cx = -ax;
           var cy = -Math.max(0.18, Math.abs(ay));
           var lenC = Math.hypot(cx, cy) || 1;
           return { x: cx / lenC, y: cy / lenC };
@@ -4538,8 +4549,21 @@
                 }
               });
               if (!stillUnderCeil) {
-                // Não solta automaticamente ao fim da superfície.
-                playerVel.x = 0;
+                // Transição contínua do teto para uma parede contígua.
+                var edgeWall = null, edgeSide = 0;
+                spiderClimbZones.forEach(function (wz) {
+                  if (isDoorPassable(wz)) return;
+                  var verticalMatch = playerPos.y + SPIDER_HALF_HEIGHT >= wz.minY - 0.35 && playerPos.y <= wz.maxY + 0.55;
+                  if (!verticalMatch) return;
+                  if (moveX > 0 && Math.abs(wz.minX - playerPos.x) <= 0.9) { edgeWall = wz; edgeSide = 1; }
+                  else if (moveX < 0 && Math.abs(wz.maxX - playerPos.x) <= 0.9) { edgeWall = wz; edgeSide = -1; }
+                });
+                if (edgeWall) {
+                  state.spiderSurface = 'wall'; state.spiderWallSide = edgeSide;
+                  playerPos.y = Math.max(edgeWall.minY + SPIDER_HALF_HEIGHT * 0.35, Math.min(edgeWall.maxY - SPIDER_HALF_HEIGHT * 0.35, playerPos.y));
+                  snapSpiderToSurface('wall', edgeWall, edgeSide);
+                  playerVel.x = 0; playerVel.y = moveX * climbSpeed;
+                } else { playerVel.x = 0; playerVel.y = 0; }
               }
             }
           }
@@ -4759,7 +4783,12 @@
           playerPos.z = 0;
           playerGroup.position.set(playerPos.x, playerPos.y, 0);
           if (playerBodySpinGroup) {
-            playerBodySpinGroup.rotation.y = state.facing >= 0 ? 0 : Math.PI;
+            if (grappleState && grappleState.velvet) {
+              playerBodySpinGroup.rotation.y = Math.PI * 0.5;
+              playerBodySpinGroup.rotation.z = Math.sin(grappleState.swayTime * 2.8) * 0.035;
+            } else {
+              playerBodySpinGroup.rotation.y = state.facing >= 0 ? 0 : Math.PI;
+            }
             if (isSpider && state.spiderAttached) {
               if (state.spiderSurface === 'wall') {
                 playerBodySpinGroup.rotation.z = (state.spiderWallSide || 1) * (Math.PI * 0.5);
@@ -5100,7 +5129,7 @@
               var jumpHeldForVelvet = !!(keys['Space'] || touchInput.jump);
               if (g.activeTimer <= 0) {
                 cancelGrappleArm(false);
-                state.leftCooldownTimer = 25.0;
+                state.leftCooldownTimer = 15.0;
                 if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = 0;
                 playerVel.x = 0; playerVel.y = -1.5;
               } else if (jumpHeldForVelvet) {
