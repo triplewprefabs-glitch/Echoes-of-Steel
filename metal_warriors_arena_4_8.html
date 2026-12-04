@@ -389,7 +389,7 @@
           <label class="field-label">Equipe (Aliado=Vermelho, Inimigo=Azul, Neutro=Cinza)</label>
           <div class="team-grid">
             <button class="team-choice active" data-team="ally" style="border-color:#ef4444;">Aliado (Vermelho)</button>
-            <button class="team-choice" data-team="enemy" style="border-color:#3b82f6;">Inimigo (Azul)</button>
+            <button class="team-choice" data-team="enemy" style="border-color:#10264d;">Inimigo (Azul-marinho)</button>
             <button class="team-choice" data-team="neutral" style="border-color:#64748b;">Neutro (Cinza)</button>
           </div>
         </div>
@@ -421,7 +421,7 @@
         </div>
 
         <div id="box-drill" class="hidden">
-          <label class="field-label" style="color:#fcd34d;">Armamento Inferior / Broca (Mech Aéreo — 100 Dano)</label>
+          <label class="field-label" style="color:#fcd34d;">Armamento Inferior / Broca (Mech Aéreo — 150 Dano)</label>
           <select id="sel-drill" class="field-select"></select>
         </div>
 
@@ -537,7 +537,7 @@
 
       var TEAM_COLORS = {
         ally:    { accent: '#ef4444', glow: '#f87171', label: 'Aliado', css: '#ef4444', staticCol: '#fca5a5' },
-        enemy:   { accent: '#2563eb', glow: '#60a5fa', label: 'Inimigo', css: '#2563eb', staticCol: '#93c5fd' },
+        enemy:   { accent: '#10264d', glow: '#3b82f6', label: 'Inimigo', css: '#10264d', staticCol: '#93c5fd' },
         neutral: { accent: '#64748b', glow: '#94a3b8', label: 'Neutro', css: '#64748b', staticCol: '#cbd5e1' }
       };
 
@@ -1006,12 +1006,12 @@
         var floorMain = { minX: -22, maxX: 150, minY: -2.4, maxY: 0, minZ: -8.0, maxZ: 8.0, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false };
         // Alturas do cenário expressas em múltiplos da altura do mech-tanque (3,04 unidades).
         var plat1 = { minX: -3.6, maxX: 2.6, minY: TANK_REFERENCE_HEIGHT * 0.8223684, maxY: TANK_REFERENCE_HEIGHT * 0.9703947, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var plat2 = { minX: 1.6, maxX: 7.2, minY: TANK_REFERENCE_HEIGHT * 1.6282895, maxY: TANK_REFERENCE_HEIGHT * 1.7763158, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
+        // plat2 removida para garantir folga vertical suficiente entre níveis.
         var platUpper = { minX: -1.5, maxX: 5.5, minY: TANK_REFERENCE_HEIGHT * 2.5, maxY: TANK_REFERENCE_HEIGHT * 2.6480263, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
         var plat3 = { minX: 10.6, maxX: 16.4, minY: TANK_REFERENCE_HEIGHT * 1.0855263, maxY: TANK_REFERENCE_HEIGHT * 1.2335526, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var plat4 = { minX: 11.4, maxX: 15.8, minY: TANK_REFERENCE_HEIGHT * 2.1381579, maxY: TANK_REFERENCE_HEIGHT * 2.2861842, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        colliders.push(floorMain, plat1, plat2, platUpper, plat3, plat4);
-        platformZones.push(plat1, plat2, platUpper, plat3, plat4);
+        // plat4 removida: estava próxima demais da plat3 no eixo Y.
+        colliders.push(floorMain, plat1, platUpper, plat3);
+        platformZones.push(plat1, platUpper, plat3);
 
         // Parede sólida antiga em X≈8 removida: bloqueava a rota principal sem abertura visível.
         var ceil = { minX: 7.8, maxX: 16.5, minY: TANK_REFERENCE_HEIGHT * 3.5197368, maxY: TANK_REFERENCE_HEIGHT * 3.75, minZ: -5.5, maxZ: 5.5, isSolidBox: true, isWall: false, isCeiling: true, isDoor: false };
@@ -2456,8 +2456,8 @@
         if (state.bodyType === 'flyer') {
           if (state.drillCooldownTimer > 0 || state.drillActiveTimer > 0) return;
           var dSpec = CATALOG.drills.find(function (d) { return d.id === state.drillId; }) || CATALOG.drills[0];
-          state.drillActiveTimer = 0.52;
-          state.drillCooldownTimer = 1.25;
+          state.drillActiveTimer = 0.78;
+          state.drillCooldownTimer = 1.45;
           state.drillHitIds = [];
           if (dSpec.id === 'under_claw') {
             state.underClawGrabTimer = 0.42;
@@ -2465,11 +2465,11 @@
             playerVel.y = -11.5;
             playerVel.x = state.facing * 4.5;
           } else {
-            playerVel.y = -dSpec.diveSpeed;
-            playerVel.x = state.facing * 7.8;
+            playerVel.y = -Math.max(22.0, dSpec.diveSpeed);
+            playerVel.x = 0;
           }
           playSynth('drill_dive');
-          toast('Ataque com ' + dSpec.name + ' (100 Dano)!');
+          toast('Mergulho vertical com ' + dSpec.name + ' (150 Dano)!');
           return;
         }
 
@@ -3414,6 +3414,17 @@
         return wrapper;
       }
 
+      // Ajusta a geometria pelo bounding box real: o ponto mais baixo fica em Y=0.
+      function alignUnitGeometryToGround(node) {
+        if (!node || !node.getHierarchyBoundingVectors) return;
+        node.position.z = 0;
+        node.position.y = 0;
+        node.computeWorldMatrix(true);
+        var bounds = node.getHierarchyBoundingVectors(true);
+        if (bounds && bounds.min && isFinite(bounds.min.y)) node.position.y -= bounds.min.y;
+        node.computeWorldMatrix(true);
+      }
+
       function buildProceduralUnit(resetClassHp) {
         state.maxHp = CLASS_MAX_HP[state.bodyType] || 450;
 
@@ -3484,7 +3495,7 @@
           });
           mechBuilt.group.parent = playerBodySpinGroup;
           mechBuilt.group.scaling.setAll(2.0);
-          mechBuilt.group.position.y = 1.75;
+          alignUnitGeometryToGround(mechBuilt.group);
           playerPivots.legL = mechBuilt.refs.legL;
           playerPivots.legR = mechBuilt.refs.legR;
           playerPivots.kneeL = mechBuilt.refs.kneeL;
@@ -4096,14 +4107,16 @@
               noArms: false
             });
             builtEnemyMech.group.parent = grp;
-            var hostileBlueMat = createSimpleColorMat('hostile_blue_' + idx, '#2563eb', 1, '#60a5fa');
+            var hostileBlueArmor = createSimpleColorMat('hostile_blue_armor_' + idx, '#10264d', 1, '#1e3a68');
+            var hostileBlueGlow = createSimpleColorMat('hostile_blue_glow_' + idx, '#2563eb', 1, '#3b82f6');
             if (tTeam === 'enemy') {
               builtEnemyMech.group.getChildMeshes().forEach(function (part) {
-                if (part.material === mats.teamAccent || part.material === mats.teamGlow) part.material = hostileBlueMat;
+                if (part.material === mats.teamAccent) part.material = hostileBlueArmor;
+                else if (part.material === mats.teamGlow) part.material = hostileBlueGlow;
               });
             }
             builtEnemyMech.group.scaling.setAll(isWarTank ? 1.25 : 2.0);
-            builtEnemyMech.group.position.y = isWarTank ? 0.72 : 1.75;
+            alignUnitGeometryToGround(builtEnemyMech.group);
             legL = builtEnemyMech.refs.legL;
             legR = builtEnemyMech.refs.legR;
             enemyArmR = builtEnemyMech.refs.armR;
@@ -4131,7 +4144,7 @@
           var tX = customX != null ? customX : defaultX;
           var tY = customY != null ? customY : defaultY;
           var tZ = 0;
-          grp.position.set(tX, tY, tZ);
+          grp.position.set(tX, tY, 0);
           mesh = grp;
         }
 
@@ -4550,10 +4563,16 @@
 
           // Mech aéreo: voo estável e ilimitado, com controle vertical amortecido.
           if (state.bodyType === 'flyer') {
-            state.onGround = false;
-            playerVel.y = moveY * 3.2;
-            playerPos.y = Math.max(1.0, playerPos.y + playerVel.y * dt);
             state.flightFuel = state.maxFlightFuel;
+            if (state.drillActiveTimer > 0) {
+              state.onGround = false;
+              playerVel.x = 0;
+              playerVel.y = Math.max(-28.0, playerVel.y - 28.0 * dt);
+            } else {
+              state.onGround = false;
+              playerVel.y = moveY * 3.2;
+              playerPos.y = Math.max(1.0, playerPos.y + playerVel.y * dt);
+            }
           }
 
           // Bípede possui propulsão aérea temporária de 10 segundos.
@@ -4694,15 +4713,13 @@
             landed = true;
           }
           state.onGround = landed;
-          if (landed && isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0) {
+          if (landed && isSpider) {
             state.spiderAttached = true;
             state.spiderSurface = 'floor';
             state.spiderWallSide = 0;
             state.spiderClimbArmedAfterJump = false;
             playerVel.x = 0;
             playerVel.y = 0;
-          } else if (landed && isSpider) {
-            state.spiderClimbArmedAfterJump = false;
           }
         }
 
@@ -4829,7 +4846,7 @@
         if (state.drillActiveTimer > 0) {
           state.drillActiveTimer = Math.max(0, state.drillActiveTimer - dt);
           var dSpec = CATALOG.drills.find(function (d) { return d.id === state.drillId; }) || CATALOG.drills[0];
-          var drillDmg = dSpec ? (dSpec.dmg || 100) : 100;
+          var drillDmg = 150;
 
           if (dSpec && dSpec.id === 'under_claw') {
             if (state.underClawGrabTargetIdx >= 0 && state.underClawGrabTargetIdx < targets.length) {
@@ -4865,7 +4882,10 @@
           } else {
             targets.forEach(function (t, tIdx) {
               if (t.hp <= 0 || state.drillHitIds.indexOf(tIdx) !== -1) return;
-              if (Math.hypot(t.x - playerPos.x, (t.y + 0.45) - (playerPos.y + 0.15)) <= 1.18) {
+              var drillDx = Math.abs(t.x - playerPos.x);
+              var targetBelow = (t.y + 0.55) <= (playerPos.y + 0.55);
+              var drillVerticalGap = playerPos.y - (t.y + 0.45);
+              if (drillDx <= 0.95 && targetBelow && drillVerticalGap >= -0.15 && drillVerticalGap <= 2.6) {
                 state.drillHitIds.push(tIdx);
                 t.hp -= drillDmg;
                 t.hitFlash = 0.20;
