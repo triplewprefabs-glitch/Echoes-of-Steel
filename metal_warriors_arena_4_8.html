@@ -1427,11 +1427,12 @@
         if (scene && B && playerGroup) {
           // Clona a hierarquia visual inteira do mech/piloto: proporções, armadura,
           // cabeça, braços, armas, pernas e acessórios permanecem idênticos.
-          grp = playerGroup.clone('holo_clone_' + Math.random(), null, false);
+          grp = playerBodySpinGroup ? playerBodySpinGroup.clone('holo_clone_' + Math.random(), null, false) : playerGroup.clone('holo_clone_' + Math.random(), null, false);
           if (grp) {
             grp.position.copyFrom(playerGroup.position);
             grp.position.x += state.facing * 1.35;
-            grp.rotation.copyFrom(playerGroup.rotation);
+            if (playerBodySpinGroup) grp.rotation.copyFrom(playerBodySpinGroup.rotation);
+            else grp.rotation.copyFrom(playerGroup.rotation);
             grp.scaling.copyFrom(playerGroup.scaling);
             grp.setEnabled(true);
             if (grp.getChildMeshes) {
@@ -6011,8 +6012,12 @@
           if (t.isCeilingTurret) {
             if ((t.paralyzedTimer || 0) <= 0 && state.hp > 0) {
               t.aiFireTimer -= dt;
-              var dxT = playerPos.x - t.x;
-              var dyT = (playerPos.y + 0.55) - t.y;
+              var turretDecoy = null;
+              holograms.forEach(function (h) { if (!turretDecoy || Math.abs(h.x - t.x) < Math.abs(turretDecoy.x - t.x)) turretDecoy = h; });
+              var turretTargetX = turretDecoy ? turretDecoy.x : playerPos.x;
+              var turretTargetY = turretDecoy ? turretDecoy.y + 0.75 : playerPos.y + 0.55;
+              var dxT = turretTargetX - t.x;
+              var dyT = turretTargetY - t.y;
               var distT = Math.hypot(dxT, dyT);
               if (t.turretGun) {
                 t.turretGun.rotation.z = Math.atan2(dyT, dxT);
@@ -6118,8 +6123,12 @@
 
             if (state.hp > 0) {
               t.aiFireTimer -= dt;
-              var dxE = playerPos.x - t.x;
-              var dyE = (playerPos.y + 0.55) - (t.y + 0.45);
+              var enemyDecoy = null;
+              holograms.forEach(function (h) { if (!enemyDecoy || Math.abs(h.x - t.x) < Math.abs(enemyDecoy.x - t.x)) enemyDecoy = h; });
+              var enemyTargetX = enemyDecoy ? enemyDecoy.x : playerPos.x;
+              var enemyTargetY = enemyDecoy ? enemyDecoy.y + 0.78 : playerPos.y + 0.55;
+              var dxE = enemyTargetX - t.x;
+              var dyE = enemyTargetY - (t.y + 0.45);
               var distE = Math.hypot(dxE, dyE);
               if (distE < (t.isHuman ? 18.0 : 10.5) && distE > (t.isHuman ? 3.2 : 0) && t.aiFireTimer <= 0) {
                 t.aiFireTimer = t.isHuman ? (t.kind === 'human_bazooka' ? 2.15 : 1.35) : (t.isWarTank ? 2.35 : 1.75);
