@@ -1423,7 +1423,7 @@
       }
 
       function spawnHologramClone() {
-        var grp = null, cloneMuzzle = null, cloneSpin = null;
+        var grp = null, cloneMuzzle = null, cloneSpin = null, cloneArmR = null, cloneArmL = null;
         if (scene && B && playerGroup) {
           // Replica cada nó separadamente para incluir subárvores e meshes
           // que TransformNode.clone() não propaga de forma consistente.
@@ -1450,10 +1450,14 @@
               if (mat.emissiveColor && src.material.emissiveColor) mat.emissiveColor.copyFrom(src.material.emissiveColor);
               if (mat.specularColor && src.material.specularColor) mat.specularColor.copyFrom(src.material.specularColor);
               var cloneTeam = TEAM_COLORS[state.team] || TEAM_COLORS.ally;
-              if (mats && src.material === mats.teamAccent && mat.diffuseColor) {
-                mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.accent));
+              if (mats && mat.diffuseColor) {
+                var sourceMatName = String(src.material.name || '').toLowerCase();
+                var teamAccentMat = src.material === mats.teamAccent || sourceMatName.indexOf('teamaccent') >= 0 || sourceMatName.indexOf('team_accent') >= 0;
+                var teamGlowMat = src.material === mats.teamGlow || sourceMatName.indexOf('teamglow') >= 0 || sourceMatName.indexOf('team_glow') >= 0;
+                if (teamAccentMat) mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.accent));
+                if (teamGlowMat) mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.glow));
               }
-              if (mats && src.material === mats.teamGlow) {
+              if (mats && (src.material === mats.teamGlow || String(src.material.name || '').toLowerCase().indexOf('teamglow') >= 0)) {
                 if (mat.diffuseColor) mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.glow));
                 if (mat.emissiveColor) mat.emissiveColor.copyFrom(B.Color3.FromHexString(cloneTeam.glow));
               }
@@ -1462,12 +1466,14 @@
             if (cp.isPickable !== undefined) cp.isPickable = false;
             if (cp.checkCollisions !== undefined) cp.checkCollisions = false;
             if (src.name === 'armR_muzzle' || src.name === 'pilot_muzzle') cloneMuzzle = cp;
-            if (src.name === 'playerSpin') cloneSpin = cp;
+            if (src === playerPivots.armR) cloneArmR = cp;
+            if (src === playerPivots.armL) cloneArmL = cp;
+            if (src === playerBodySpinGroup || src.name === 'playerSpin') cloneSpin = cp;
           });
           grp.setEnabled(true); grp.computeWorldMatrix(true);
           if (cloneMuzzle) cloneMuzzle.computeWorldMatrix(true);
         }
-        holograms.push({ grp:grp, spinNode:cloneSpin, muzzleNode:cloneMuzzle,
+        holograms.push({ grp:grp, spinNode:cloneSpin, muzzleNode:cloneMuzzle, armR:cloneArmR, armL:cloneArmL,
           x:playerPos.x + state.facing * 1.35, y:playerPos.y, facing:state.facing, life:5.0, fireTimer:0.25 });
         playSynth('hologram_spawn'); toast('Clone do mech ativado por 5s!');
       }
@@ -4393,12 +4399,8 @@
             curAng += moveY * rfTurnRate * dt;
           }
           if (Math.abs(moveX) > 0.15) {
-            // Direção do controle é absoluta na tela: direita aponta para +X,
-            // esquerda para -X, independentemente do lado para o qual o mech olha.
-            var rfFacing = rocketFistState.launchFacing || state.facing || 1;
-            var desiredDir = moveX > 0
-              ? (rfFacing > 0 ? 0 : Math.PI)
-              : (rfFacing > 0 ? Math.PI : 0);
+            // Controle sempre relativo à tela, nunca ao facing do mech.
+            var desiredDir = moveX > 0 ? 0 : Math.PI;
             var diff = desiredDir - curAng;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
@@ -4763,7 +4765,7 @@
                   playerVel.x = 0;
                 }
                 if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0 && Math.abs(moveX) > 0.1) {
-                  var sideOfPlatform = Math.abs(playerPos.x - (col.minX - platformRadius)) <= Math.abs(playerPos.x - (col.maxX + platformRadius)) ? 1 : -1;
+                  var sideOfPlatform = playerPos.x <= (col.minX + col.maxX) * 0.5 ? 1 : -1;
                   state.spiderAttached = true; state.spiderSurface = 'wall'; state.spiderWallSide = sideOfPlatform;
                   state.spiderClimbArmedAfterJump = false; playerVel.x = 0; playerVel.y = 0;
                   snapSpiderToSurface('wall', col, sideOfPlatform);
@@ -4898,20 +4900,18 @@
         }
 
         var unitAim = isSpider ? getSpiderWorldAimDir() : state.aimDir;
-        var aimLocalX = unitAim.x, aimLocalY = unitAim.y;
-        if (isSpider && state.spiderAttached && playerBodySpinGroup && B) {
-          // Converte a direção mundial para o referencial REAL do corpo já rotacionado.
-          // Evita inversões de mira causadas pela combinação de yaw (lado) e roll
-          // (parede/teto), sem depender de sinais manuais para cada superfície.
-          playerBodySpinGroup.computeWorldMatrix(true);
-          var invBodyMatrix = playerBodySpinGroup.getWorldMatrix().clone();
-          invBodyMatrix.invert();
-          var localAimVector = B.Vector3.TransformNormal(
-            new B.Vector3(unitAim.x, unitAim.y, 0), invBodyMatrix
-          );
-          aimLocalX = localAimVector.x;
-          aimLocalY = localAimVector.y;
-        }
+        // Converte direção mundial para o eixo local do corpo. O chassi usa yaw
+        // de 180° quando olha à direita e 0° quando olha à esquerda.
+        // Primeiro desfaz o roll de aderência e depois o yaw do lado.
+        var bodyRoll = (isSpider && state.spiderAttached)
+          ? (state.spiderSurface === 'wall' ? (state.spiderWallSide || 1) * Math.PI * 0.5 :
+             (state.spiderSurface === 'ceiling' ? Math.PI : 0)) : 0;
+        var cr = Math.cos(bodyRoll), sr = Math.sin(bodyRoll);
+        var unrolledX = cr * unitAim.x + sr * unitAim.y;
+        var unrolledY = -sr * unitAim.x + cr * unitAim.y;
+        var bodyYaw = state.facing >= 0 ? Math.PI : 0;
+        var aimLocalX = Math.cos(bodyYaw) * unrolledX;
+        var aimLocalY = unrolledY;
         var aimPitchAngle = Math.atan2(aimLocalY, aimLocalX || 0.0001);
         if (playerPivots.armR) playerPivots.armR.rotation.z = aimPitchAngle;
         if (playerPivots.armL) playerPivots.armL.rotation.z = aimPitchAngle;
@@ -5312,10 +5312,16 @@
           if (holoTarget) {
             hl.facing = holoTarget.x >= hl.x ? 1 : -1;
             if (hl.spinNode) hl.spinNode.rotation.y = hl.facing >= 0 ? Math.PI : 0;
+            var hAimX = holoTarget.x - hl.x;
+            var hAimY = (holoTarget.y + 0.8) - (hl.y + 0.8);
+            var hAimLocalX = Math.cos(hl.facing >= 0 ? Math.PI : 0) * hAimX;
+            var hAimAngle = Math.atan2(hAimY, hAimLocalX || 0.0001);
+            if (hl.armR) hl.armR.rotation.z = hAimAngle;
+            if (hl.armL) hl.armL.rotation.z = hAimAngle;
           }
           hl.fireTimer -= dt;
           if (hl.fireTimer <= 0) {
-            hl.fireTimer = holoTarget ? 0.18 : 0.32;
+            hl.fireTimer = holoTarget ? 0.48 : 0.70;
             var holoMuzzlePos = null;
             if (hl.grp) {
               hl.grp.position.set(hl.x, hl.y, 0);
