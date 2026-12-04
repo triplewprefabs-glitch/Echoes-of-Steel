@@ -1443,10 +1443,18 @@
             if (src.rotation && cp.rotation) cp.rotation.copyFrom(src.rotation);
             if (src.scaling && cp.scaling) cp.scaling.copyFrom(src.scaling);
             if (cp.setEnabled) cp.setEnabled(true);
+            if (cp.visibility !== undefined) cp.visibility = 1;
+            if (cp.isVisible !== undefined) cp.isVisible = true;
+            if (cp.hasVertexAlpha !== undefined) cp.hasVertexAlpha = false;
             if (src.material && src.material.clone) {
               var mat = src.material.clone('holo_mat_' + Math.random());
-              mat.alpha = 1.0; mat.transparencyMode = B.Material.MATERIAL_OPAQUE; mat.alphaMode = B.Engine.ALPHA_DISABLE;
+              mat.alpha = 1.0;
+              mat.transparencyMode = B.Material.MATERIAL_OPAQUE;
+              mat.alphaMode = B.Engine.ALPHA_DISABLE;
+              mat.useAlphaFromDiffuseTexture = false;
+              mat.disableDepthWrite = false;
               if (mat.diffuseColor && src.material.diffuseColor) mat.diffuseColor.copyFrom(src.material.diffuseColor);
+              if (mat.albedoColor && src.material.albedoColor) mat.albedoColor.copyFrom(src.material.albedoColor);
               if (mat.emissiveColor && src.material.emissiveColor) mat.emissiveColor.copyFrom(src.material.emissiveColor);
               if (mat.specularColor && src.material.specularColor) mat.specularColor.copyFrom(src.material.specularColor);
               var cloneTeam = TEAM_COLORS[state.team] || TEAM_COLORS.ally;
@@ -1740,9 +1748,8 @@
       }
 
       function startGrappleArm() {
-        // Velvet simplificado e determinístico: procura a face inferior mais próxima
-        // de uma plataforma/teto diretamente acima do mech. Não depende de um projétil
-        // atravessar o collider em um único frame.
+        // Localiza a face inferior do primeiro bloco sólido acima do mech.
+        // Plataformas e teto usam a mesma geometria de colisão do cenário.
         var unitHeight = state.bodyType === 'pilot' ? 0.62 :
           (state.bodyType === 'tank' ? TANK_REFERENCE_HEIGHT :
           (state.bodyType === 'spider' ? SPIDER_HALF_HEIGHT * 2 : 2.16));
@@ -1751,24 +1758,20 @@
         var best = null, bestY = Infinity;
         for (var i = 0; i < colliders.length; i++) {
           var c = colliders[i];
-          if (!c.isSolidBox || c.isWall || c.isDoor || isDoorPassable(c)) continue;
+          if (!c || !c.isSolidBox || c.isWall || c.isDoor || isDoorPassable(c)) continue;
           if (c.minY <= hookY + 0.08 || c.minY - hookY > 14.0) continue;
           if (playerPos.x + halfWidth < c.minX || playerPos.x - halfWidth > c.maxX) continue;
           if (c.minY < bestY) { best = c; bestY = c.minY; }
         }
         if (!best) {
           state.leftCooldownTimer = 1.2;
-          toast('Arpão: não há plataforma ou teto acima do mech.');
+          toast('Arpão: não há teto ou plataforma acima do mech.');
           return;
         }
         var hookX = Math.max(best.minX + 0.12, Math.min(best.maxX - 0.12, playerPos.x));
         var hookAnchorY = best.minY - 0.06;
         var nodes = [];
         for (var n = 0; n < 8; n++) nodes.push({ x: hookX, y: hookAnchorY, oldX: hookX, oldY: hookAnchorY });
-        if (playerBodySpinGroup) {
-          playerBodySpinGroup.rotation.y = Math.PI * 0.5;
-          playerBodySpinGroup.rotation.z = 0;
-        }
         grappleState = {
           phase: 'pulling', x: hookX, y: hookAnchorY,
           startX: playerPos.x, startY: playerPos.y, vx: 0, vy: 0,
@@ -1779,12 +1782,13 @@
         };
         playerVel.x = 0;
         playerVel.y = 0;
+        state.onGround = false;
         playSynth('grapple_shoot');
         playSynth('grapple_latch');
-        toast('Arpão preso! Segure Espaço para ser puxado ao teto.');
+        toast('Arpão preso! O mech está subindo; acione novamente para soltar.');
       }
 
-      function cancelGrappleArm(retractWhip) {
+            function cancelGrappleArm(retractWhip) {
         if (!grappleState) return;
         if (retractWhip && grappleState.nodes && grappleState.nodes.length) {
           grappleState.phase = 'retracting';
@@ -4399,7 +4403,7 @@
           var rfTurnRate = 4.2;
           var curAng = Math.atan2(rocketFistState.vy, rocketFistState.vx);
           if (Math.abs(moveY) > 0.15) {
-            curAng += moveY * rfTurnRate * dt;
+            curAng -= moveY * rfTurnRate * dt;
           }
           if (Math.abs(moveX) > 0.15) {
             // Controle sempre relativo à tela, nunca ao facing do mech.
@@ -4906,18 +4910,19 @@
         }
 
         var unitAim = isSpider ? getSpiderWorldAimDir() : state.aimDir;
-        // Converte direção mundial para o eixo local do corpo. O chassi usa yaw
-        // de 180° quando olha à direita e 0° quando olha à esquerda.
-        // Primeiro desfaz o roll de aderência e depois o yaw do lado.
-        var bodyRoll = (isSpider && state.spiderAttached)
-          ? (state.spiderSurface === 'wall' ? (state.spiderWallSide || 1) * Math.PI * 0.5 :
-             (state.spiderSurface === 'ceiling' ? Math.PI : 0)) : 0;
-        var cr = Math.cos(bodyRoll), sr = Math.sin(bodyRoll);
-        var unrolledX = cr * unitAim.x + sr * unitAim.y;
-        var unrolledY = -sr * unitAim.x + cr * unitAim.y;
-        var bodyYaw = state.facing >= 0 ? Math.PI : 0;
-        var aimLocalX = Math.cos(bodyYaw) * unrolledX;
-        var aimLocalY = unrolledY;
+        var aimLocalX = unitAim.x, aimLocalY = unitAim.y;
+        if (isSpider && state.spiderAttached && playerBodySpinGroup && B) {
+          // Usa a matriz inversa do corpo completo: preserva a orientação do chassi
+          // e altera somente o ângulo local dos braços.
+          playerBodySpinGroup.computeWorldMatrix(true);
+          var invBodyMatrix = playerBodySpinGroup.getWorldMatrix().clone();
+          invBodyMatrix.invert();
+          var localAimVector = B.Vector3.TransformNormal(
+            new B.Vector3(unitAim.x, unitAim.y, 0), invBodyMatrix
+          );
+          aimLocalX = localAimVector.x;
+          aimLocalY = localAimVector.y;
+        }
         var aimPitchAngle = Math.atan2(aimLocalY, aimLocalX || 0.0001);
         if (playerPivots.armR) playerPivots.armR.rotation.z = aimPitchAngle;
         if (playerPivots.armL) playerPivots.armL.rotation.z = aimPitchAngle;
@@ -5199,28 +5204,38 @@
             if (g.velvet) {
               g.activeTimer -= dt;
               g.swayTime += dt;
-              var jumpHeldForVelvet = !!(keys['Space'] || touchInput.jump);
               if (g.activeTimer <= 0) {
+                // Expiração sempre solta a corda, restaura a orientação e inicia recarga.
                 cancelGrappleArm(false);
                 state.leftCooldownTimer = 15.0;
-                if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = 0;
-                playerVel.x = 0; playerVel.y = -1.5;
-              } else if (jumpHeldForVelvet) {
-                var sway = Math.sin(g.swayTime * 4.2) * 0.12;
+                playerVel.x = 0;
+                playerVel.y = -1.8;
+                if (playerBodySpinGroup) {
+                  playerBodySpinGroup.rotation.y = state.facing >= 0 ? Math.PI : 0;
+                  playerBodySpinGroup.rotation.z = 0;
+                }
+              } else {
+                // Tração automática: sobe até ficar imediatamente abaixo da face inferior.
+                // A corda oscila e o corpo acompanha com balanço sutil no próprio eixo.
+                var sway = Math.sin(g.swayTime * 3.4) * 0.10;
                 var targetGX = g.anchorX + sway;
                 var dxG = targetGX - playerPos.x;
                 var targetFeetY = g.anchorCol.minY - (g.unitHeight || 2.16) - 0.06;
                 var dyG = targetFeetY - playerPos.y;
-                playerVel.x = Math.max(-1.8, Math.min(1.8, dxG * 3.0));
-                playerVel.y = Math.max(0, Math.min(7.2, dyG * 2.8));
+                playerVel.x = Math.max(-1.5, Math.min(1.5, dxG * 3.2));
+                playerVel.y = Math.max(0, Math.min(6.5, dyG * 2.6));
                 playerPos.x += playerVel.x * dt;
                 playerPos.y += playerVel.y * dt;
-                if (playerPos.y > targetFeetY) { playerPos.y = targetFeetY; playerVel.y = 0; }
+                if (playerPos.y >= targetFeetY) {
+                  playerPos.y = targetFeetY;
+                  playerVel.y = 0;
+                  playerVel.x = Math.sin(g.swayTime * 2.8) * 0.16;
+                }
                 state.onGround = false;
-              } else {
-                // Suspenso sob o teto até o jogador pressionar Espaço.
-                playerVel.x = Math.sin(g.swayTime * 2.8) * 0.22;
-                playerVel.y = 0;
+                if (playerBodySpinGroup) {
+                  playerBodySpinGroup.rotation.y = g.originalFacing >= 0 ? Math.PI : 0;
+                  playerBodySpinGroup.rotation.z = Math.sin(g.swayTime * 2.8) * 0.055;
+                }
               }
             } else {
               var dxG = g.x - playerPos.x;
@@ -6465,8 +6480,16 @@
         } else {
           var lSpec = CATALOG.leftArms.find(function (a) { return a.id === state.leftArmId; }) || CATALOG.leftArms[0];
           var maxCd = lSpec ? Math.max(0.1, lSpec.cooldown) : 1.0;
-          if (spStatus) spStatus.textContent = state.leftCooldownTimer > 0 ? state.leftCooldownTimer.toFixed(1) + 's' : 'Pronto';
-          if (spBar) spBar.style.width = (state.leftCooldownTimer > 0 ? Math.max(0, (1 - state.leftCooldownTimer / maxCd) * 100) : 100) + '%';
+          if (lSpec && lSpec.id === 'arpao_tracao' && grappleState && grappleState.velvet) {
+            if (spStatus) spStatus.textContent = 'Arpão preso ' + Math.max(0, grappleState.activeTimer).toFixed(1) + 's';
+            if (spBar) spBar.style.width = (Math.max(0, Math.min(100, grappleState.activeTimer / 10 * 100))) + '%';
+          } else if (lSpec && lSpec.id === 'arpao_tracao' && state.leftCooldownTimer > 0) {
+            if (spStatus) spStatus.textContent = 'Recarga ' + state.leftCooldownTimer.toFixed(1) + 's';
+            if (spBar) spBar.style.width = (Math.max(0, Math.min(100, (1 - state.leftCooldownTimer / 15) * 100))) + '%';
+          } else {
+            if (spStatus) spStatus.textContent = state.leftCooldownTimer > 0 ? state.leftCooldownTimer.toFixed(1) + 's' : 'Pronto';
+            if (spBar) spBar.style.width = (state.leftCooldownTimer > 0 ? Math.max(0, (1 - state.leftCooldownTimer / maxCd) * 100) : 100) + '%';
+          }
         }
 
         if (shStatus) {
