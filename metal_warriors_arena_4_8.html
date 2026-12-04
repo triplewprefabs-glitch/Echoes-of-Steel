@@ -4271,7 +4271,7 @@
           var dxM = muzzleWorld.x - playerPos.x;
           var dyM = muzzleWorld.y - playerPos.y;
           // Evita disparos deslocados por matriz ancestral desatualizada.
-          if (isFinite(muzzleWorld.x) && isFinite(muzzleWorld.y) && Math.hypot(dxM, dyM) <= (isTank ? 4.2 : (isPilot ? 1.4 : 3.25))) {
+          if (isFinite(muzzleWorld.x) && isFinite(muzzleWorld.y) && Math.hypot(dxM, dyM) <= (isTank ? 5.4 : (isPilot ? 1.4 : 3.25))) {
             return { x: muzzleWorld.x, y: muzzleWorld.y, z: 0, dirX: aimX, dirY: aimY };
           }
         }
