@@ -1003,18 +1003,18 @@
         depthLayers.length = 0;
 
         var floorMain = { minX: -22, maxX: 150, minY: -2.4, maxY: 0, minZ: -8.0, maxZ: 8.0, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false };
-        var plat1 = { minX: -3.6, maxX: 2.6, minY: 2.50, maxY: 2.95, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var plat2 = { minX: 1.6, maxX: 7.2, minY: 4.95, maxY: 5.40, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var platUpper = { minX: -1.5, maxX: 5.5, minY: 7.60, maxY: 8.05, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var plat3 = { minX: 10.6, maxX: 16.4, minY: 3.30, maxY: 3.75, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var plat4 = { minX: 11.4, maxX: 15.8, minY: 6.50, maxY: 6.95, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
+        var plat1 = { minX: -3.6, maxX: 2.6, minY: 2.20, maxY: 2.65, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
+        var plat2 = { minX: 1.6, maxX: 7.2, minY: 4.75, maxY: 5.20, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
+        var platUpper = { minX: -1.5, maxX: 5.5, minY: 7.30, maxY: 7.75, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
+        var plat3 = { minX: 10.6, maxX: 16.4, minY: 3.10, maxY: 3.55, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
+        var plat4 = { minX: 11.4, maxX: 15.8, minY: 6.20, maxY: 6.65, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
         colliders.push(floorMain, plat1, plat2, platUpper, plat3, plat4);
         platformZones.push(plat1, plat2, platUpper, plat3, plat4);
 
         var wallUpper = { minX: 7.92, maxX: 8.28, minY: 2.50, maxY: 11.40, minZ: -5.5, maxZ: 5.5, isSolidBox: true, isWall: true, isCeiling: false, isDoor: false };
         var ceil = { minX: 7.8, maxX: 16.5, minY: 10.70, maxY: 11.40, minZ: -5.5, maxZ: 5.5, isSolidBox: true, isWall: false, isCeiling: true, isDoor: false };
-        colliders.push(wallUpper, ceil);
-        wallClimbZones.push(wallUpper);
+        colliders.push(ceil); // divisória alta removida da colisão no corredor principal.
+        // divisória removida das superfícies escaláveis.
         ceilingZones.push(ceil);
 
         var midOverheadWall = {
@@ -4214,14 +4214,14 @@
         var ay = state.aimDir.y;
         if (state.spiderAttached && state.spiderSurface === 'wall') {
           var side = state.spiderWallSide || 1;
-          var wx = -side * Math.max(0.18, Math.abs(ax));
+          var wx = -side * Math.max(0.28, Math.abs(ax));
           var wy = ay;
           var lenW = Math.hypot(wx, wy) || 1;
           return { x: wx / lenW, y: wy / lenW };
         }
         if (state.spiderAttached && state.spiderSurface === 'ceiling') {
           var cx = ax;
-          var cy = -Math.max(0.18, Math.abs(ay));
+          var cy = -Math.max(0.28, Math.abs(ay));
           var lenC = Math.hypot(cx, cy) || 1;
           return { x: cx / lenC, y: cy / lenC };
         }
@@ -4239,15 +4239,16 @@
         var aimX = isSpider ? getSpiderWorldAimDir().x : state.aimDir.x;
 
         // O cano do aéreo fica no braço elevado; o disparo usa a altura visual real do cano após escala 2x.
-        var originY = playerPos.y + (isPilot ? 0.36 : (isFlyer ? 1.46 : (isTank ? 1.02 : 0.78)));
+        var mechBaseLift = isPilot ? 0 : 1.75;
+        var originY = playerPos.y + mechBaseLift + (isPilot ? 0.36 : (isFlyer ? 1.46 : (isTank ? 1.02 : (isSpider ? 0.72 : 1.18))));
         if (isSpider && state.spiderAttached && state.spiderSurface === 'ceiling') {
-          originY = playerPos.y + 0.16;
+          originY = playerPos.y + mechBaseLift + 0.16;
         }
         if (!isLeftArm) {
           if (aimY > 0.35) {
-            originY = playerPos.y + (isPilot ? 0.56 : (isFlyer ? 1.72 : (isTank ? 1.38 : 1.04)));
+            originY = playerPos.y + mechBaseLift + (isPilot ? 0.56 : (isFlyer ? 1.72 : (isTank ? 1.38 : (isSpider ? 0.96 : 1.48))));
           } else if (aimY < -0.35) {
-            originY = playerPos.y + (isPilot ? 0.16 : (isFlyer ? 1.18 : (isTank ? 0.52 : 0.42)));
+            originY = playerPos.y + mechBaseLift + (isPilot ? 0.16 : (isFlyer ? 1.18 : (isTank ? 0.52 : (isSpider ? 0.38 : 0.82))));
           }
         }
 
@@ -4475,19 +4476,14 @@
           }
         } else {
           if (isPilot) {
-            if (flyJustToggled) {
-              if (!state.isPilotFlying && state.flightFuel > 0.2) {
-                state.isPilotFlying = true;
-                state.onGround = false;
-                playSynth('jump');
-              } else if (state.isPilotFlying) {
-                state.isPilotFlying = false;
-              }
-            }
+            var pilotJumpHeld = !!(keys['Space'] || touchInput.jump);
+            state.isPilotFlying = pilotJumpHeld;
             if (state.isPilotFlying) {
-              state.flightFuel = state.maxFlightFuel; // Jetpack do piloto sem limite de duração.
+              state.onGround = false;
+              playerVel.y = Math.max(playerVel.y, 3.8);
+              state.flightFuel = state.maxFlightFuel;
             } else if (state.onGround) {
-              state.flightFuel = Math.min(state.maxFlightFuel, state.flightFuel + dt * 2.5);
+              state.flightFuel = state.maxFlightFuel;
             }
           } else {
             state.isPilotFlying = false;
