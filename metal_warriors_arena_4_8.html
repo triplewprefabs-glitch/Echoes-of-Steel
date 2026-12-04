@@ -1427,12 +1427,12 @@
         if (scene && B && playerGroup) {
           // Clona a hierarquia visual inteira do mech/piloto: proporções, armadura,
           // cabeça, braços, armas, pernas e acessórios permanecem idênticos.
-          grp = playerBodySpinGroup ? playerBodySpinGroup.clone('holo_clone_' + Math.random(), null, false) : playerGroup.clone('holo_clone_' + Math.random(), null, false);
+          grp = playerGroup.clone('holo_clone_' + Math.random(), null, false);
           if (grp) {
+            // Clonar a raiz inclui chassis, cabeça, membros, pernas/aranha, acessórios e pivôs do tanque.
             grp.position.copyFrom(playerGroup.position);
             grp.position.x += state.facing * 1.35;
-            if (playerBodySpinGroup) grp.rotation.copyFrom(playerBodySpinGroup.rotation);
-            else grp.rotation.copyFrom(playerGroup.rotation);
+            grp.rotation.copyFrom(playerGroup.rotation);
             grp.scaling.copyFrom(playerGroup.scaling);
             grp.setEnabled(true);
             if (grp.getChildMeshes) {
@@ -1453,18 +1453,29 @@
           }
         }
         var cloneMuzzle = null;
+        var cloneSpin = null;
         if (grp && grp.getDescendants) {
           var descendants = grp.getDescendants(false);
           for (var mi = 0; mi < descendants.length; mi++) {
-            if (descendants[mi].name === 'armR_muzzle' || descendants[mi].name === 'pilot_muzzle') { cloneMuzzle = descendants[mi]; break; }
+            if (descendants[mi].name === 'armR_muzzle' || descendants[mi].name === 'pilot_muzzle') cloneMuzzle = cloneMuzzle || descendants[mi];
+            if (descendants[mi].name === 'playerSpin') cloneSpin = descendants[mi];
           }
-          if (cloneMuzzle) { grp.computeWorldMatrix(true); cloneMuzzle.computeWorldMatrix(true); }
+          // Re-clona os materiais preservando rigorosamente diffuse/emissive colors de cada peça.
+          grp.getChildMeshes(false).forEach(function(mesh) {
+            if (mesh.material && mesh.material.clone) {
+              var exactMat = mesh.material.clone('holo_exact_' + Math.random());
+              exactMat.alpha = Math.min(exactMat.alpha || 1, 0.94);
+              exactMat.transparencyMode = B.Material.MATERIAL_ALPHABLEND;
+              mesh.material = exactMat;
+            }
+            mesh.isPickable = false; mesh.checkCollisions = false;
+          });
+          grp.computeWorldMatrix(true);
+          if (cloneMuzzle) cloneMuzzle.computeWorldMatrix(true);
         }
         holograms.push({
-          grp: grp,
-          muzzleNode: cloneMuzzle,
-          x: playerPos.x + state.facing * 1.35,
-          y: playerPos.y,
+          grp: grp, spinNode: cloneSpin, muzzleNode: cloneMuzzle,
+          x: playerPos.x + state.facing * 1.35, y: playerPos.y,
           facing: state.facing,
           life: 5.0,
           fireTimer: 0.25
@@ -1733,31 +1744,18 @@
       }
 
       function startGrappleArm() {
-        var muzzle = getMuzzleAndAimWorld(true);
-        var ang = Math.PI * 0.5;
-        if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = Math.PI * 0.5;
+        // O Velvet dispara verticalmente a partir do centro superior do chassi.
+        var hookX = playerPos.x;
+        var hookY = playerPos.y + (state.bodyType === 'tank' ? 2.05 : (state.bodyType === 'spider' ? 1.35 : 1.65));
         var nodes = [];
-        for (var i = 0; i < 8; i++) {
-          nodes.push({ x: muzzle.x, y: muzzle.y, oldX: muzzle.x, oldY: muzzle.y });
-        }
+        for (var i = 0; i < 8; i++) nodes.push({ x: hookX, y: hookY, oldX: hookX, oldY: hookY });
+        if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = Math.PI * 0.5;
         grappleState = {
-          phase: 'shooting',
-          x: muzzle.x,
-          y: muzzle.y,
-          vx: Math.cos(ang) * 22.0,
-          vy: Math.sin(ang) * 22.0,
-          maxDist: 12.0,
-          velvet: true,
-          activeTimer: 10.0,
-          swayTime: 0,
-          anchorX: 0,
-          anchorY: 0,
-          nodes: nodes,
-          anchorType: null,
-          anchorCol: null,
-          anchorSide: 0,
-          whipTimer: 0,
-          lineMesh: createGrappleLineMesh(nodes)
+          phase: 'shooting', x: hookX, y: hookY, startX: hookX, startY: hookY,
+          vx: 0, vy: 25.0, maxDist: 14.0, velvet: true,
+          activeTimer: 10.0, swayTime: 0, anchorX: hookX, anchorY: hookY,
+          nodes: nodes, anchorType: null, anchorCol: null, anchorSide: 0,
+          whipTimer: 0, lineMesh: createGrappleLineMesh(nodes)
         };
         playSynth('grapple_shoot');
       }
@@ -2518,6 +2516,7 @@
         }
 
         if (lSpec.id === 'arpao_tracao') {
+          // Um toque em K dispara; a fase ativa não depende de manter K pressionado.
           if (!grappleState && state.leftCooldownTimer <= 0) startGrappleArm();
           return;
         }
@@ -5061,44 +5060,64 @@
           var anchorX = playerPos.x + state.facing * 0.35;
           var anchorY = playerPos.y + 0.65;
           if (g.phase === 'shooting') {
-            g.x += g.vx * dt;
+            var previousHookY = g.y;
             g.y += g.vy * dt;
-            var hitCol = isPointBlockedBySolid(g.x, g.y, 0.06);
-            if (hitCol && (!g.velvet || (g.x >= hitCol.minX - 0.08 && g.x <= hitCol.maxX + 0.08 && g.y <= hitCol.minY + 0.16))) {
+            // Detecta diretamente a face inferior de qualquer plataforma/teto sólido.
+            // Não depende de colisão pontual, que podia atravessar o underside do collider.
+            var ceilingHit = null;
+            var nearestCeilingY = Infinity;
+            for (var ci = 0; ci < colliders.length; ci++) {
+              var gc = colliders[ci];
+              if (!gc.isSolidBox || gc.isDoor || gc.isWall || isDoorPassable(gc)) continue;
+              var overlapsHookX = g.x >= gc.minX - 0.12 && g.x <= gc.maxX + 0.12;
+              var crossedUnderside = gc.minY >= previousHookY - 0.04 && gc.minY <= g.y + 0.10;
+              if (overlapsHookX && crossedUnderside && gc.minY < nearestCeilingY) {
+                nearestCeilingY = gc.minY;
+                ceilingHit = gc;
+              }
+            }
+            if (ceilingHit) {
               g.phase = 'pulling';
-              g.anchorCol = hitCol;
-              g.anchorX = Math.max(hitCol.minX + 0.12, Math.min(hitCol.maxX - 0.12, g.x));
-              g.anchorY = g.velvet ? hitCol.minY - 0.08 : g.y;
+              g.anchorCol = ceilingHit;
+              g.anchorX = Math.max(ceilingHit.minX + 0.12, Math.min(ceilingHit.maxX - 0.12, g.x));
+              g.anchorY = ceilingHit.minY - 0.06;
               g.x = g.anchorX; g.y = g.anchorY;
-              g.anchorSide = playerPos.x < hitCol.minX ? -1 : 1;
+              g.activeTimer = 10.0;
+              g.swayTime = 0;
+              playerVel.x = 0; playerVel.y = 0;
               playSynth('grapple_latch');
-            } else if (Math.hypot(g.x - anchorX, g.y - anchorY) >= g.maxDist) {
+              toast('Arpão preso! Segure Espaço para subir.');
+            } else if (g.y - g.startY >= g.maxDist) {
               cancelGrappleArm(true);
-              state.leftCooldownTimer = g.velvet ? 25.0 : 1.15;
-              if (g.velvet && playerBodySpinGroup) playerBodySpinGroup.rotation.y = 0;
+              state.leftCooldownTimer = 1.2;
+              if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = 0;
+              toast('O arpão não encontrou um teto.');
             }
           } else if (g.phase === 'pulling') {
             if (g.velvet) {
               g.activeTimer -= dt;
               g.swayTime += dt;
               var jumpHeldForVelvet = !!(keys['Space'] || touchInput.jump);
-              var keyHeldForVelvet = !!keys['KeyK'] || !!touchInput.fireLeft;
-              if (g.activeTimer <= 0 || !keyHeldForVelvet) {
+              if (g.activeTimer <= 0) {
                 cancelGrappleArm(false);
                 state.leftCooldownTimer = 25.0;
                 if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = 0;
-                playerVel.x = 0; playerVel.y = Math.min(playerVel.y, -1.5);
+                playerVel.x = 0; playerVel.y = -1.5;
               } else if (jumpHeldForVelvet) {
                 var sway = Math.sin(g.swayTime * 4.2) * 0.42;
                 var targetGX = g.anchorX + sway;
                 var dxG = targetGX - playerPos.x;
-                var dyG = (g.anchorY - 0.72) - playerPos.y;
+                var dyG = (g.anchorY - 0.82) - playerPos.y;
                 playerVel.x = Math.max(-2.8, Math.min(2.8, dxG * 2.1));
                 playerVel.y = Math.max(2.0, Math.min(7.2, dyG * 2.0));
                 playerPos.x += playerVel.x * dt;
                 playerPos.y += playerVel.y * dt;
                 state.onGround = false;
-              } else { playerVel.x *= 0.88; playerVel.y = 0; }
+              } else {
+                // Suspenso sob o teto até o jogador pressionar Espaço.
+                playerVel.x = Math.sin(g.swayTime * 2.8) * 0.22;
+                playerVel.y = 0;
+              }
             } else {
               var dxG = g.x - playerPos.x;
               var dyG = g.y - (playerPos.y + 0.5);
@@ -5187,20 +5206,36 @@
             hl.staticTimer = Math.max(0, hl.staticTimer - dt);
             if (hl.staticOverlay) hl.staticOverlay.setEnabled(hl.staticTimer > 0);
           }
+          // A cópia acompanha o inimigo vivo mais próximo e gira o chassi para encará-lo.
+          var holoTarget = null, holoTargetDist = Infinity;
+          targets.forEach(function(t) {
+            if (t.hp <= 0) return;
+            var d = Math.hypot(t.x - hl.x, (t.y + 0.8) - (hl.y + 0.8));
+            if (d < holoTargetDist) { holoTargetDist = d; holoTarget = t; }
+          });
+          if (holoTarget) {
+            hl.facing = holoTarget.x >= hl.x ? 1 : -1;
+            if (hl.spinNode) hl.spinNode.rotation.y = hl.facing < 0 ? Math.PI : 0;
+          }
           hl.fireTimer -= dt;
           if (hl.fireTimer <= 0) {
-            hl.fireTimer = 0.32;
+            hl.fireTimer = holoTarget ? 0.18 : 0.32;
             var holoMuzzlePos = null;
-            if (hl.muzzleNode && hl.grp) {
+            if (hl.grp) {
               hl.grp.computeWorldMatrix(true);
-              hl.muzzleNode.computeWorldMatrix(true);
-              holoMuzzlePos = hl.muzzleNode.getAbsolutePosition();
+              if (hl.muzzleNode) {
+                hl.muzzleNode.computeWorldMatrix(true);
+                holoMuzzlePos = hl.muzzleNode.getAbsolutePosition();
+              }
             }
+            var holoAimX = holoTarget ? holoTarget.x : hl.x + hl.facing * 8;
+            var holoAimY = holoTarget ? holoTarget.y + 0.8 : hl.y + 1.0;
+            var holoAng = Math.atan2(holoAimY - (holoMuzzlePos ? holoMuzzlePos.y : hl.y + 1), holoAimX - (holoMuzzlePos ? holoMuzzlePos.x : hl.x));
             spawnProjectile({
               x: holoMuzzlePos ? holoMuzzlePos.x : hl.x + hl.facing * 0.72,
               y: holoMuzzlePos ? holoMuzzlePos.y : hl.y + 1.0,
-              vx: hl.facing * 17.5,
-              vy: 0,
+              vx: Math.cos(holoAng) * 17.5,
+              vy: Math.sin(holoAng) * 17.5,
               gravity: 0,
               radius: 0.045,
               dmg: 0,
@@ -6014,6 +6049,7 @@
               t.aiFireTimer -= dt;
               var turretDecoy = null;
               holograms.forEach(function (h) { if (!turretDecoy || Math.abs(h.x - t.x) < Math.abs(turretDecoy.x - t.x)) turretDecoy = h; });
+              if (turretDecoy) t.aiFireTimer = Math.min(t.aiFireTimer, 0);
               var turretTargetX = turretDecoy ? turretDecoy.x : playerPos.x;
               var turretTargetY = turretDecoy ? turretDecoy.y + 0.75 : playerPos.y + 0.55;
               var dxT = turretTargetX - t.x;
@@ -6125,6 +6161,7 @@
               t.aiFireTimer -= dt;
               var enemyDecoy = null;
               holograms.forEach(function (h) { if (!enemyDecoy || Math.abs(h.x - t.x) < Math.abs(enemyDecoy.x - t.x)) enemyDecoy = h; });
+              if (enemyDecoy) t.aiFireTimer = Math.min(t.aiFireTimer, 0);
               var enemyTargetX = enemyDecoy ? enemyDecoy.x : playerPos.x;
               var enemyTargetY = enemyDecoy ? enemyDecoy.y + 0.78 : playerPos.y + 0.55;
               var dxE = enemyTargetX - t.x;
