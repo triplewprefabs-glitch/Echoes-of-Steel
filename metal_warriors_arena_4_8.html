@@ -4369,7 +4369,7 @@
 
         computeAimDirection(moveX, moveY, dt);
 
-        var jumpPressed = state.bodyType === 'pilot' ? !!(keys['Space'] || touchInput.jump) : !!(keys['Space'] || keys['KeyW'] || keys['ArrowUp'] || touchInput.jump);
+        var jumpPressed = state.bodyType === 'pilot' ? !!(keys['Space'] || touchInput.jump) : ((state.bodyType === 'spider' && state.spiderAttached) ? !!(keys['Space'] || touchInput.jump) : !!(keys['Space'] || keys['KeyW'] || keys['ArrowUp'] || touchInput.jump));
         var jumpJustPressed = jumpPressed && !state.prevJumpPressed;
         var flyTogglePressed = !!(keys['KeyF'] || touchInput.jump);
         var flyJustToggled = flyTogglePressed && !state.prevFlyPressed;
@@ -4495,11 +4495,20 @@
                   }
                 });
                 if (!hitCeilFromWall && playerPos.y <= activeWall.minY + 0.02) {
-                  playerPos.y = activeWall.minY;
-                  state.spiderAttached = true;
-                  state.spiderSurface = 'floor';
-                  state.spiderWallSide = 0;
-                  state.onGround = true;
+                  var underside = null;
+                  spiderCeilingZones.forEach(function(cz) {
+                    if (isDoorPassable(cz)) return;
+                    if (Math.abs(cz.minY - activeWall.minY) < 0.18 &&
+                        playerPos.x >= cz.minX - 0.65 && playerPos.x <= cz.maxX + 0.65) underside = cz;
+                  });
+                  if (underside) {
+                    state.spiderAttached = true; state.spiderSurface = 'ceiling'; state.spiderWallSide = 0;
+                    snapSpiderToSurface('ceiling', underside, 0);
+                  } else {
+                    playerPos.y = Math.max(0, activeWall.minY - SPIDER_HALF_HEIGHT * 0.2);
+                    state.spiderAttached = true; state.spiderSurface = 'floor'; state.spiderWallSide = 0;
+                    state.onGround = true;
+                  }
                 }
               }
             }
@@ -4528,8 +4537,8 @@
                   if (isDoorPassable(wz)) return;
                   var verticalMatch = playerPos.y + SPIDER_HALF_HEIGHT >= wz.minY - 0.35 && playerPos.y <= wz.maxY + 0.55;
                   if (!verticalMatch) return;
-                  if (moveX > 0 && Math.abs(wz.maxX - playerPos.x) <= 1.05) { edgeWall = wz; edgeSide = -1; }
-                  else if (moveX < 0 && Math.abs(wz.minX - playerPos.x) <= 1.05) { edgeWall = wz; edgeSide = 1; }
+                  if (moveX > 0 && Math.abs(wz.minX - playerPos.x) <= 1.05) { edgeWall = wz; edgeSide = 1; }
+                  else if (moveX < 0 && Math.abs(wz.maxX - playerPos.x) <= 1.05) { edgeWall = wz; edgeSide = -1; }
                 });
                 if (edgeWall) {
                   state.spiderSurface = 'wall'; state.spiderWallSide = edgeSide;
