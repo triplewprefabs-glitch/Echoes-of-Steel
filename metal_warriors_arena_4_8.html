@@ -1423,53 +1423,40 @@
       }
 
       function spawnHologramClone() {
-        var tc = TEAM_COLORS[state.team] || TEAM_COLORS.ally;
         var grp = null;
-        var armPivot = null;
-        var staticOverlay = null;
-        if (scene && B && mats) {
-          grp = new B.TransformNode('holo_' + Math.random(), scene);
-          grp.position.set(playerPos.x, playerPos.y, 0);
-          grp.rotation.y = state.facing >= 0 ? 0 : Math.PI;
-
-          var bodyM = B.MeshBuilder.CreateBox('hb', { width: 0.42, height: 0.65, depth: 0.44 }, scene);
-          bodyM.material = createSimpleColorMat('hbm', tc.glow, 0.36, tc.accent);
-          bodyM.position.y = 0.65;
-          bodyM.parent = grp;
-
-          var headM = B.MeshBuilder.CreateBox('hh', { width: 0.24, height: 0.22, depth: 0.24 }, scene);
-          headM.material = createSimpleColorMat('hhm', tc.glow, 0.42, tc.glow);
-          headM.position.set(0.04, 1.08, 0);
-          headM.parent = grp;
-
-          armPivot = new B.TransformNode('ha_piv', scene);
-          armPivot.position.set(0.08, 0.76, 0.26);
-          armPivot.parent = grp;
-
-          var gunM = B.MeshBuilder.CreateBox('hg', { width: 0.44, height: 0.12, depth: 0.12 }, scene);
-          gunM.material = createSimpleColorMat('hgm', '#93c5fd', 0.45, tc.glow);
-          gunM.position.x = 0.22;
-          gunM.parent = armPivot;
-
-          staticOverlay = B.MeshBuilder.CreateBox('hs', { width: 0.56, height: 1.25, depth: 0.56 }, scene);
-          staticOverlay.material = createSimpleColorMat('hsm', tc.staticCol || '#93c5fd', 0.08, tc.glow);
-          staticOverlay.position.y = 0.62;
-          staticOverlay.setEnabled(false);
-          staticOverlay.parent = grp;
+        if (scene && B && playerGroup) {
+          // Clona a hierarquia visual inteira do mech/piloto: proporções, armadura,
+          // cabeça, braços, armas, pernas e acessórios permanecem idênticos.
+          grp = playerGroup.clone('holo_clone_' + Math.random(), null, true);
+          if (grp) {
+            grp.position.copyFrom(playerGroup.position);
+            grp.rotation.copyFrom(playerGroup.rotation);
+            grp.scaling.copyFrom(playerGroup.scaling);
+            grp.setEnabled(true);
+            if (grp.getChildMeshes) {
+              grp.getChildMeshes(false).forEach(function (mesh) {
+                mesh.isPickable = false;
+                mesh.checkCollisions = false;
+                if (mesh.material) {
+                  var ghostMat = mesh.material.clone('clone_mat_' + Math.random());
+                  ghostMat.alpha = 0.88;
+                  ghostMat.transparencyMode = B.Material.MATERIAL_ALPHABLEND;
+                  mesh.material = ghostMat;
+                }
+              });
+            }
+          }
         }
         holograms.push({
           grp: grp,
-          armPivot: armPivot,
-          staticOverlay: staticOverlay,
           x: playerPos.x,
           y: playerPos.y,
           facing: state.facing,
           life: 5.0,
-          fireTimer: 0.25,
-          staticTimer: 0
+          fireTimer: 0.25
         });
         playSynth('hologram_spawn');
-        toast('Clone holográfico ativado por 5s!');
+        toast('Clone do mech ativado por 5s!');
       }
 
       function spawnReflectorVortex(x, y, vx, vy) {
@@ -2271,6 +2258,7 @@
           kind: opts.kind || 'bullet',
           fromEnemy: !!opts.fromEnemy,
           fromHologram: !!opts.fromHologram,
+          ignoreCollision: !!(opts.ignoreCollision || opts.fromHologram),
           graceTimer: opts.graceTimer || 0,
           color: opts.color || '#38bdf8',
           life: opts.life || 1.6,
@@ -4271,8 +4259,9 @@
           var dxM = muzzleWorld.x - playerPos.x;
           var dyM = muzzleWorld.y - playerPos.y;
           // Evita disparos deslocados por matriz ancestral desatualizada.
-          if (isFinite(muzzleWorld.x) && isFinite(muzzleWorld.y) && Math.hypot(dxM, dyM) <= (isTank ? 5.4 : (isPilot ? 1.4 : 3.25))) {
-            return { x: muzzleWorld.x, y: muzzleWorld.y, z: 0, dirX: aimX, dirY: aimY };
+          if (isFinite(muzzleWorld.x) && isFinite(muzzleWorld.y) && Math.hypot(dxM, dyM) <= (isTank ? 3.6 : (isPilot ? 1.05 : 2.45))) {
+            var muzzleInset = isPilot ? 0.08 : (isTank ? 0.42 : 0.30);
+            return { x: muzzleWorld.x - aimX * muzzleInset, y: muzzleWorld.y - aimY * muzzleInset, z: 0, dirX: aimX, dirY: aimY };
           }
         }
 
@@ -4735,12 +4724,10 @@
           }
           state.onGround = landed;
           if (landed && isSpider) {
-            state.spiderAttached = true;
+            state.spiderAttached = false;
             state.spiderSurface = 'floor';
             state.spiderWallSide = 0;
             state.spiderClimbArmedAfterJump = false;
-            playerVel.x = 0;
-            playerVel.y = 0;
           }
         }
 
@@ -5164,6 +5151,7 @@
               kind: 'laser',
               fromEnemy: false,
               fromHologram: true,
+              ignoreCollision: true,
               color: '#93c5fd',
               life: 0.9
             });
@@ -5190,7 +5178,7 @@
 
           for (var cpi = projectiles.length - 1; cpi >= 0; cpi--) {
             var cPrj = projectiles[cpi];
-            if (cPrj.kind === 'vortex_orb') continue;
+            if (cPrj.kind === 'vortex_orb' || cPrj.ignoreCollision) continue;
             if (Math.hypot(cPrj.x - vxObj.x, cPrj.y - vxObj.y) <= vxObj.orbitRadius) {
               vxObj.captured.push({ dmg: cPrj.dmg || 15, color: cPrj.color || '#38bdf8' });
               disposeNodeTree(cPrj.mesh);
@@ -5437,7 +5425,7 @@
           }
 
           var hitSurface = null;
-          if (p.kind !== 'energy_absorber') {
+          if (p.kind !== 'energy_absorber' && !p.ignoreCollision) {
             if (p.y <= 0) {
               hitSurface = { normalX: 0, normalY: 1, floorY: 0 };
             } else {
@@ -5546,13 +5534,25 @@
           }
 
           var consumed = false;
-          if (!p.fromEnemy) {
+          if (!p.fromEnemy && !p.ignoreCollision) {
             for (var ti = 0; ti < targets.length; ti++) {
               var tgt = targets[ti];
               if (tgt.hp <= 0) continue;
-              var tRad = tgt.isWarTank ? 0.95 : (tgt.isMech ? 0.65 : (tgt.isHuman ? 0.36 : 0.48));
-              var tCenterY = tgt.y + (tgt.isHuman ? 0.35 : 0.52);
-              if (Math.hypot(tgt.x - p.x, tCenterY - p.y) <= tRad + p.radius) {
+              var bodyHit = false;
+              if (tgt.isMech) {
+                var halfW = tgt.isWarTank ? 1.05 : 0.78;
+                var mechTop = tgt.y + (tgt.isWarTank ? 3.00 : 2.22);
+                var legHit = p.y >= tgt.y + 0.08 - p.radius && p.y <= tgt.y + (tgt.isWarTank ? 0.82 : 0.72) + p.radius && Math.abs(p.x - tgt.x) <= halfW * 0.82 + p.radius;
+                var torsoHit = p.y >= tgt.y + 0.62 - p.radius && p.y <= tgt.y + (tgt.isWarTank ? 2.32 : 1.72) + p.radius && Math.abs(p.x - tgt.x) <= halfW + p.radius;
+                var headHit = !tgt.isWarTank && p.y >= tgt.y + 1.62 - p.radius && p.y <= mechTop + p.radius && Math.abs(p.x - tgt.x) <= 0.42 + p.radius;
+                var tankTopHit = tgt.isWarTank && p.y >= tgt.y + 2.20 - p.radius && p.y <= mechTop + p.radius && Math.abs(p.x - tgt.x) <= 0.78 + p.radius;
+                bodyHit = legHit || torsoHit || headHit || tankTopHit;
+              } else {
+                var tRad = tgt.isHuman ? 0.36 : 0.48;
+                var tCenterY = tgt.y + (tgt.isHuman ? 0.35 : 0.52);
+                bodyHit = Math.hypot(tgt.x - p.x, tCenterY - p.y) <= tRad + p.radius;
+              }
+              if (bodyHit) {
                 if (p.kind === 'energy_absorber') {
                   if (p.phase === 'out') {
                     p.phase = 'return';
