@@ -1423,71 +1423,46 @@
       }
 
       function spawnHologramClone() {
-        var grp = null;
+        var grp = null, cloneMuzzle = null, cloneSpin = null;
         if (scene && B && playerGroup) {
-          // Clona a hierarquia visual inteira do mech/piloto: proporções, armadura,
-          // cabeça, braços, armas, pernas e acessórios permanecem idênticos.
-          grp = playerGroup.clone('holo_clone_' + Math.random(), null, false);
-          if (grp) {
-            // Clonar a raiz inclui chassis, cabeça, membros, pernas/aranha, acessórios e pivôs do tanque.
-            grp.position.copyFrom(playerGroup.position);
-            grp.position.x += state.facing * 1.35;
-            grp.rotation.copyFrom(playerGroup.rotation);
-            grp.scaling.copyFrom(playerGroup.scaling);
-            grp.setEnabled(true);
-            if (grp.getChildMeshes) {
-              grp.getChildMeshes(false).forEach(function (mesh) {
-                mesh.isPickable = false;
-                mesh.checkCollisions = false;
-                if (mesh.material) {
-                  var ghostMat = mesh.material.clone('clone_mat_' + Math.random());
-                  ghostMat.alpha = 1.0;
-                  if (ghostMat.diffuseColor && mesh.material.diffuseColor) ghostMat.diffuseColor.copyFrom(mesh.material.diffuseColor);
-                  if (ghostMat.emissiveColor && mesh.material.emissiveColor) ghostMat.emissiveColor.copyFrom(mesh.material.emissiveColor);
-                  ghostMat.transparencyMode = B.Material.MATERIAL_OPAQUE;
-                  ghostMat.alphaMode = B.Engine.ALPHA_DISABLE;
-                  ghostMat.disableLighting = false;
-                  mesh.material = ghostMat;
-                }
-              });
+          // Replica cada nó separadamente para incluir subárvores e meshes
+          // que TransformNode.clone() não propaga de forma consistente.
+          grp = new B.TransformNode('holo_clone_' + Math.random(), scene);
+          grp.position.copyFrom(playerGroup.position);
+          grp.position.x += state.facing * 1.35;
+          grp.rotation.copyFrom(playerGroup.rotation);
+          grp.scaling.copyFrom(playerGroup.scaling);
+          var nodeMap = new Map(); nodeMap.set(playerGroup, grp);
+          playerGroup.getDescendants(false).forEach(function(src) {
+            if (!src || !src.clone) return;
+            var parentCopy = nodeMap.get(src.parent) || grp;
+            var cp = src.clone('holo_' + src.name + '_' + Math.random(), parentCopy, true);
+            if (!cp) return;
+            nodeMap.set(src, cp);
+            if (src.position && cp.position) cp.position.copyFrom(src.position);
+            if (src.rotation && cp.rotation) cp.rotation.copyFrom(src.rotation);
+            if (src.scaling && cp.scaling) cp.scaling.copyFrom(src.scaling);
+            if (cp.setEnabled) cp.setEnabled(true);
+            if (src.material && src.material.clone) {
+              var mat = src.material.clone('holo_mat_' + Math.random());
+              mat.alpha = 1.0; mat.transparencyMode = B.Material.MATERIAL_OPAQUE; mat.alphaMode = B.Engine.ALPHA_DISABLE;
+              if (mat.diffuseColor && src.material.diffuseColor) mat.diffuseColor.copyFrom(src.material.diffuseColor);
+              if (mat.emissiveColor && src.material.emissiveColor) mat.emissiveColor.copyFrom(src.material.emissiveColor);
+              if (mat.specularColor && src.material.specularColor) mat.specularColor.copyFrom(src.material.specularColor);
+              cp.material = mat;
             }
-          }
-        }
-        var cloneMuzzle = null;
-        var cloneSpin = null;
-        if (grp && grp.getDescendants) {
-          var descendants = grp.getDescendants(false);
-          for (var mi = 0; mi < descendants.length; mi++) {
-            if (descendants[mi].name === 'armR_muzzle' || descendants[mi].name === 'pilot_muzzle') cloneMuzzle = cloneMuzzle || descendants[mi];
-            if (descendants[mi].name === 'playerSpin') cloneSpin = descendants[mi];
-          }
-          // Re-clona os materiais preservando rigorosamente diffuse/emissive colors de cada peça.
-          grp.getChildMeshes(false).forEach(function(mesh) {
-            if (mesh.material && mesh.material.clone) {
-              var exactMat = mesh.material.clone('holo_exact_' + Math.random());
-              exactMat.alpha = 1.0;
-              exactMat.transparencyMode = B.Material.MATERIAL_OPAQUE;
-              exactMat.alphaMode = B.Engine.ALPHA_DISABLE;
-              if (mesh.material.diffuseColor && exactMat.diffuseColor) exactMat.diffuseColor.copyFrom(mesh.material.diffuseColor);
-              if (mesh.material.emissiveColor && exactMat.emissiveColor) exactMat.emissiveColor.copyFrom(mesh.material.emissiveColor);
-              mesh.material = exactMat;
-            }
-            mesh.isPickable = false; mesh.checkCollisions = false;
+            if (cp.isPickable !== undefined) cp.isPickable = false;
+            if (cp.checkCollisions !== undefined) cp.checkCollisions = false;
+            if (src.name === 'armR_muzzle' || src.name === 'pilot_muzzle') cloneMuzzle = cp;
+            if (src.name === 'playerSpin') cloneSpin = cp;
           });
-          grp.computeWorldMatrix(true);
+          grp.setEnabled(true); grp.computeWorldMatrix(true);
           if (cloneMuzzle) cloneMuzzle.computeWorldMatrix(true);
         }
-        holograms.push({
-          grp: grp, spinNode: cloneSpin, muzzleNode: cloneMuzzle,
-          x: playerPos.x + state.facing * 1.35, y: playerPos.y,
-          facing: state.facing,
-          life: 5.0,
-          fireTimer: 0.25
-        });
-        playSynth('hologram_spawn');
-        toast('Clone do mech ativado por 5s!');
+        holograms.push({ grp:grp, spinNode:cloneSpin, muzzleNode:cloneMuzzle,
+          x:playerPos.x + state.facing * 1.35, y:playerPos.y, facing:state.facing, life:5.0, fireTimer:0.25 });
+        playSynth('hologram_spawn'); toast('Clone do mech ativado por 5s!');
       }
-
       function spawnReflectorVortex(x, y, vx, vy) {
         var grp = null;
         var core = null;
@@ -1820,6 +1795,7 @@
           hp: 25,
           dmg: 78,
           controlled: true,
+          launchFacing: state.facing >= 0 ? 1 : -1,
           life: 4.5
         };
         playSynth('rocket');
@@ -4241,16 +4217,12 @@
         var ay = state.aimDir.y;
         if (state.spiderAttached && state.spiderSurface === 'wall') {
           var side = state.spiderWallSide || 1;
-          var wx = -side * Math.max(0.18, Math.abs(ax));
-          var wy = ay;
-          var lenW = Math.hypot(wx, wy) || 1;
-          return { x: wx / lenW, y: wy / lenW };
+          var lenW = Math.hypot(ax, ay) || 1;
+          return { x: ax / lenW, y: ay / lenW };
         }
         if (state.spiderAttached && state.spiderSurface === 'ceiling') {
-          var cx = -ax;
-          var cy = -Math.max(0.18, Math.abs(ay));
-          var lenC = Math.hypot(cx, cy) || 1;
-          return { x: cx / lenC, y: cy / lenC };
+          var lenC = Math.hypot(ax, ay) || 1;
+          return { x: ax / lenC, y: ay / lenC };
         }
         if (state.spiderAttached && state.spiderSurface === 'floor') {
           var fx = ax;
@@ -4383,7 +4355,8 @@
             curAng += moveY * rfTurnRate * dt;
           }
           if (Math.abs(moveX) > 0.15) {
-            var desiredDir = moveX > 0 ? 0 : Math.PI;
+            var rfFacing = rocketFistState.launchFacing || state.facing || 1;
+            var desiredDir = moveX * rfFacing > 0 ? (rfFacing > 0 ? 0 : Math.PI) : (rfFacing > 0 ? Math.PI : 0);
             var diff = desiredDir - curAng;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
@@ -4555,8 +4528,8 @@
                   if (isDoorPassable(wz)) return;
                   var verticalMatch = playerPos.y + SPIDER_HALF_HEIGHT >= wz.minY - 0.35 && playerPos.y <= wz.maxY + 0.55;
                   if (!verticalMatch) return;
-                  if (moveX > 0 && Math.abs(wz.minX - playerPos.x) <= 0.9) { edgeWall = wz; edgeSide = 1; }
-                  else if (moveX < 0 && Math.abs(wz.maxX - playerPos.x) <= 0.9) { edgeWall = wz; edgeSide = -1; }
+                  if (moveX > 0 && Math.abs(wz.maxX - playerPos.x) <= 1.05) { edgeWall = wz; edgeSide = -1; }
+                  else if (moveX < 0 && Math.abs(wz.minX - playerPos.x) <= 1.05) { edgeWall = wz; edgeSide = 1; }
                 });
                 if (edgeWall) {
                   state.spiderSurface = 'wall'; state.spiderWallSide = edgeSide;
@@ -4718,6 +4691,12 @@
                   else playerPos.x = col.maxX + platformRadius;
                   playerVel.x = 0;
                 }
+                if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0 && Math.abs(moveX) > 0.1) {
+                  var sideOfPlatform = Math.abs(playerPos.x - (col.minX - platformRadius)) <= Math.abs(playerPos.x - (col.maxX + platformRadius)) ? 1 : -1;
+                  state.spiderAttached = true; state.spiderSurface = 'wall'; state.spiderWallSide = sideOfPlatform;
+                  state.spiderClimbArmedAfterJump = false; playerVel.x = 0; playerVel.y = 0;
+                  snapSpiderToSurface('wall', col, sideOfPlatform);
+                }
               }
               return;
             }
@@ -4772,7 +4751,7 @@
           }
           state.onGround = landed;
           if (landed && isSpider) {
-            state.spiderAttached = false;
+            state.spiderAttached = true;
             state.spiderSurface = 'floor';
             state.spiderWallSide = 0;
             state.spiderClimbArmedAfterJump = false;
@@ -4848,7 +4827,14 @@
         }
 
         var unitAim = isSpider ? getSpiderWorldAimDir() : state.aimDir;
-        var aimPitchAngle = Math.atan2(unitAim.y, Math.abs(unitAim.x) || 0.0001);
+        var aimLocalX = unitAim.x * (state.facing >= 0 ? 1 : -1), aimLocalY = unitAim.y;
+        if (isSpider && state.spiderAttached) {
+          var spiderRoll = state.spiderSurface === 'wall' ? (state.spiderWallSide || 1) * Math.PI * 0.5 : (state.spiderSurface === 'ceiling' ? Math.PI : 0);
+          var localAimX = Math.cos(spiderRoll) * aimLocalX + Math.sin(spiderRoll) * aimLocalY;
+          var localAimY = -Math.sin(spiderRoll) * aimLocalX + Math.cos(spiderRoll) * aimLocalY;
+          aimLocalX = localAimX; aimLocalY = localAimY;
+        }
+        var aimPitchAngle = Math.atan2(aimLocalY, aimLocalX || 0.0001);
         if (playerPivots.armR) playerPivots.armR.rotation.z = aimPitchAngle;
         if (playerPivots.armL) playerPivots.armL.rotation.z = aimPitchAngle;
         updateLeftArmAction(dt, aimPitchAngle, movingNow, tWalk);
@@ -6079,7 +6065,6 @@
               t.aiFireTimer -= dt;
               var turretDecoy = null;
               holograms.forEach(function (h) { if (!turretDecoy || Math.abs(h.x - t.x) < Math.abs(turretDecoy.x - t.x)) turretDecoy = h; });
-              if (turretDecoy) t.aiFireTimer = Math.min(t.aiFireTimer, 0);
               var turretTargetX = turretDecoy ? turretDecoy.x : playerPos.x;
               var turretTargetY = turretDecoy ? turretDecoy.y + 0.75 : playerPos.y + 0.55;
               var dxT = turretTargetX - t.x;
@@ -6191,7 +6176,6 @@
               t.aiFireTimer -= dt;
               var enemyDecoy = null;
               holograms.forEach(function (h) { if (!enemyDecoy || Math.abs(h.x - t.x) < Math.abs(enemyDecoy.x - t.x)) enemyDecoy = h; });
-              if (enemyDecoy) t.aiFireTimer = Math.min(t.aiFireTimer, 0);
               var enemyTargetX = enemyDecoy ? enemyDecoy.x : playerPos.x;
               var enemyTargetY = enemyDecoy ? enemyDecoy.y + 0.78 : playerPos.y + 0.55;
               var dxE = enemyTargetX - t.x;
