@@ -1447,8 +1447,17 @@
             }
           }
         }
+        var cloneMuzzle = null;
+        if (grp && grp.getDescendants) {
+          var descendants = grp.getDescendants(false);
+          for (var mi = 0; mi < descendants.length; mi++) {
+            if (descendants[mi].name === 'armR_muzzle' || descendants[mi].name === 'pilot_muzzle') { cloneMuzzle = descendants[mi]; break; }
+          }
+          if (cloneMuzzle) { grp.computeWorldMatrix(true); cloneMuzzle.computeWorldMatrix(true); }
+        }
         holograms.push({
           grp: grp,
+          muzzleNode: cloneMuzzle,
           x: playerPos.x,
           y: playerPos.y,
           facing: state.facing,
@@ -5139,9 +5148,15 @@
           hl.fireTimer -= dt;
           if (hl.fireTimer <= 0) {
             hl.fireTimer = 0.32;
+            var holoMuzzlePos = null;
+            if (hl.muzzleNode && hl.grp) {
+              hl.grp.computeWorldMatrix(true);
+              hl.muzzleNode.computeWorldMatrix(true);
+              holoMuzzlePos = hl.muzzleNode.getAbsolutePosition();
+            }
             spawnProjectile({
-              x: hl.x + hl.facing * 0.45,
-              y: hl.y + 0.78,
+              x: holoMuzzlePos ? holoMuzzlePos.x : hl.x + hl.facing * 0.72,
+              y: holoMuzzlePos ? holoMuzzlePos.y : hl.y + 1.0,
               vx: hl.facing * 17.5,
               vy: 0,
               gravity: 0,
