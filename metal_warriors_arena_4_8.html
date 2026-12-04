@@ -1055,8 +1055,8 @@
           if (c.isWall) {
             spiderClimbZones.push(c);
           } else if (c.isPlatform) {
+            // Plataformas são superfícies de topo/laterais, não tetos para esta lógica de escalada.
             spiderClimbZones.push(c);
-            spiderCeilingZones.push(c);
           }
           if (c.isCeiling) {
             spiderCeilingZones.push(c);
@@ -4425,6 +4425,9 @@
                 spiderClimbZones.forEach(function (zone) {
                   if (isDoorPassable(zone)) return;
                   var verticalOverlap = playerPos.y + SPIDER_HALF_HEIGHT > zone.minY + 0.04 && playerPos.y < zone.maxY - 0.04;
+                  var nearTopEdge = Math.abs(playerPos.y - zone.maxY) <= 0.7;
+                  if (moveX > 0 && playerPos.x + 0.68 >= zone.maxX && playerPos.x < zone.maxX && nearTopEdge) { sideSurface = zone; sideDirection = -1; return; }
+                  if (moveX < 0 && playerPos.x - 0.68 <= zone.minX && playerPos.x > zone.minX && nearTopEdge) { sideSurface = zone; sideDirection = 1; return; }
                   if (!verticalOverlap) return;
                   if (moveX > 0 && playerPos.x + 0.68 >= zone.minX && playerPos.x < zone.minX) { sideSurface = zone; sideDirection = 1; }
                   else if (moveX < 0 && playerPos.x - 0.68 <= zone.maxX && playerPos.x > zone.maxX) { sideSurface = zone; sideDirection = -1; }
