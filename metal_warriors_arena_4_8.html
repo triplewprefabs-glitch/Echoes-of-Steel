@@ -1452,7 +1452,10 @@
               var cloneTeam = TEAM_COLORS[state.team] || TEAM_COLORS.ally;
               if (mats && mat.diffuseColor) {
                 var sourceMatName = String(src.material.name || '').toLowerCase();
-                var teamAccentMat = src.material === mats.teamAccent || sourceMatName.indexOf('teamaccent') >= 0 || sourceMatName.indexOf('team_accent') >= 0;
+                var sourceTextureName = String(src.material.diffuseTexture && src.material.diffuseTexture.name || '').toLowerCase();
+                var teamAccentMat = src.material === mats.teamAccent || sourceMatName.indexOf('teamaccent') >= 0 || sourceMatName.indexOf('team_accent') >= 0 ||
+                  sourceMatName.indexOf('armor') >= 0 || sourceMatName.indexOf('paint') >= 0 ||
+                  sourceTextureName.indexOf('armor') >= 0 || sourceTextureName.indexOf('team') >= 0;
                 var teamGlowMat = src.material === mats.teamGlow || sourceMatName.indexOf('teamglow') >= 0 || sourceMatName.indexOf('team_glow') >= 0;
                 if (teamAccentMat) mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.accent));
                 if (teamGlowMat) mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.glow));
@@ -4797,9 +4800,11 @@
               } else if (col.isWall) {
                 var centerColX = (col.minX + col.maxX) * 0.5;
                 var pushSide = playerPos.x < centerColX ? 1 : -1;
-                if (pushSide < 0) {
+                if (pushSide > 0) {
+                  // O jogador está à esquerda: encosta na face esquerda.
                   playerPos.x = col.minX - bodyRadiusX;
                 } else {
+                  // O jogador está à direita: encosta na face direita.
                   playerPos.x = col.maxX + bodyRadiusX;
                 }
                 playerVel.x = 0;
@@ -4885,6 +4890,7 @@
         }
         if (playerPivots.spiderLegs && playerPivots.spiderLegs.length) {
           playerPivots.spiderLegs.forEach(function (sl) {
+            if (!sl) return;
             var spPhase = movingNow ? Math.sin(tWalk * 1.4 + sl.phase) * 0.35 : 0;
             if (sl.grp) sl.grp.rotation.z = spPhase;
             if (sl.knee) sl.knee.rotation.z = -Math.abs(spPhase) * 0.5;
@@ -4942,6 +4948,7 @@
             if (playerPivots.legL) playerPivots.legL.rotation.z = -0.06 * Math.sin(p * Math.PI);
           } else if (isSpiderAction && playerPivots.spiderLegs) {
             playerPivots.spiderLegs.forEach(function (leg, idx) {
+              if (!leg) return;
               var brace = (idx % 2 ? -1 : 1) * Math.sin(p * Math.PI) * 0.16;
               if (leg.grp) leg.grp.rotation.z += brace;
               if (leg.knee) leg.knee.rotation.z -= Math.abs(brace) * 0.7;
@@ -4993,6 +5000,7 @@
             if (playerPivots.legL) playerPivots.legL.rotation.z = -0.08 * thrustOffset;
           } else if (isSpiderAction && playerPivots.spiderLegs) {
             playerPivots.spiderLegs.forEach(function (leg, idx) {
+              if (!leg) return;
               var brace = (idx % 2 ? -1 : 1) * 0.13 * thrustOffset;
               if (leg.grp) leg.grp.rotation.z += brace;
               if (leg.knee) leg.knee.rotation.z -= Math.abs(brace) * 0.5;
