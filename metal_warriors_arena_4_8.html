@@ -702,6 +702,7 @@
       var droppedArms = [];
       var targets = [];
       var meleeSwings = [];
+      var leftArmAction = null;
       var holograms = [];
       var grappleState = null;
       var rocketFistState = null;
@@ -2451,7 +2452,7 @@
       }
 
       function fireLeftOrDrill() {
-        if (!canCurrentUnitAttack()) return;
+        if (!canCurrentUnitAttack() || leftArmAction) return;
 
         if (state.bodyType === 'flyer') {
           if (state.drillCooldownTimer > 0 || state.drillActiveTimer > 0) return;
@@ -2487,46 +2488,15 @@
         if (lSpec.id === 'sabre_plasma') {
           if (state.leftCooldownTimer > 0) return;
           state.leftCooldownTimer = lSpec.cooldown;
-          var slashRadius = state.bodyType === 'tank' ? 1.55 : (state.bodyType === 'spider' ? 1.25 : 1.35);
-          spawnMeleeSwing(originX + Math.cos(baseAngle) * 0.45, originY + Math.sin(baseAngle) * 0.35, baseAngle - 0.55, slashRadius, false, '#38bdf8');
-          for (var sp = 0; sp < 8; sp++) {
-            var aS = baseAngle - 0.6 + (sp / 7) * 1.2;
-            spawnParticle({
-              x: originX + Math.cos(aS) * 0.65,
-              y: originY + Math.sin(aS) * 0.65,
-              vx: Math.cos(aS) * 2.5,
-              vy: Math.sin(aS) * 2.5 + 1.2,
-              size: 0.06,
-              life: 0.22,
-              color: '#7dd3fc'
-            });
-          }
-          targets.forEach(function (t) {
-            if (t.hp <= 0) return;
-            if (Math.hypot(t.x - (originX + Math.cos(baseAngle) * 0.55), (t.y + 0.45) - (originY + Math.sin(baseAngle) * 0.45)) <= slashRadius + 0.45) {
-              t.hp -= 85;
-              t.hitFlash = 0.16;
-              spawnHitSparks(t.x, t.y + 0.45, 0, -Math.cos(baseAngle), 0.7, '#38bdf8');
-            }
-          });
+          leftArmAction = { kind: 'plasma_rising', elapsed: 0, duration: 0.62, hitDone: false, facing: state.facing };
           playSynth('saber_slash');
           return;
         }
 
         if (lSpec.id === 'serra_circular_braco') {
           if (state.leftCooldownTimer > 0) return;
-          state.leftCooldownTimer = lSpec.cooldown;
-          var sawRadius = state.bodyType === 'tank' ? 1.45 : 1.22;
-          spawnMeleeSwing(originX + Math.cos(baseAngle) * 0.42, originY - 0.12, baseAngle + 0.55, sawRadius, true, '#facc15');
-          targets.forEach(function (t) {
-            if (t.hp <= 0) return;
-            if (Math.hypot(t.x - (originX + Math.cos(baseAngle) * 0.45), (t.y + 0.42) - (originY - 0.12)) <= sawRadius + 0.42) {
-              t.hp -= 92;
-              t.hitFlash = 0.16;
-              spawnHitSparks(t.x, t.y + 0.42, 0, 0, 1, '#facc15');
-            }
-          });
-          playSynth('saw_cut');
+          state.leftCooldownTimer = Math.max(lSpec.cooldown, 1.5);
+          leftArmAction = { kind: 'saw_drill', elapsed: 0, duration: 1.48, hitTimes: {}, sparkCooldown: 0, facing: state.facing };
           return;
         }
 
@@ -3206,10 +3176,11 @@
         var accMat = isNeutral ? mats.slateFrame : mats.teamAccent;
         var glowMat = isNeutral ? mats.slateFrame : mats.teamGlow;
         var silverMat = isNeutral ? mats.steel : mats.silver;
-        var refs = { legL: null, legR: null, kneeL: null, kneeR: null, spiderLegs: [], propellers: [], armR: null, armL: null, drill: null };
+        var refs = { legL: null, legR: null, kneeL: null, kneeR: null, spiderLegs: [], propellers: [], armR: null, armL: null, drill: null, head: null, body: null };
 
         if (bodyKind === 'spider') {
           var spiderGrp = new B.TransformNode('spiderGrp', scene);
+          refs.body = spiderGrp;
           spiderGrp.position.set(0, SPIDER_BODY_OFFSET_Y, 0);
           addPart(spiderGrp, 'octagon', [0, 0.08, 0], [0, 0, 90], [1.95, 2.65, 2.65], accMat);
           addPart(spiderGrp, 'box', [0.05, 0.12, 0], null, [1.78, 1.05, 2.12], accMat);
@@ -3244,6 +3215,7 @@
           var headS = createHead3D(o.headId || state.headId, 0.95, isNeutral);
           headS.position.set(0.04, 0.30, 0);
           headS.parent = spiderGrp;
+          refs.head = headS;
           if (!o.noArms) {
             refs.armR = attachRightWeapon3D(spiderGrp, o.rightArmId || state.rightArmId, [0.06, 0.16, 0.26], 0.95, isNeutral);
             refs.armL = attachLeftWeapon3D(spiderGrp, o.leftArmId || state.leftArmId, [0.06, 0.16, -0.26], 0.95, isNeutral);
@@ -3253,6 +3225,7 @@
 
         if (bodyKind === 'tank') {
           var tankGrp = new B.TransformNode('tankGrp', scene);
+          refs.body = tankGrp;
           tankGrp.position.set(0, 0.55, 0);
           var tScale = 1.625;
           addPart(tankGrp, 'box', [0, 0.16 * tScale, 0], null, [2.95 * tScale, 1.18 * tScale, 2.05 * tScale], accMat);
@@ -3267,6 +3240,7 @@
           var headT = createHead3D(o.headId || state.headId, 1.15 * tScale, isNeutral);
           headT.position.set(0.04 * tScale, 0.34 * tScale, 0);
           headT.parent = tankGrp;
+          refs.head = headT;
           if (!o.noArms) {
             refs.armR = attachRightWeapon3D(tankGrp, o.rightArmId || state.rightArmId, [0.06 * tScale, 0.24 * tScale, 0.30 * tScale], 1.15 * tScale, isNeutral);
             refs.armL = attachLeftWeapon3D(tankGrp, o.leftArmId || state.leftArmId, [0.06 * tScale, 0.24 * tScale, -0.30 * tScale], 1.15 * tScale, isNeutral);
@@ -3305,6 +3279,7 @@
 
         var isTucked = !!o.tucked;
         var biped = new B.TransformNode('bipedGrp', scene);
+        refs.body = biped;
         biped.position.set(0, isTucked ? 0.36 : 0.56, 0);
 
         addPart(biped, 'cylinder', [0, 0.06, 0], null, [1.45, 0.92, 1.45], mats.darkGunmetal);
@@ -3386,6 +3361,7 @@
         var headB = createHead3D(o.headId || state.headId, 1.0, isNeutral);
         headB.position.set(0.04, 0.44, 0);
         headB.parent = biped;
+        refs.head = headB;
 
         if (!o.noArms) {
           refs.armR = attachRightWeapon3D(biped, o.rightArmId || state.rightArmId, [0.03, 0.27, 0.245], 1.0, isNeutral);
@@ -3453,6 +3429,8 @@
           return;
         }
 
+        if (leftArmAction && leftArmAction.trail) disposeNodeTree(leftArmAction.trail);
+        leftArmAction = null;
         if (playerGroup) {
           disposeNodeTree(playerGroup);
         }
@@ -3466,6 +3444,8 @@
           pilotLegR: null,
           pilotJetFlame: null,
           bipedJetFlames: [],
+          head: null,
+          classBody: null,
           spiderLegs: [],
           propellers: [],
           armR: null,
@@ -3504,6 +3484,8 @@
           playerPivots.propellers = mechBuilt.refs.propellers;
           playerPivots.armR = mechBuilt.refs.armR;
           playerPivots.armL = mechBuilt.refs.armL;
+          playerPivots.head = mechBuilt.refs.head || null;
+          playerPivots.classBody = mechBuilt.refs.body || mechBuilt.group;
           playerPivots.drill = mechBuilt.refs.drill;
           playerPivots.bipedJetFlames = mechBuilt.refs.bipedJetFlames || [];
         }
@@ -4277,10 +4259,19 @@
 
         // O marcador acompanha a arma real: escala, inclinação, orientação e lado do mech.
         if (armPivot && armPivot._muzzleNode && playerGroup) {
+          // Atualiza toda a cadeia de transforms: raiz, corpo, ombro, cotovelo e boca do cano.
           playerGroup.computeWorldMatrix(true);
+          if (playerBodySpinGroup) playerBodySpinGroup.computeWorldMatrix(true);
+          armPivot.computeWorldMatrix(true);
+          if (armPivot._elbowPivot) armPivot._elbowPivot.computeWorldMatrix(true);
           armPivot._muzzleNode.computeWorldMatrix(true);
           var muzzleWorld = armPivot._muzzleNode.getAbsolutePosition();
-          return { x: muzzleWorld.x, y: muzzleWorld.y, z: 0, dirX: aimX, dirY: aimY };
+          var dxM = muzzleWorld.x - playerPos.x;
+          var dyM = muzzleWorld.y - playerPos.y;
+          // Evita disparos deslocados por matriz ancestral desatualizada.
+          if (isFinite(muzzleWorld.x) && isFinite(muzzleWorld.y) && Math.hypot(dxM, dyM) <= (isTank ? 4.2 : (isPilot ? 1.4 : 3.25))) {
+            return { x: muzzleWorld.x, y: muzzleWorld.y, z: 0, dirX: aimX, dirY: aimY };
+          }
         }
 
         // Fallback para unidades sem marcador (por exemplo, braços removidos).
@@ -4387,7 +4378,7 @@
 
         computeAimDirection(moveX, moveY, dt);
 
-        var jumpPressed = !!(keys['Space'] || keys['KeyW'] || keys['ArrowUp'] || touchInput.jump);
+        var jumpPressed = state.bodyType === 'pilot' ? !!(keys['Space'] || touchInput.jump) : !!(keys['Space'] || keys['KeyW'] || keys['ArrowUp'] || touchInput.jump);
         var jumpJustPressed = jumpPressed && !state.prevJumpPressed;
         var flyTogglePressed = !!(keys['KeyF'] || touchInput.jump);
         var flyJustToggled = flyTogglePressed && !state.prevFlyPressed;
@@ -4595,7 +4586,8 @@
 
           if (isPilot && state.isPilotFlying) {
             playerVel.x = moveX * (baseSpeed * 1.15);
-            playerVel.y = moveY * 3.8;
+            // O jetpack fornece impulso vertical por si só enquanto o botão de pulo estiver pressionado.
+            playerVel.y = moveY < -0.25 ? -2.2 : Math.max(playerVel.y, 4.6);
           } else {
             if (isSlidingOnOil) {
               var slideAccel = 3.2;
@@ -4633,6 +4625,7 @@
           }
 
           var prevY = playerPos.y;
+          var prevX = playerPos.x;
           playerPos.x += playerVel.x * dt;
           playerPos.y += playerVel.y * dt;
 
@@ -4652,14 +4645,40 @@
             if (!col.isSolidBox || isDoorPassable(col)) return;
 
             if (col.isPlatform && !col.isWall && !col.isCeiling) {
-              if (dropThrough && playerPos.x >= col.minX && playerPos.x <= col.maxX && Math.abs(prevY - col.maxY) < 0.25) {
-                return;
-              }
-              var withinX = (playerPos.x + bodyRadiusX * 0.75) > col.minX && (playerPos.x - bodyRadiusX * 0.75) < col.maxX;
-              if (withinX && playerVel.y <= 0 && prevY >= col.maxY - 0.14 && playerPos.y <= col.maxY) {
+              if (dropThrough && playerPos.x >= col.minX && playerPos.x <= col.maxX && Math.abs(prevY - col.maxY) < 0.25) return;
+              var platformRadius = bodyRadiusX * 0.75;
+              var withinX = (playerPos.x + platformRadius) > col.minX && (playerPos.x - platformRadius) < col.maxX;
+              var prevTop = prevY + unitHeight;
+              var nextTop = playerPos.y + unitHeight;
+              // Topo sólido: pouso por cima.
+              if (withinX && playerVel.y <= 0 && prevY >= col.maxY - 0.18 && playerPos.y <= col.maxY) {
                 playerPos.y = col.maxY;
                 playerVel.y = 0;
                 landed = true;
+                return;
+              }
+              // Base sólida: bloqueia saltos por baixo.
+              if (withinX && playerVel.y > 0 && prevTop <= col.minY + 0.14 && nextTop >= col.minY) {
+                playerPos.y = col.minY - unitHeight;
+                playerVel.y = 0;
+                return;
+              }
+              // Laterais sólidas: não permite atravessar a plataforma horizontalmente.
+              var verticalOverlapPlatform = nextTop > col.minY + 0.025 && playerPos.y < col.maxY - 0.025;
+              if (verticalOverlapPlatform) {
+                if (prevX + platformRadius <= col.minX && playerPos.x + platformRadius > col.minX) {
+                  playerPos.x = col.minX - platformRadius;
+                  playerVel.x = 0;
+                } else if (prevX - platformRadius >= col.maxX && playerPos.x - platformRadius < col.maxX) {
+                  playerPos.x = col.maxX + platformRadius;
+                  playerVel.x = 0;
+                } else if (withinX) {
+                  var pushLeft = Math.abs((playerPos.x + platformRadius) - col.minX);
+                  var pushRight = Math.abs(col.maxX - (playerPos.x - platformRadius));
+                  if (pushLeft < pushRight) playerPos.x = col.minX - platformRadius;
+                  else playerPos.x = col.maxX + platformRadius;
+                  playerVel.x = 0;
+                }
               }
               return;
             }
@@ -4756,13 +4775,18 @@
           playerPivots.pilotLegL.rotation.z = pSw;
           playerPivots.pilotLegR.rotation.z = -pSw;
         }
+        var flamePulse = 0.58 + 0.42 * Math.abs(Math.sin(performance.now() * 0.021));
         if (playerPivots.pilotJetFlame) {
-          playerPivots.pilotJetFlame.setEnabled(!!(isPilot && state.isPilotFlying));
+          var showPilotJet = !!(isPilot && state.isPilotFlying);
+          playerPivots.pilotJetFlame.setEnabled(showPilotJet && Math.sin(performance.now() * 0.026) > -0.72);
+          playerPivots.pilotJetFlame.scaling.set(0.82 + flamePulse * 0.32, 0.72 + flamePulse * 0.58, 0.82 + flamePulse * 0.32);
         }
         if (playerPivots.bipedJetFlames && playerPivots.bipedJetFlames.length) {
           var showBipedJet = !isPilot && !isSpider && !isTank && !isFlyer && (!state.onGround && playerVel.y > -1.5);
-          playerPivots.bipedJetFlames.forEach(function (jf) {
-            if (jf) jf.setEnabled(showBipedJet);
+          playerPivots.bipedJetFlames.forEach(function (jf, flameIndex) {
+            if (!jf) return;
+            jf.setEnabled(showBipedJet && Math.sin(performance.now() * 0.024 + flameIndex * 0.8) > -0.62);
+            jf.scaling.set(0.82 + flamePulse * 0.28, 0.72 + flamePulse * 0.62, 0.82 + flamePulse * 0.28);
           });
         }
         if (playerPivots.spiderLegs && playerPivots.spiderLegs.length) {
@@ -4782,11 +4806,125 @@
         }
 
         var aimPitchAngle = Math.atan2(state.aimDir.y, Math.abs(state.aimDir.x) || 0.0001);
-        if (playerPivots.armR) {
-          playerPivots.armR.rotation.z = aimPitchAngle;
+        if (playerPivots.armR) playerPivots.armR.rotation.z = aimPitchAngle;
+        if (playerPivots.armL) playerPivots.armL.rotation.z = aimPitchAngle;
+        updateLeftArmAction(dt, aimPitchAngle, movingNow, tWalk);
+      }
+
+      function updateLeftArmAction(dt, aimPitchAngle, movingNow, tWalk) {
+        if (!leftArmAction) return;
+        var a = leftArmAction;
+        a.elapsed += dt;
+        var isTankAction = state.bodyType === 'tank';
+        var isSpiderAction = state.bodyType === 'spider';
+        var side = a.facing >= 0 ? 1 : -1;
+        var arm = playerPivots.armL;
+        var elbow = arm && arm._elbowPivot;
+        var body = playerPivots.classBody;
+        var head = playerPivots.head;
+        var reach = isTankAction ? 2.25 : (isSpiderAction ? 1.72 : 1.95);
+
+        if (a.kind === 'plasma_rising') {
+          var p = Math.min(1, a.elapsed / a.duration);
+          var sweep = -0.88 + p * 1.92;
+          if (arm) arm.rotation.z = aimPitchAngle + sweep;
+          if (elbow) elbow.rotation.z = -0.16 + p * 0.34;
+          if (body) body.rotation.z = (isTankAction ? -0.035 : 0.055) * Math.sin(p * Math.PI);
+          if (head) head.rotation.z = -0.08 * Math.sin(p * Math.PI);
+          if (isTankAction) {
+            if (playerPivots.legL) playerPivots.legL.rotation.z = -0.06 * Math.sin(p * Math.PI);
+          } else if (isSpiderAction && playerPivots.spiderLegs) {
+            playerPivots.spiderLegs.forEach(function (leg, idx) {
+              var brace = (idx % 2 ? -1 : 1) * Math.sin(p * Math.PI) * 0.16;
+              if (leg.grp) leg.grp.rotation.z += brace;
+              if (leg.knee) leg.knee.rotation.z -= Math.abs(brace) * 0.7;
+            });
+          } else {
+            if (playerPivots.legL) playerPivots.legL.rotation.z -= 0.18 * Math.sin(p * Math.PI);
+            if (playerPivots.legR) playerPivots.legR.rotation.z += 0.18 * Math.sin(p * Math.PI);
+            if (playerPivots.kneeL) playerPivots.kneeL.rotation.z += 0.12 * Math.sin(p * Math.PI);
+          }
+          if (!a.trail && scene && B && playerGroup) {
+            var pts = [];
+            for (var ti = 0; ti <= 12; ti++) {
+              var u = ti / 12;
+              pts.push(new B.Vector3(side * (0.52 + u * 1.02), -0.42 + u * 1.42 + Math.sin(u * Math.PI) * 0.16, 0.48));
+            }
+            a.trail = B.MeshBuilder.CreateTube('plasma_rise_trail', { path: pts, radius: isTankAction ? 0.075 : 0.055, tessellation: 8 }, scene);
+            a.trail.material = createSimpleColorMat('plasma_rise_mat', '#7dd3fc', 0.9, '#38bdf8');
+            a.trail.parent = playerGroup;
+          }
+          if (!a.hitDone && a.elapsed >= 0.19) {
+            a.hitDone = true;
+            targets.forEach(function (t) {
+              if (t.hp <= 0) return;
+              var dx = (t.x - playerPos.x) * side;
+              var dy = (t.y + 0.48) - (playerPos.y + 0.72);
+              if (dx >= -0.25 && dx <= reach && dy >= -0.55 && dy <= (isTankAction ? 2.0 : 1.85) && Math.hypot(dx, dy) <= reach + 0.45) {
+                t.hp -= 85;
+                t.hitFlash = 0.2;
+                spawnHitSparks(t.x, t.y + 0.48, 0, -side, 0.85, '#38bdf8');
+              }
+            });
+            for (var ps = 0; ps < 18; ps++) {
+              var pu = ps / 17;
+              spawnParticle({ x: playerPos.x + side * (0.55 + pu * 0.95), y: playerPos.y + 0.05 + pu * 1.25, vx: side * (1.2 + Math.random() * 2.0), vy: 1.4 + Math.random() * 2.2, size: 0.055, life: 0.24, color: ps % 2 ? '#7dd3fc' : '#e0f2fe' });
+            }
+          }
+        } else if (a.kind === 'saw_drill') {
+          var thrust = Math.min(1, a.elapsed / 0.16);
+          var retract = a.elapsed > 1.0 ? Math.min(1, (a.elapsed - 1.0) / 0.42) : 0;
+          var thrustOffset = a.elapsed <= 1.0 ? thrust : 1 - retract;
+          if (arm) arm.rotation.z = aimPitchAngle + (a.elapsed > 1.0 ? 0.92 * retract : -0.10 * thrustOffset);
+          if (elbow) { elbow.rotation.z = -0.08 + 0.18 * retract; elbow.rotation.x += 31 * dt; }
+          if (body) body.rotation.z = (isTankAction ? -0.055 : 0.075) * (a.elapsed <= 1.0 ? thrustOffset : (1 - retract));
+          if (head) head.rotation.z = -0.06 * thrustOffset + 0.10 * retract;
+          if (isTankAction) {
+            if (playerPivots.legL) playerPivots.legL.rotation.z = -0.08 * thrustOffset;
+          } else if (isSpiderAction && playerPivots.spiderLegs) {
+            playerPivots.spiderLegs.forEach(function (leg, idx) {
+              var brace = (idx % 2 ? -1 : 1) * 0.13 * thrustOffset;
+              if (leg.grp) leg.grp.rotation.z += brace;
+              if (leg.knee) leg.knee.rotation.z -= Math.abs(brace) * 0.5;
+            });
+          } else {
+            if (playerPivots.legL) playerPivots.legL.rotation.z -= 0.13 * thrustOffset;
+            if (playerPivots.legR) playerPivots.legR.rotation.z += 0.13 * thrustOffset;
+            if (playerPivots.kneeL) playerPivots.kneeL.rotation.z += 0.10 * thrustOffset;
+            if (playerPivots.kneeR) playerPivots.kneeR.rotation.z += 0.06 * thrustOffset;
+          }
+          // Primeiro segundo: perfuração frontal contínua. Depois, recolhe a serra num arco ascendente.
+          if (a.elapsed <= 1.0) {
+            targets.forEach(function (t, idx) {
+              if (t.hp <= 0) return;
+              var dx = (t.x - playerPos.x) * side;
+              var dy = (t.y + 0.44) - (playerPos.y + 0.72);
+              if (dx >= 0.05 && dx <= reach && Math.abs(dy) <= (isTankAction ? 0.78 : 0.62)) {
+                var lastHit = a.hitTimes[idx] || -10;
+                if (a.elapsed - lastHit >= 0.18) {
+                  a.hitTimes[idx] = a.elapsed;
+                  t.hp -= 18;
+                  t.hitFlash = 0.13;
+                  spawnHitSparks(t.x, t.y + 0.44, 0, -side, 0.12, '#facc15');
+                  if (a.sparkCooldown <= 0) { playSynth('saw_cut'); a.sparkCooldown = 0.12; }
+                }
+              }
+            });
+          }
+          a.sparkCooldown = Math.max(0, a.sparkCooldown - dt);
         }
-        if (playerPivots.armL) {
-          playerPivots.armL.rotation.z = aimPitchAngle;
+        if (a.trail && a.kind === 'plasma_rising') {
+          a.trail.visibility = Math.max(0, 1 - a.elapsed / a.duration);
+          a.trail.scaling.x = 0.82 + 0.18 * Math.sin(a.elapsed * 18);
+          if (a.elapsed >= a.duration) { disposeNodeTree(a.trail); a.trail = null; }
+        }
+        if (a.elapsed >= a.duration) {
+          if (arm) arm.rotation.z = aimPitchAngle;
+          if (elbow) { elbow.rotation.z = 0; elbow.rotation.x = 0; }
+          if (body) body.rotation.z = 0;
+          if (head) head.rotation.z = 0;
+          if (a.trail) disposeNodeTree(a.trail);
+          leftArmAction = null;
         }
       }
 
