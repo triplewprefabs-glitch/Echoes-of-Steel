@@ -1430,6 +1430,7 @@
           grp = playerGroup.clone('holo_clone_' + Math.random(), null, false);
           if (grp) {
             grp.position.copyFrom(playerGroup.position);
+            grp.position.x += state.facing * 1.35;
             grp.rotation.copyFrom(playerGroup.rotation);
             grp.scaling.copyFrom(playerGroup.scaling);
             grp.setEnabled(true);
@@ -1440,6 +1441,8 @@
                 if (mesh.material) {
                   var ghostMat = mesh.material.clone('clone_mat_' + Math.random());
                   ghostMat.alpha = 0.94;
+                  if (ghostMat.diffuseColor && mesh.material.diffuseColor) ghostMat.diffuseColor.copyFrom(mesh.material.diffuseColor);
+                  if (ghostMat.emissiveColor && mesh.material.emissiveColor) ghostMat.emissiveColor.copyFrom(mesh.material.emissiveColor);
                   ghostMat.transparencyMode = B.Material.MATERIAL_ALPHABLEND;
                   ghostMat.disableLighting = false;
                   mesh.material = ghostMat;
@@ -1459,7 +1462,7 @@
         holograms.push({
           grp: grp,
           muzzleNode: cloneMuzzle,
-          x: playerPos.x,
+          x: playerPos.x + state.facing * 1.35,
           y: playerPos.y,
           facing: state.facing,
           life: 5.0,
@@ -1730,7 +1733,8 @@
 
       function startGrappleArm() {
         var muzzle = getMuzzleAndAimWorld(true);
-        var ang = Math.atan2(muzzle.dirY, muzzle.dirX);
+        var ang = Math.PI * 0.5;
+        if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = Math.PI * 0.5;
         var nodes = [];
         for (var i = 0; i < 8; i++) {
           nodes.push({ x: muzzle.x, y: muzzle.y, oldX: muzzle.x, oldY: muzzle.y });
@@ -1739,9 +1743,14 @@
           phase: 'shooting',
           x: muzzle.x,
           y: muzzle.y,
-          vx: Math.cos(ang) * 20.0,
-          vy: Math.sin(ang) * 20.0,
-          maxDist: 7.5,
+          vx: Math.cos(ang) * 22.0,
+          vy: Math.sin(ang) * 22.0,
+          maxDist: 12.0,
+          velvet: true,
+          activeTimer: 10.0,
+          swayTime: 0,
+          anchorX: 0,
+          anchorY: 0,
           nodes: nodes,
           anchorType: null,
           anchorCol: null,
@@ -2443,7 +2452,7 @@
             bounces: 0,
             kind: 'laser',
             fromEnemy: false,
-            noRicochet: isSpider,
+            noRicochet: state.bodyType === 'spider',
             color: color,
             life: life
           });
@@ -2508,13 +2517,7 @@
         }
 
         if (lSpec.id === 'arpao_tracao') {
-          if (grappleState) {
-            cancelGrappleArm(true);
-            state.leftCooldownTimer = lSpec.cooldown;
-            return;
-          }
-          if (state.leftCooldownTimer > 0) return;
-          startGrappleArm();
+          if (!grappleState && state.leftCooldownTimer <= 0) startGrappleArm();
           return;
         }
 
@@ -5060,35 +5063,61 @@
             g.x += g.vx * dt;
             g.y += g.vy * dt;
             var hitCol = isPointBlockedBySolid(g.x, g.y, 0.06);
-            if (hitCol) {
+            if (hitCol && (!g.velvet || (g.x >= hitCol.minX - 0.08 && g.x <= hitCol.maxX + 0.08 && g.y <= hitCol.minY + 0.16))) {
               g.phase = 'pulling';
               g.anchorCol = hitCol;
+              g.anchorX = Math.max(hitCol.minX + 0.12, Math.min(hitCol.maxX - 0.12, g.x));
+              g.anchorY = g.velvet ? hitCol.minY - 0.08 : g.y;
+              g.x = g.anchorX; g.y = g.anchorY;
               g.anchorSide = playerPos.x < hitCol.minX ? -1 : 1;
               playSynth('grapple_latch');
             } else if (Math.hypot(g.x - anchorX, g.y - anchorY) >= g.maxDist) {
               cancelGrappleArm(true);
-              state.leftCooldownTimer = 1.15;
+              state.leftCooldownTimer = g.velvet ? 25.0 : 1.15;
+              if (g.velvet && playerBodySpinGroup) playerBodySpinGroup.rotation.y = 0;
             }
           } else if (g.phase === 'pulling') {
-            var dxG = g.x - playerPos.x;
-            var dyG = g.y - (playerPos.y + 0.5);
-            var distG = Math.hypot(dxG, dyG) || 1;
-            var pullSpeed = state.bodyType === 'pilot' ? 3.2 : (state.bodyType === 'tank' ? 2.1 : (state.bodyType === 'spider' ? 4.4 : 3.9));
-            playerVel.x = (dxG / distG) * pullSpeed;
-            playerVel.y = (dyG / distG) * pullSpeed;
-            playerPos.x += playerVel.x * dt;
-            playerPos.y += playerVel.y * dt;
-            state.onGround = false;
-
-            if (distG <= 0.85) {
-              if (state.bodyType === 'spider' && g.anchorCol) {
-                state.spiderAttached = true;
-                state.spiderSurface = g.anchorCol.isCeiling ? 'ceiling' : 'wall';
-                state.spiderWallSide = g.anchorSide || 1;
-                snapSpiderToSurface(state.spiderSurface, g.anchorCol, state.spiderWallSide);
+            if (g.velvet) {
+              g.activeTimer -= dt;
+              g.swayTime += dt;
+              var jumpHeldForVelvet = !!(keys['Space'] || touchInput.jump);
+              var keyHeldForVelvet = !!keys['KeyK'] || !!touchInput.fireLeft;
+              if (g.activeTimer <= 0 || !keyHeldForVelvet) {
+                cancelGrappleArm(false);
+                state.leftCooldownTimer = 25.0;
+                if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = 0;
+                playerVel.x = 0; playerVel.y = Math.min(playerVel.y, -1.5);
+              } else if (jumpHeldForVelvet) {
+                var sway = Math.sin(g.swayTime * 4.2) * 0.42;
+                var targetGX = g.anchorX + sway;
+                var dxG = targetGX - playerPos.x;
+                var dyG = (g.anchorY - 0.72) - playerPos.y;
+                playerVel.x = Math.max(-2.8, Math.min(2.8, dxG * 2.1));
+                playerVel.y = Math.max(2.0, Math.min(7.2, dyG * 2.0));
+                playerPos.x += playerVel.x * dt;
+                playerPos.y += playerVel.y * dt;
+                state.onGround = false;
+              } else { playerVel.x *= 0.88; playerVel.y = 0; }
+            } else {
+              var dxG = g.x - playerPos.x;
+              var dyG = g.y - (playerPos.y + 0.5);
+              var distG = Math.hypot(dxG, dyG) || 1;
+              var pullSpeed = state.bodyType === 'pilot' ? 3.2 : (state.bodyType === 'tank' ? 2.1 : (state.bodyType === 'spider' ? 4.4 : 3.9));
+              playerVel.x = (dxG / distG) * pullSpeed;
+              playerVel.y = (dyG / distG) * pullSpeed;
+              playerPos.x += playerVel.x * dt;
+              playerPos.y += playerVel.y * dt;
+              state.onGround = false;
+              if (distG <= 0.85) {
+                if (state.bodyType === 'spider' && g.anchorCol) {
+                  state.spiderAttached = true;
+                  state.spiderSurface = g.anchorCol.isCeiling ? 'ceiling' : 'wall';
+                  state.spiderWallSide = g.anchorSide || 1;
+                  snapSpiderToSurface(state.spiderSurface, g.anchorCol, state.spiderWallSide);
+                }
+                cancelGrappleArm(false);
+                state.leftCooldownTimer = 1.15;
               }
-              cancelGrappleArm(false);
-              state.leftCooldownTimer = 1.15;
             }
           } else if (g.phase === 'retracting') {
             g.whipTimer -= dt;
