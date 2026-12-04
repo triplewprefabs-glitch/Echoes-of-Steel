@@ -2268,6 +2268,7 @@
           fromEnemy: !!opts.fromEnemy,
           fromHologram: !!opts.fromHologram,
           ignoreCollision: !!(opts.ignoreCollision || opts.fromHologram),
+          noRicochet: !!opts.noRicochet,
           graceTimer: opts.graceTimer || 0,
           color: opts.color || '#38bdf8',
           life: opts.life || 1.6,
@@ -2441,6 +2442,7 @@
             bounces: 0,
             kind: 'laser',
             fromEnemy: false,
+            noRicochet: isSpider,
             color: color,
             life: life
           });
@@ -5465,6 +5467,13 @@
           }
 
           if (hitSurface) {
+            if (p.noRicochet) {
+              spawnImpactHole(p.x, p.y, p.z || 0, hitSurface.normalX, hitSurface.normalY, false);
+              spawnHitSparks(p.x, p.y, p.z || 0, hitSurface.normalX, hitSurface.normalY, p.color);
+              disposeNodeTree(p.mesh);
+              projectiles.splice(i, 1);
+              continue;
+            }
             if (p.kind === 'laser' || p.kind === 'paralyze') {
               spawnImpactHole(p.x, p.y, p.z || 0, hitSurface.normalX, hitSurface.normalY, p.kind === 'paralyze');
               spawnHitSparks(p.x, p.y, p.z || 0, hitSurface.normalX, hitSurface.normalY, p.color);
