@@ -1056,8 +1056,8 @@
           if (c.isWall) {
             spiderClimbZones.push(c);
           } else if (c.isPlatform) {
-            // Plataformas são superfícies de topo/laterais, não tetos para esta lógica de escalada.
             spiderClimbZones.push(c);
+            spiderCeilingZones.push(c);
           }
           if (c.isCeiling) {
             spiderCeilingZones.push(c);
@@ -1427,7 +1427,7 @@
         if (scene && B && playerGroup) {
           // Clona a hierarquia visual inteira do mech/piloto: proporções, armadura,
           // cabeça, braços, armas, pernas e acessórios permanecem idênticos.
-          grp = playerGroup.clone('holo_clone_' + Math.random(), null, true);
+          grp = playerGroup.clone('holo_clone_' + Math.random(), null, false);
           if (grp) {
             grp.position.copyFrom(playerGroup.position);
             grp.rotation.copyFrom(playerGroup.rotation);
@@ -1439,8 +1439,9 @@
                 mesh.checkCollisions = false;
                 if (mesh.material) {
                   var ghostMat = mesh.material.clone('clone_mat_' + Math.random());
-                  ghostMat.alpha = 0.88;
+                  ghostMat.alpha = 0.94;
                   ghostMat.transparencyMode = B.Material.MATERIAL_ALPHABLEND;
+                  ghostMat.disableLighting = false;
                   mesh.material = ghostMat;
                 }
               });
@@ -3052,7 +3053,7 @@
 
         shoulderPivot._elbowPivot = elbowPivot;
         var rightMuzzleNode = new B.TransformNode('armR_muzzle', scene);
-        var rightMuzzleReach = weaponId === 'espingarda_laser' ? 0.76 : (weaponId === 'repetidora_pulso' ? 0.90 : 1.00);
+        var rightMuzzleReach = weaponId === 'espingarda_laser' ? 0.68 : (weaponId === 'repetidora_pulso' ? 0.76 : 0.82);
         rightMuzzleNode.position.set(rightMuzzleReach * s, -0.01 * s, 0);
         rightMuzzleNode.parent = elbowPivot;
         shoulderPivot._muzzleNode = rightMuzzleNode;
@@ -3125,7 +3126,7 @@
 
         shoulderPivot._elbowPivot = elbowPivot;
         var leftMuzzleNode = new B.TransformNode('armL_muzzle', scene);
-        var leftMuzzleReach = weaponId === 'sabre_plasma' ? 1.44 : (weaponId === 'serra_circular_braco' ? 1.02 : (weaponId === 'arpao_tracao' ? 0.72 : 0.82));
+        var leftMuzzleReach = weaponId === 'sabre_plasma' ? 0.92 : (weaponId === 'serra_circular_braco' ? 0.72 : (weaponId === 'arpao_tracao' ? 0.58 : 0.68));
         leftMuzzleNode.position.set(leftMuzzleReach * s, -0.02 * s, 0);
         leftMuzzleNode.parent = elbowPivot;
         shoulderPivot._muzzleNode = leftMuzzleNode;
@@ -4270,20 +4271,20 @@
           var dxM = muzzleWorld.x - playerPos.x;
           var dyM = muzzleWorld.y - playerPos.y;
           // Evita disparos deslocados por matriz ancestral desatualizada.
-          if (isFinite(muzzleWorld.x) && isFinite(muzzleWorld.y) && Math.hypot(dxM, dyM) <= (isTank ? 3.6 : (isPilot ? 1.05 : 2.45))) {
-            var muzzleInset = isPilot ? 0.08 : (isTank ? 0.42 : 0.30);
+          if (isFinite(muzzleWorld.x) && isFinite(muzzleWorld.y) && Math.hypot(dxM, dyM) <= (isTank ? 2.65 : (isPilot ? 0.95 : (isSpider ? 1.75 : 1.85)))) {
+            var muzzleInset = isPilot ? 0.10 : (isTank ? 0.58 : (isSpider ? 0.48 : 0.52));
             return { x: muzzleWorld.x - aimX * muzzleInset, y: muzzleWorld.y - aimY * muzzleInset, z: 0, dirX: aimX, dirY: aimY };
           }
         }
 
         // Fallback para unidades sem marcador (por exemplo, braços removidos).
-        var originY = playerPos.y + (isPilot ? 0.36 : (isFlyer ? 1.46 : (isTank ? 1.02 : 0.78)));
+        var originY = playerPos.y + (isPilot ? 0.36 : (isFlyer ? 1.46 : (isTank ? 1.02 : (isSpider ? 0.82 : 0.78))));
         if (isSpider && state.spiderAttached && state.spiderSurface === 'ceiling') originY = playerPos.y + 0.16;
         if (!isLeftArm) {
           if (aimY > 0.35) originY = playerPos.y + (isPilot ? 0.56 : (isFlyer ? 1.72 : (isTank ? 1.38 : 1.04)));
           else if (aimY < -0.35) originY = playerPos.y + (isPilot ? 0.16 : (isFlyer ? 1.18 : (isTank ? 0.52 : 0.42)));
         }
-        var originX = playerPos.x + side * (isPilot ? 0.24 : (isTank ? 0.72 : 0.48));
+        var originX = playerPos.x + side * (isPilot ? 0.34 : (isTank ? 1.12 : (isSpider ? 0.88 : 0.94)));
         if (isLeftArm) { originX += side * 0.06; originY -= 0.04; }
         return { x: originX, y: originY, z: 0, dirX: aimX, dirY: aimY };
       }
@@ -5564,12 +5565,26 @@
               if (tgt.hp <= 0) continue;
               var bodyHit = false;
               if (tgt.isMech) {
-                var halfW = tgt.isWarTank ? 1.05 : 0.78;
-                var mechTop = tgt.y + (tgt.isWarTank ? 3.00 : 2.22);
-                var legHit = p.y >= tgt.y + 0.08 - p.radius && p.y <= tgt.y + (tgt.isWarTank ? 0.82 : 0.72) + p.radius && Math.abs(p.x - tgt.x) <= halfW * 0.82 + p.radius;
-                var torsoHit = p.y >= tgt.y + 0.62 - p.radius && p.y <= tgt.y + (tgt.isWarTank ? 2.32 : 1.72) + p.radius && Math.abs(p.x - tgt.x) <= halfW + p.radius;
-                var headHit = !tgt.isWarTank && p.y >= tgt.y + 1.62 - p.radius && p.y <= mechTop + p.radius && Math.abs(p.x - tgt.x) <= 0.42 + p.radius;
-                var tankTopHit = tgt.isWarTank && p.y >= tgt.y + 2.20 - p.radius && p.y <= mechTop + p.radius && Math.abs(p.x - tgt.x) <= 0.78 + p.radius;
+                var halfW = tgt.isWarTank ? 1.05 : (tgt.isSpiderEnemy ? 0.96 : (tgt.isFlyerEnemy ? 0.74 : 0.78));
+                var minY = tgt.y, maxY = tgt.y + (tgt.isWarTank ? 3.00 : 2.22);
+                if (tgt.mesh && tgt.mesh.getHierarchyBoundingVectors) {
+                  try {
+                    tgt.mesh.computeWorldMatrix(true);
+                    var mechBounds = tgt.mesh.getHierarchyBoundingVectors(true);
+                    if (mechBounds && mechBounds.min && mechBounds.max &&
+                        isFinite(mechBounds.min.y) && isFinite(mechBounds.max.y) &&
+                        mechBounds.max.y - mechBounds.min.y > 0.25) {
+                      minY = mechBounds.min.y;
+                      maxY = mechBounds.max.y;
+                    }
+                  } catch (e) {}
+                }
+                var mechH = Math.max(0.5, maxY - minY);
+                var localY = p.y - minY;
+                var legHit = localY >= -p.radius && localY <= mechH * 0.30 + p.radius && Math.abs(p.x - tgt.x) <= halfW * 0.78 + p.radius;
+                var torsoHit = localY >= mechH * 0.25 - p.radius && localY <= mechH * 0.82 + p.radius && Math.abs(p.x - tgt.x) <= halfW + p.radius;
+                var headHit = !tgt.isWarTank && localY >= mechH * 0.76 - p.radius && localY <= mechH + p.radius && Math.abs(p.x - tgt.x) <= (tgt.isSpiderEnemy ? 0.38 : 0.34) + p.radius;
+                var tankTopHit = tgt.isWarTank && localY >= mechH * 0.70 - p.radius && localY <= mechH + p.radius && Math.abs(p.x - tgt.x) <= 0.78 + p.radius;
                 bodyHit = legHit || torsoHit || headHit || tankTopHit;
               } else {
                 var tRad = tgt.isHuman ? 0.36 : 0.48;
