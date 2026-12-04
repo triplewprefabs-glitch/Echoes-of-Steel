@@ -4467,8 +4467,27 @@
               } else if (floorSupportY >= 0 && Math.abs(playerPos.y - floorSupportY) <= 0.8) {
                 playerPos.y = floorSupportY;
               } else {
-                playerPos.x -= playerVel.x * dt;
-                playerVel.x = 0;
+                // Permite atravessar pequenos vãos entre plataformas lado a lado
+                // sem perder a aderência quando os topos têm alturas compatíveis.
+                var nextDeck = null, nextDeckGap = Infinity;
+                if (Math.abs(moveX) > 0.05) {
+                  platformZones.forEach(function (deck) {
+                    var gap = moveX > 0 ? deck.minX - (playerPos.x + 0.72) : (playerPos.x - 0.72) - deck.maxX;
+                    var topDelta = Math.abs(deck.maxY - playerPos.y);
+                    if (gap >= -0.12 && gap <= 0.95 && topDelta <= 0.72 && gap < nextDeckGap) {
+                      nextDeck = deck; nextDeckGap = gap;
+                    }
+                  });
+                }
+                if (nextDeck) {
+                  playerPos.y = nextDeck.maxY;
+                  state.spiderAttached = true;
+                  state.spiderSurface = 'floor';
+                  state.spiderWallSide = 0;
+                } else {
+                  playerPos.x -= playerVel.x * dt;
+                  playerVel.x = 0;
+                }
               }
             }
           } else if (state.spiderSurface === 'wall') {
@@ -4485,8 +4504,8 @@
               spiderClimbZones.forEach(function (wz) {
                 if (isDoorPassable(wz)) return;
                 var distToFace = state.spiderWallSide > 0
-                  ? Math.abs((playerPos.x + SPIDER_WALL_CLEARANCE) - wz.minX)
-                  : Math.abs((playerPos.x - SPIDER_WALL_CLEARANCE) - wz.maxX);
+                  ? Math.abs((playerPos.x + 0.72) - wz.minX)
+                  : Math.abs((playerPos.x - 0.72) - wz.maxX);
                 if (distToFace <= 0.25 && playerPos.y + SPIDER_HALF_HEIGHT >= wz.minY && playerPos.y <= wz.maxY) {
                   activeWall = wz;
                 }
@@ -4536,7 +4555,8 @@
                     state.spiderAttached = true; state.spiderSurface = 'ceiling'; state.spiderWallSide = 0;
                     snapSpiderToSurface('ceiling', underside, 0);
                   } else {
-                    playerPos.y = Math.max(0, activeWall.minY - SPIDER_HALF_HEIGHT * 0.2);
+                    var lowerSupport = findSupportingSurfaceY(playerPos.x, activeWall.minY - 0.15);
+                    playerPos.y = Math.max(0, lowerSupport);
                     state.spiderAttached = true; state.spiderSurface = 'floor'; state.spiderWallSide = 0;
                     state.onGround = true;
                   }
@@ -4763,7 +4783,7 @@
                 }
               } else if (col.isWall) {
                 var centerColX = (col.minX + col.maxX) * 0.5;
-                var pushSide = playerPos.x < centerColX ? -1 : 1;
+                var pushSide = playerPos.x < centerColX ? 1 : -1;
                 if (pushSide < 0) {
                   playerPos.x = col.minX - bodyRadiusX;
                 } else {
