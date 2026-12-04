@@ -4804,7 +4804,7 @@
         }
 
         var tWalk = performance.now() * 0.011;
-        var movingNow = Math.abs(playerVel.x) > 0.25 || (isSpider && state.spiderAttached && Math.abs(playerVel.y) > 0.25);
+        var movingNow = Math.abs(playerVel.x) > 0.25 || (isSpider && state.spiderAttached && (Math.abs(playerVel.y) > 0.25 || Math.abs(moveX) > 0.1 || Math.abs(moveY) > 0.1));
         if (playerPivots.legL && playerPivots.legR) {
           var swingA = movingNow ? Math.sin(tWalk) * 0.42 : 0;
           playerPivots.legL.rotation.z = swingA;
@@ -4847,7 +4847,8 @@
           playerPivots.drill.rotation.y += 38 * dt;
         }
 
-        var aimPitchAngle = Math.atan2(state.aimDir.y, Math.abs(state.aimDir.x) || 0.0001);
+        var unitAim = isSpider ? getSpiderWorldAimDir() : state.aimDir;
+        var aimPitchAngle = Math.atan2(unitAim.y, Math.abs(unitAim.x) || 0.0001);
         if (playerPivots.armR) playerPivots.armR.rotation.z = aimPitchAngle;
         if (playerPivots.armL) playerPivots.armL.rotation.z = aimPitchAngle;
         updateLeftArmAction(dt, aimPitchAngle, movingNow, tWalk);
