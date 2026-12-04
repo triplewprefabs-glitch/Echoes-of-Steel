@@ -1449,6 +1449,14 @@
               if (mat.diffuseColor && src.material.diffuseColor) mat.diffuseColor.copyFrom(src.material.diffuseColor);
               if (mat.emissiveColor && src.material.emissiveColor) mat.emissiveColor.copyFrom(src.material.emissiveColor);
               if (mat.specularColor && src.material.specularColor) mat.specularColor.copyFrom(src.material.specularColor);
+              var cloneTeam = TEAM_COLORS[state.team] || TEAM_COLORS.ally;
+              if (mats && src.material === mats.teamAccent && mat.diffuseColor) {
+                mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.accent));
+              }
+              if (mats && src.material === mats.teamGlow) {
+                if (mat.diffuseColor) mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.glow));
+                if (mat.emissiveColor) mat.emissiveColor.copyFrom(B.Color3.FromHexString(cloneTeam.glow));
+              }
               cp.material = mat;
             }
             if (cp.isPickable !== undefined) cp.isPickable = false;
@@ -2529,7 +2537,7 @@
             cancelGrappleArm(false);
             state.leftCooldownTimer = 15.0;
             playerVel.x = 0; playerVel.y = -1.5;
-            if (playerBodySpinGroup) { playerBodySpinGroup.rotation.y = state.facing >= 0 ? 0 : Math.PI; playerBodySpinGroup.rotation.z = 0; }
+            if (playerBodySpinGroup) { playerBodySpinGroup.rotation.y = state.facing >= 0 ? Math.PI : 0; playerBodySpinGroup.rotation.z = 0; }
             playSynth('grapple_latch');
             toast('Arpão solto! Recarga de 15 segundos.');
           } else if (state.leftCooldownTimer <= 0) startGrappleArm();
@@ -4387,7 +4395,10 @@
           if (Math.abs(moveX) > 0.15) {
             // Direção do controle é absoluta na tela: direita aponta para +X,
             // esquerda para -X, independentemente do lado para o qual o mech olha.
-            var desiredDir = moveX > 0 ? 0 : Math.PI;
+            var rfFacing = rocketFistState.launchFacing || state.facing || 1;
+            var desiredDir = moveX > 0
+              ? (rfFacing > 0 ? 0 : Math.PI)
+              : (rfFacing > 0 ? Math.PI : 0);
             var diff = desiredDir - curAng;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
@@ -4826,7 +4837,7 @@
               playerBodySpinGroup.rotation.y = Math.PI * 0.5;
               playerBodySpinGroup.rotation.z = Math.sin(grappleState.swayTime * 2.8) * 0.035;
             } else {
-              playerBodySpinGroup.rotation.y = state.facing >= 0 ? 0 : Math.PI;
+              playerBodySpinGroup.rotation.y = state.facing >= 0 ? Math.PI : 0;
             }
             if (isSpider && state.spiderAttached) {
               if (state.spiderSurface === 'wall') {
@@ -4893,8 +4904,8 @@
           // Evita inversões de mira causadas pela combinação de yaw (lado) e roll
           // (parede/teto), sem depender de sinais manuais para cada superfície.
           playerBodySpinGroup.computeWorldMatrix(true);
-          var invBodyMatrix = B.Matrix.Identity();
-          B.Matrix.InvertToRef(playerBodySpinGroup.getWorldMatrix(), invBodyMatrix);
+          var invBodyMatrix = playerBodySpinGroup.getWorldMatrix().clone();
+          invBodyMatrix.invert();
           var localAimVector = B.Vector3.TransformNormal(
             new B.Vector3(unitAim.x, unitAim.y, 0), invBodyMatrix
           );
@@ -5300,13 +5311,14 @@
           });
           if (holoTarget) {
             hl.facing = holoTarget.x >= hl.x ? 1 : -1;
-            if (hl.spinNode) hl.spinNode.rotation.y = hl.facing < 0 ? Math.PI : 0;
+            if (hl.spinNode) hl.spinNode.rotation.y = hl.facing >= 0 ? Math.PI : 0;
           }
           hl.fireTimer -= dt;
           if (hl.fireTimer <= 0) {
             hl.fireTimer = holoTarget ? 0.18 : 0.32;
             var holoMuzzlePos = null;
             if (hl.grp) {
+              hl.grp.position.set(hl.x, hl.y, 0);
               hl.grp.computeWorldMatrix(true);
               if (hl.muzzleNode) {
                 hl.muzzleNode.computeWorldMatrix(true);
