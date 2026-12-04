@@ -563,7 +563,7 @@
           { id: 'repetidora_pulso', name: 'Repetidora de Pulso', stage: 3, rate: 0.22, dmg: 6.5, speed: 20, spread: 0.04, pellets: 2, life: 1.35, color: '#c084fc' }
         ],
         leftArms: [
-          { id: 'sabre_plasma', name: 'Lâmina Ascendente de Plasma', stage: 1, cooldown: 0.95, dmg: 'Alto (85)', trade: 'Golpe de Baixo p/ Cima · Rastro', desc: 'Aplica golpe ascendente com rastro luminoso e alto dano, adaptado para bípede, aranha e tanque.' },
+          { id: 'sabre_plasma', name: 'Lâmina Ascendente de Plasma', stage: 1, cooldown: 0.95, dmg: 'Alto (85)', trade: 'Golpe ascendente · Muitas faíscas', desc: 'Golpe ascendente sem rastro visual; libera uma chuva intensa de faíscas ao acertar o alvo.' },
           { id: 'serra_circular_braco', name: 'Serra Circular (Braço Esquerdo)', stage: 1, cooldown: 1.05, dmg: 'Alto (92)', trade: 'Corte Descendente · Faíscas', desc: 'Motosserra/serra circular acoplada em golpe cortante descendente pesado com faíscas e alto dano.' },
           { id: 'clone_holografico', name: 'Arma de Clone Holográfico', stage: 1, cooldown: 8.5, dmg: '0 Dano (Distração)', trade: '5s · Atira · Estática em Tiros', desc: 'Gera clone holográfico semitransparente igual ao mech que atira com som e distrai IA comum por 5s.' },
           { id: 'arpao_tracao', name: 'Arpão de Tração (Verlet)', stage: 1, cooldown: 1.15, dmg: 'Tração Tática', trade: 'Corda Verlet · Sobe Bordas · Escala', desc: 'Dispara arpão com corda física Verlet, puxa na velocidade de andar e adapta por chassi, bordas e paredes.' },
@@ -1348,8 +1348,8 @@
         bloodPools.push({ mesh: mesh, x: x, y: surfY, vy: 0, grounded: true, life: 18 });
       }
 
-      function spawnHitSparks(x, y, z, nx, ny, colorHex) {
-        var count = 8;
+      function spawnHitSparks(x, y, z, nx, ny, colorHex, countOverride) {
+        var count = countOverride || 8;
         for (var i = 0; i < count; i++) {
           var spreadAng = (Math.random() - 0.5) * Math.PI * 0.95;
           var baseAng = (nx !== 0 || ny !== 0) ? Math.atan2(ny, nx) : (Math.random() * Math.PI * 2);
@@ -1434,7 +1434,7 @@
           grp.scaling.copyFrom(playerGroup.scaling);
           var nodeMap = new Map(); nodeMap.set(playerGroup, grp);
           playerGroup.getDescendants(false).forEach(function(src) {
-            if (!src || !src.clone) return;
+            if (!src || !src.clone || src === playerShieldMesh || src.name === 'pShield' || /shield/i.test(src.name || '')) return;
             var parentCopy = nodeMap.get(src.parent) || grp;
             var cp = src.clone('holo_' + src.name + '_' + Math.random(), parentCopy, true);
             if (!cp) return;
@@ -1446,34 +1446,9 @@
             if (cp.visibility !== undefined) cp.visibility = 1;
             if (cp.isVisible !== undefined) cp.isVisible = true;
             if (cp.hasVertexAlpha !== undefined) cp.hasVertexAlpha = false;
-            if (src.material && src.material.clone) {
-              var mat = src.material.clone('holo_mat_' + Math.random());
-              mat.alpha = 1.0;
-              mat.transparencyMode = B.Material.MATERIAL_OPAQUE;
-              mat.alphaMode = B.Engine.ALPHA_DISABLE;
-              mat.useAlphaFromDiffuseTexture = false;
-              mat.disableDepthWrite = false;
-              if (mat.diffuseColor && src.material.diffuseColor) mat.diffuseColor.copyFrom(src.material.diffuseColor);
-              if (mat.albedoColor && src.material.albedoColor) mat.albedoColor.copyFrom(src.material.albedoColor);
-              if (mat.emissiveColor && src.material.emissiveColor) mat.emissiveColor.copyFrom(src.material.emissiveColor);
-              if (mat.specularColor && src.material.specularColor) mat.specularColor.copyFrom(src.material.specularColor);
-              var cloneTeam = TEAM_COLORS[state.team] || TEAM_COLORS.ally;
-              if (mats && mat.diffuseColor) {
-                var sourceMatName = String(src.material.name || '').toLowerCase();
-                var sourceTextureName = String(src.material.diffuseTexture && src.material.diffuseTexture.name || '').toLowerCase();
-                var teamAccentMat = src.material === mats.teamAccent || sourceMatName.indexOf('teamaccent') >= 0 || sourceMatName.indexOf('team_accent') >= 0 ||
-                  sourceMatName.indexOf('armor') >= 0 || sourceMatName.indexOf('paint') >= 0 ||
-                  sourceTextureName.indexOf('armor') >= 0 || sourceTextureName.indexOf('team') >= 0;
-                var teamGlowMat = src.material === mats.teamGlow || sourceMatName.indexOf('teamglow') >= 0 || sourceMatName.indexOf('team_glow') >= 0;
-                if (teamAccentMat) mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.accent));
-                if (teamGlowMat) mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.glow));
-              }
-              if (mats && (src.material === mats.teamGlow || String(src.material.name || '').toLowerCase().indexOf('teamglow') >= 0)) {
-                if (mat.diffuseColor) mat.diffuseColor.copyFrom(B.Color3.FromHexString(cloneTeam.glow));
-                if (mat.emissiveColor) mat.emissiveColor.copyFrom(B.Color3.FromHexString(cloneTeam.glow));
-              }
-              cp.material = mat;
-            }
+            // Compartilha o material original: o clone mantém exatamente as cores,
+            // texturas e acabamentos do mech que o criou, sem heurísticas de tint.
+            if (src.material) cp.material = src.material;
             if (cp.isPickable !== undefined) cp.isPickable = false;
             if (cp.checkCollisions !== undefined) cp.checkCollisions = false;
             if (src.name === 'armR_muzzle' || src.name === 'pilot_muzzle') cloneMuzzle = cp;
@@ -4772,7 +4747,8 @@
                   playerVel.x = 0;
                 }
                 if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0 && Math.abs(moveX) > 0.1) {
-                  var sideOfPlatform = playerPos.x <= (col.minX + col.maxX) * 0.5 ? 1 : -1;
+                  var sideOfPlatform = prevX <= (col.minX + col.maxX) * 0.5 ? 1 : -1;
+                  if (moveX * sideOfPlatform <= 0.10) return;
                   state.spiderAttached = true; state.spiderSurface = 'wall'; state.spiderWallSide = sideOfPlatform;
                   state.spiderClimbArmedAfterJump = false; playerVel.x = 0; playerVel.y = 0;
                   snapSpiderToSurface('wall', col, sideOfPlatform);
@@ -4813,7 +4789,7 @@
                 }
                 playerVel.x = 0;
 
-                if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0 && moveY >= -0.05) {
+                if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0 && Math.abs(moveX) > 0.10 && moveX * pushSide > 0.10) {
                   state.spiderAttached = true;
                   state.spiderSurface = 'wall';
                   state.spiderWallSide = pushSide;
@@ -4924,7 +4900,7 @@
           aimLocalY = localAimVector.y;
         }
         var aimPitchAngle = Math.atan2(aimLocalY, aimLocalX || 0.0001);
-        if (playerPivots.armR) playerPivots.armR.rotation.z = aimPitchAngle;
+        if (playerPivots.armR) playerPivots.armR.rotation.z = -aimPitchAngle;
         if (playerPivots.armL) playerPivots.armL.rotation.z = aimPitchAngle;
         updateLeftArmAction(dt, aimPitchAngle, movingNow, tWalk);
       }
@@ -4963,16 +4939,6 @@
             if (playerPivots.legR) playerPivots.legR.rotation.z += 0.18 * Math.sin(p * Math.PI);
             if (playerPivots.kneeL) playerPivots.kneeL.rotation.z += 0.12 * Math.sin(p * Math.PI);
           }
-          if (!a.trail && scene && B && playerGroup) {
-            var pts = [];
-            for (var ti = 0; ti <= 12; ti++) {
-              var u = ti / 12;
-              pts.push(new B.Vector3(side * (0.52 + u * 1.02), -0.42 + u * 1.42 + Math.sin(u * Math.PI) * 0.16, 0.48));
-            }
-            a.trail = B.MeshBuilder.CreateTube('plasma_rise_trail', { path: pts, radius: isTankAction ? 0.075 : 0.055, tessellation: 8 }, scene);
-            a.trail.material = createSimpleColorMat('plasma_rise_mat', '#7dd3fc', 0.9, '#38bdf8');
-            a.trail.parent = playerGroup;
-          }
           if (!a.hitDone && a.elapsed >= 0.19) {
             a.hitDone = true;
             targets.forEach(function (t) {
@@ -4982,13 +4948,9 @@
               if (dx >= -0.25 && dx <= reach && dy >= -0.55 && dy <= (isTankAction ? 2.0 : 1.85) && Math.hypot(dx, dy) <= reach + 0.45) {
                 t.hp -= 85;
                 t.hitFlash = 0.2;
-                spawnHitSparks(t.x, t.y + 0.48, 0, -side, 0.85, '#38bdf8');
+                spawnHitSparks(t.x, t.y + 0.48, 0, -side, 0.85, '#38bdf8', 30);
               }
             });
-            for (var ps = 0; ps < 18; ps++) {
-              var pu = ps / 17;
-              spawnParticle({ x: playerPos.x + side * (0.55 + pu * 0.95), y: playerPos.y + 0.05 + pu * 1.25, vx: side * (1.2 + Math.random() * 2.0), vy: 1.4 + Math.random() * 2.2, size: 0.055, life: 0.24, color: ps % 2 ? '#7dd3fc' : '#e0f2fe' });
-            }
           }
         } else if (a.kind === 'saw_drill') {
           var thrust = Math.min(1, a.elapsed / 0.16);
@@ -5035,11 +4997,6 @@
             });
           }
           a.sparkCooldown = Math.max(0, a.sparkCooldown - dt);
-        }
-        if (a.trail && a.kind === 'plasma_rising') {
-          a.trail.visibility = Math.max(0, 1 - a.elapsed / a.duration);
-          a.trail.scaling.x = 0.82 + 0.18 * Math.sin(a.elapsed * 18);
-          if (a.elapsed >= a.duration) { disposeNodeTree(a.trail); a.trail = null; }
         }
         if (a.elapsed >= a.duration) {
           if (arm) { arm.rotation.z = aimPitchAngle; if (a.kind === 'saw_drill') arm.position.x = a.baseArmX; }
@@ -5339,7 +5296,7 @@
             var hAimY = (holoTarget.y + 0.8) - (hl.y + 0.8);
             var hAimLocalX = Math.cos(hl.facing >= 0 ? Math.PI : 0) * hAimX;
             var hAimAngle = Math.atan2(hAimY, hAimLocalX || 0.0001);
-            if (hl.armR) hl.armR.rotation.z = hAimAngle;
+            if (hl.armR) hl.armR.rotation.z = -hAimAngle;
             if (hl.armL) hl.armL.rotation.z = hAimAngle;
           }
           hl.fireTimer -= dt;
