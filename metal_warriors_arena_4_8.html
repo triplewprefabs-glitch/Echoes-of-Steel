@@ -4240,7 +4240,8 @@
         }
         if (state.spiderAttached && state.spiderSurface === 'floor') {
           var fx = ax;
-          var fy = Math.max(0.18, Math.abs(ay));
+          var fy = ay;
+          if (Math.abs(fy) < 0.08) fy = 0;
           var lenF = Math.hypot(fx, fy) || 1;
           return { x: fx / lenF, y: fy / lenF };
         }
@@ -4664,6 +4665,14 @@
               if (withinX && playerVel.y > 0 && prevTop <= col.minY + 0.14 && nextTop >= col.minY) {
                 playerPos.y = col.minY - unitHeight;
                 playerVel.y = 0;
+                if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0) {
+                  state.spiderAttached = true;
+                  state.spiderSurface = 'ceiling';
+                  state.spiderWallSide = 0;
+                  state.spiderClimbArmedAfterJump = false;
+                  playerVel.x = 0;
+                  snapSpiderToSurface('ceiling', col, 0);
+                }
                 return;
               }
               // Laterais sólidas: não permite atravessar a plataforma horizontalmente.
