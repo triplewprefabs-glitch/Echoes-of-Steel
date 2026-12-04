@@ -3053,7 +3053,8 @@
 
         shoulderPivot._elbowPivot = elbowPivot;
         var rightMuzzleNode = new B.TransformNode('armR_muzzle', scene);
-        rightMuzzleNode.position.set(0.92 * s, -0.01 * s, 0);
+        var rightMuzzleReach = weaponId === 'espingarda_laser' ? 0.76 : (weaponId === 'repetidora_pulso' ? 0.90 : 1.00);
+        rightMuzzleNode.position.set(rightMuzzleReach * s, -0.01 * s, 0);
         rightMuzzleNode.parent = elbowPivot;
         shoulderPivot._muzzleNode = rightMuzzleNode;
         return shoulderPivot;
@@ -3125,7 +3126,8 @@
 
         shoulderPivot._elbowPivot = elbowPivot;
         var leftMuzzleNode = new B.TransformNode('armL_muzzle', scene);
-        leftMuzzleNode.position.set(0.78 * s, -0.02 * s, 0);
+        var leftMuzzleReach = weaponId === 'sabre_plasma' ? 1.44 : (weaponId === 'serra_circular_braco' ? 1.02 : (weaponId === 'arpao_tracao' ? 0.72 : 0.82));
+        leftMuzzleNode.position.set(leftMuzzleReach * s, -0.02 * s, 0);
         leftMuzzleNode.parent = elbowPivot;
         shoulderPivot._muzzleNode = leftMuzzleNode;
         return shoulderPivot;
