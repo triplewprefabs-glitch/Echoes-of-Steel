@@ -4290,7 +4290,8 @@
         state.spiderSurface = 'floor';
         state.spiderWallSide = 0;
         state.spiderDetachCooldown = 0.25;
-        state.spiderClimbArmedAfterJump = false;
+        // O salto que solta a aranha também arma a próxima fixação em outra superfície.
+        state.spiderClimbArmedAfterJump = true;
         if (vxOverride != null) playerVel.x = vxOverride;
         if (vyOverride != null) playerVel.y = vyOverride;
         if (playerBodySpinGroup) {
@@ -4472,8 +4473,25 @@
               if (playerPos.x >= pz.minX - 0.2 && playerPos.x <= pz.maxX + 0.2 &&
                   Math.abs(playerPos.y - pz.maxY) <= 0.28) support = pz;
             });
-            if (support) playerPos.y = support.maxY;
-            else if (playerPos.y <= 0.25) playerPos.y = 0;
+            if (support) {
+              playerPos.y = support.maxY;
+            } else if (playerPos.y <= 0.25) {
+              playerPos.y = 0;
+            } else {
+              var adjacentWall = null;
+              spiderClimbZones.forEach(function (wz) {
+                if (isDoorPassable(wz)) return;
+                var nearFace = Math.abs(playerPos.x - wz.minX) <= 0.85 || Math.abs(playerPos.x - wz.maxX) <= 0.85;
+                if (nearFace && playerPos.y >= wz.minY - 0.3 && playerPos.y <= wz.maxY + 0.3) adjacentWall = wz;
+              });
+              if (adjacentWall) {
+                state.spiderSurface = 'wall';
+                state.spiderWallSide = playerPos.x < (adjacentWall.minX + adjacentWall.maxX) * 0.5 ? 1 : -1;
+                snapSpiderToSurface('wall', adjacentWall, state.spiderWallSide);
+              } else {
+                detachSpiderToAir(0, -1.0);
+              }
+            }
             if (jumpJustPressed) {
               detachSpiderToAir(playerVel.x * 0.45, 7.2);
               playSynth('jump');
