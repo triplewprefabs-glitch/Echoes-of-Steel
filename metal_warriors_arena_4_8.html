@@ -1723,20 +1723,48 @@
       }
 
       function startGrappleArm() {
-        // O Velvet dispara verticalmente a partir do centro superior do chassi.
-        var hookX = playerPos.x;
-        var hookY = playerPos.y + (state.bodyType === 'tank' ? 2.05 : (state.bodyType === 'spider' ? 1.35 : 1.65));
+        // Velvet simplificado e determinístico: procura a face inferior mais próxima
+        // de uma plataforma/teto diretamente acima do mech. Não depende de um projétil
+        // atravessar o collider em um único frame.
+        var unitHeight = state.bodyType === 'pilot' ? 0.62 :
+          (state.bodyType === 'tank' ? TANK_REFERENCE_HEIGHT :
+          (state.bodyType === 'spider' ? SPIDER_HALF_HEIGHT * 2 : 2.16));
+        var hookY = playerPos.y + Math.min(unitHeight, state.bodyType === 'spider' ? 1.1 : 1.7);
+        var halfWidth = state.bodyType === 'tank' ? 1.35 : (state.bodyType === 'spider' ? 0.68 : 0.72);
+        var best = null, bestY = Infinity;
+        for (var i = 0; i < colliders.length; i++) {
+          var c = colliders[i];
+          if (!c.isSolidBox || c.isWall || c.isDoor || isDoorPassable(c)) continue;
+          if (c.minY <= hookY + 0.08 || c.minY - hookY > 14.0) continue;
+          if (playerPos.x + halfWidth < c.minX || playerPos.x - halfWidth > c.maxX) continue;
+          if (c.minY < bestY) { best = c; bestY = c.minY; }
+        }
+        if (!best) {
+          state.leftCooldownTimer = 1.2;
+          toast('Arpão: não há plataforma ou teto acima do mech.');
+          return;
+        }
+        var hookX = Math.max(best.minX + 0.12, Math.min(best.maxX - 0.12, playerPos.x));
+        var hookAnchorY = best.minY - 0.06;
         var nodes = [];
-        for (var i = 0; i < 8; i++) nodes.push({ x: hookX, y: hookY, oldX: hookX, oldY: hookY });
-        if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = Math.PI * 0.5;
+        for (var n = 0; n < 8; n++) nodes.push({ x: hookX, y: hookAnchorY, oldX: hookX, oldY: hookAnchorY });
+        if (playerBodySpinGroup) {
+          playerBodySpinGroup.rotation.y = Math.PI * 0.5;
+          playerBodySpinGroup.rotation.z = 0;
+        }
         grappleState = {
-          phase: 'shooting', x: hookX, y: hookY, startX: hookX, startY: hookY,
-          vx: 0, vy: 25.0, maxDist: 14.0, velvet: true,
-          activeTimer: 10.0, swayTime: 0, anchorX: hookX, anchorY: hookY, originalFacing: state.facing,
-          nodes: nodes, anchorType: null, anchorCol: null, anchorSide: 0,
-          whipTimer: 0, lineMesh: createGrappleLineMesh(nodes)
+          phase: 'pulling', x: hookX, y: hookAnchorY,
+          startX: playerPos.x, startY: playerPos.y, vx: 0, vy: 0,
+          maxDist: 14.0, velvet: true, activeTimer: 10.0, swayTime: 0,
+          anchorX: hookX, anchorY: hookAnchorY, anchorCol: best, anchorSide: 0,
+          originalFacing: state.facing, unitHeight: unitHeight,
+          nodes: nodes, whipTimer: 0, lineMesh: createGrappleLineMesh(nodes)
         };
+        playerVel.x = 0;
+        playerVel.y = 0;
         playSynth('grapple_shoot');
+        playSynth('grapple_latch');
+        toast('Arpão preso! Segure Espaço para ser puxado ao teto.');
       }
 
       function cancelGrappleArm(retractWhip) {
@@ -4280,12 +4308,14 @@
         if (surface === 'wall') {
           var s = wallSide || 1;
           if (s > 0) {
-            playerPos.x = zone.minX - SPIDER_WALL_CLEARANCE;
+            playerPos.x = zone.minX - 0.72;
           } else {
-            playerPos.x = zone.maxX + SPIDER_WALL_CLEARANCE;
+            playerPos.x = zone.maxX + 0.72;
           }
         } else if (surface === 'ceiling') {
-          playerPos.y = zone.minY - SPIDER_CEIL_CLEARANCE;
+          // playerPos.y representa os pés; manter o topo do corpo encostado
+          // na face inferior da plataforma, sem atravessar o collider.
+          playerPos.y = zone.minY - SPIDER_HALF_HEIGHT * 2 - 0.035;
         }
       }
 
@@ -4355,8 +4385,9 @@
             curAng += moveY * rfTurnRate * dt;
           }
           if (Math.abs(moveX) > 0.15) {
-            var rfFacing = rocketFistState.launchFacing || state.facing || 1;
-            var desiredDir = moveX * rfFacing > 0 ? (rfFacing > 0 ? 0 : Math.PI) : (rfFacing > 0 ? Math.PI : 0);
+            // Direção do controle é absoluta na tela: direita aponta para +X,
+            // esquerda para -X, independentemente do lado para o qual o mech olha.
+            var desiredDir = moveX > 0 ? 0 : Math.PI;
             var diff = desiredDir - curAng;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
@@ -4525,9 +4556,9 @@
               spiderCeilingZones.forEach(function (cz) {
                 if (isDoorPassable(cz)) return;
                 if (playerPos.x >= cz.minX - 0.15 && playerPos.x <= cz.maxX + 0.15 &&
-                    Math.abs((playerPos.y + SPIDER_CEIL_CLEARANCE) - cz.minY) <= 0.25) {
+                    Math.abs((playerPos.y + SPIDER_HALF_HEIGHT * 2) - cz.minY) <= 0.32) {
                   stillUnderCeil = true;
-                  playerPos.y = cz.minY - SPIDER_CEIL_CLEARANCE;
+                  playerPos.y = cz.minY - SPIDER_HALF_HEIGHT * 2 - 0.035;
                 }
               });
               if (!stillUnderCeil) {
@@ -5129,14 +5160,16 @@
                 if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = 0;
                 playerVel.x = 0; playerVel.y = -1.5;
               } else if (jumpHeldForVelvet) {
-                var sway = Math.sin(g.swayTime * 4.2) * 0.42;
+                var sway = Math.sin(g.swayTime * 4.2) * 0.12;
                 var targetGX = g.anchorX + sway;
                 var dxG = targetGX - playerPos.x;
-                var dyG = (g.anchorY - 0.82) - playerPos.y;
-                playerVel.x = Math.max(-2.8, Math.min(2.8, dxG * 2.1));
-                playerVel.y = Math.max(2.0, Math.min(7.2, dyG * 2.0));
+                var targetFeetY = g.anchorCol.minY - (g.unitHeight || 2.16) - 0.06;
+                var dyG = targetFeetY - playerPos.y;
+                playerVel.x = Math.max(-1.8, Math.min(1.8, dxG * 3.0));
+                playerVel.y = Math.max(0, Math.min(7.2, dyG * 2.8));
                 playerPos.x += playerVel.x * dt;
                 playerPos.y += playerVel.y * dt;
+                if (playerPos.y > targetFeetY) { playerPos.y = targetFeetY; playerVel.y = 0; }
                 state.onGround = false;
               } else {
                 // Suspenso sob o teto até o jogador pressionar Espaço.
