@@ -4887,12 +4887,19 @@
         }
 
         var unitAim = isSpider ? getSpiderWorldAimDir() : state.aimDir;
-        var aimLocalX = unitAim.x * (state.facing >= 0 ? 1 : -1), aimLocalY = unitAim.y;
-        if (isSpider && state.spiderAttached) {
-          var spiderRoll = state.spiderSurface === 'wall' ? (state.spiderWallSide || 1) * Math.PI * 0.5 : (state.spiderSurface === 'ceiling' ? Math.PI : 0);
-          var localAimX = Math.cos(spiderRoll) * aimLocalX + Math.sin(spiderRoll) * aimLocalY;
-          var localAimY = -Math.sin(spiderRoll) * aimLocalX + Math.cos(spiderRoll) * aimLocalY;
-          aimLocalX = localAimX; aimLocalY = localAimY;
+        var aimLocalX = unitAim.x, aimLocalY = unitAim.y;
+        if (isSpider && state.spiderAttached && playerBodySpinGroup && B) {
+          // Converte a direção mundial para o referencial REAL do corpo já rotacionado.
+          // Evita inversões de mira causadas pela combinação de yaw (lado) e roll
+          // (parede/teto), sem depender de sinais manuais para cada superfície.
+          playerBodySpinGroup.computeWorldMatrix(true);
+          var invBodyMatrix = B.Matrix.Identity();
+          B.Matrix.InvertToRef(playerBodySpinGroup.getWorldMatrix(), invBodyMatrix);
+          var localAimVector = B.Vector3.TransformNormal(
+            new B.Vector3(unitAim.x, unitAim.y, 0), invBodyMatrix
+          );
+          aimLocalX = localAimVector.x;
+          aimLocalY = localAimVector.y;
         }
         var aimPitchAngle = Math.atan2(aimLocalY, aimLocalX || 0.0001);
         if (playerPivots.armR) playerPivots.armR.rotation.z = aimPitchAngle;
