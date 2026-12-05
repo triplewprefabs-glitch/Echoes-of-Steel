@@ -138,3 +138,35 @@ Fonte: https://vgmaps.de/maps/view?m=10223
 ## Limites desta análise
 
 As descrições são leitura de composição das imagens VGMaps. Não definem coordenadas exatas, medidas do motor, spawn/saída, posição de inimigos, sequência de eventos, vida de estruturas ou regras de progressão. Esses dados exigem medição e validação dedicadas. As cópias locais ainda precisam ser obtidas e versionadas; os links externos permanecem como fontes.
+
+## Ferramenta de calibração pixel→mundo
+
+Foi adicionado `src/campaign/reference-layout.js`, exposto como `window.MWCampaignReferenceLayout` e carregado pelo `index.html`.
+
+A ferramenta recebe dimensões reais da imagem e dimensões de mundo escolhidas para a fase. Converte coordenadas de pixel (origem no canto superior esquerdo) para coordenadas do mundo (Y positivo para cima), e converte retângulos medidos em caixas 3D com centro, largura, altura, profundidade, tipo, colisão, material e destrutibilidade.
+
+Exemplo de uso no console de desenvolvimento, apenas como demonstração da API:
+
+```js
+const calibration = MWCampaignReferenceLayout.createCalibration({
+  imageWidth: 1600,
+  imageHeight: 900,
+  worldWidth: 160,
+  worldHeight: 90,
+  depth: 0
+});
+
+const floor = calibration.rectangle({
+  id: "floor-a",
+  x: 0, y: 820, width: 600, height: 80,
+  kind: "platform",
+  worldDepth: 8,
+  materialId: "industrial-floor"
+});
+```
+
+Os números do exemplo são ilustrativos, não medições de nenhuma fase. Cada fase deverá usar as dimensões efetivas do arquivo de referência e uma escala de mundo definida após medição. A calibração permite escalas X/Y independentes para não distorcer a proporção da referência.
+
+O schema agora aceita rotação XYZ opcional em elementos de geometria e o construtor Babylon aplica essa rotação. Isso habilita rampas e peças inclinadas representadas por caixas rotacionadas; superfícies curvas ou malhas irregulares exigirão um passo posterior de geometria dedicada.
+
+**Estado:** infraestrutura de conversão e rotação implementada; nenhum mapa foi gerado a partir de coordenadas fictícias. O pipeline ainda aguarda os arquivos locais originais e a medição de cada fase.
