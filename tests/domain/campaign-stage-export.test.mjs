@@ -81,5 +81,5 @@ test("stage exporter rejects invalid stage bounds and invalid geometry via scene
   assert.throws(() => exporter.createStage({...baseOptions(), boundsDepth: 0}), /Stage depth/);
   const options = baseOptions();
   options.selections[0].worldDepth = 0;
-  assert.throws(() => exporter.createStage(options), /positive width, height and depth/);
+  assert.throws(() => exporter.createStage(options), /rect.worldDepth must be positive/);
 });
