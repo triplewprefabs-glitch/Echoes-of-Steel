@@ -750,7 +750,13 @@
         campaignTrainingSnapshot = null;
       }
 
-      window.MWCampaignStageCatalog = campaignStageRegistry;
+      window.MWCampaignStageCatalog = Object.freeze({
+        list: campaignStageRegistry.list,
+        get: campaignStageRegistry.get,
+        ids: campaignStageRegistry.ids,
+        has: campaignStageRegistry.has,
+        get size() { return campaignStageRegistry.size; }
+      });
       window.MWRegisterCampaignStage = function (stage) {
         if (campaignDirector) throw new Error('Exit or reset the campaign director before registering more maps');
         return campaignStageRegistry.register(stage);
