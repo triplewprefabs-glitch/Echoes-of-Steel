@@ -273,7 +273,7 @@
         var rootMesh = actor.root;
         if (!rootMesh || !rootMesh.getAbsolutePosition) return;
         var p = rootMesh.getAbsolutePosition();
-        var d = Math.hypot(p.x - pilot.position.x, p.y - pilot.position.y);
+        var d = Math.hypot(p.x - pilot.position.x, p.y - pilot.position.y, p.z - pilot.position.z);
         if (d < best) { best = d; nearest = actor.campaignActorId; }
       });
       if (nearest) controller.enterMech(nearest);
@@ -370,7 +370,7 @@
             record.descriptor.destroyed === true || record.descriptor.pilotable !== true) return;
         var targetPosition = actorPosition(actor);
         if (!targetPosition) return;
-        var distance = Math.hypot(targetPosition.x - position.x, targetPosition.y - position.y);
+        var distance = Math.hypot(targetPosition.x - position.x, targetPosition.y - position.y, targetPosition.z - position.z);
         if (distance > limit || (nearest && distance >= nearest.distance)) return;
         nearest = {
           actorId: actor.campaignActorId,
@@ -403,7 +403,7 @@
       var playerPosition = actorPosition(active);
       var nearest = null;
       if (playerPosition && Number(active.hp) > 0 && !playerDefeated) {
-        var playerDistance = Math.hypot(playerPosition.x - position.x, playerPosition.y - position.y);
+        var playerDistance = Math.hypot(playerPosition.x - position.x, playerPosition.y - position.y, playerPosition.z - position.z);
         if (playerDistance <= limit) nearest = {
           actorId: PLAYER_TARGET_ID, position: playerPosition, distance: playerDistance,
           hp: Number(active.hp), maxHp: Number(active.maxHp) || null
@@ -464,9 +464,10 @@
       if (!targetPosition) return { handled: false, ignored: true, reason: 'enemy-target-unavailable' };
       var dx = targetPosition.x - muzzle.x;
       var dy = targetPosition.y - muzzle.y;
-      var distance = Math.hypot(dx, dy);
+      var dz = targetPosition.z - (Number(muzzle.z) || 0);
+      var distance = Math.hypot(dx, dy, dz);
       if (distance < 0.0001) return { handled: false, ignored: true, reason: 'invalid-aim-vector' };
-      var directionX = dx / distance, directionY = dy / distance;
+      var directionX = dx / distance, directionY = dy / distance, directionZ = dz / distance;
       var mesh = B.MeshBuilder.CreateSphere('campaign-enemy-shot-' + (++projectileId), {
         diameter: Number(profile.radius) > 0 ? profile.radius * 2 : 0.12, segments: 8
       }, scene);
@@ -478,8 +479,8 @@
       mesh.material = material;
       var disposedShot = false;
       projectiles.push({
-        mesh: mesh, x: muzzle.x, y: muzzle.y,
-        vx: directionX * profile.speed, vy: directionY * profile.speed,
+        mesh: mesh, x: muzzle.x, y: muzzle.y, z: Number(muzzle.z) || 0,
+        vx: directionX * profile.speed, vy: directionY * profile.speed, vz: directionZ * profile.speed,
         damage: profile.damage, life: Number(profile.life) || 2,
         source: 'campaign-enemy:' + enemyActorId, targetActorId: targetActorId,
         dispose: function () {
@@ -707,8 +708,8 @@
       var dir = rig.aim;
       var projectileDisposed = false;
       projectiles.push({
-        mesh: mesh, x: origin.x, y: origin.y,
-        vx: dir.x * profile.speed, vy: dir.y * profile.speed,
+        mesh: mesh, x: origin.x, y: origin.y, z: origin.z,
+        vx: dir.x * profile.speed, vy: dir.y * profile.speed, vz: 0,
         damage: profile.damage, life: Number(profile.life) || 2.0,
         source: 'campaign-player', dispose: function () { if (!projectileDisposed) { projectileDisposed = true; mesh.dispose(); } }
       });
@@ -717,11 +718,11 @@
     function updateProjectiles(dt) {
       for (var i = projectiles.length - 1; i >= 0; i--) {
         var p = projectiles[i];
-        var nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-        var dx = nx - p.x, dy = ny - p.y;
-        var length = Math.hypot(dx, dy);
+        var nx = p.x + p.vx * dt, ny = p.y + p.vy * dt, nz = p.z + (p.vz || 0) * dt;
+        var dx = nx - p.x, dy = ny - p.y, dz = nz - p.z;
+        var length = Math.hypot(dx, dy, dz);
         if (length > 0.0001) {
-          var ray = new B.Ray(new B.Vector3(p.x, p.y, 0), new B.Vector3(dx / length, dy / length, 0), length + 0.08);
+          var ray = new B.Ray(new B.Vector3(p.x, p.y, p.z), new B.Vector3(dx / length, dy / length, dz / length), length + 0.08);
           var hit = scene.pickWithRay(ray, function (m) {
             if (!m || m === p.mesh || m.checkCollisions !== true || !m.metadata) return false;
             if (p.targetActorId && m.metadata.campaignActorId && m.metadata.campaignActorId !== p.targetActorId) return false;
@@ -756,16 +757,19 @@
             if (targetPosition && targetCollider && targetCollider.ellipsoid) {
               var rx = Math.max(0.01, Number(targetCollider.ellipsoid.x) || 0.42);
               var ry = Math.max(0.01, Number(targetCollider.ellipsoid.y) || 0.92);
-              var segmentX = nx - p.x, segmentY = ny - p.y;
-              var segmentLengthSq = segmentX * segmentX + segmentY * segmentY;
+              var rz = Math.max(0.01, Number(targetCollider.ellipsoid.z) || 0.32);
+              var segmentX = nx - p.x, segmentY = ny - p.y, segmentZ = nz - p.z;
+              var segmentLengthSq = segmentX * segmentX + segmentY * segmentY + segmentZ * segmentZ;
               var t = segmentLengthSq > 0
                 ? Math.max(0, Math.min(1, ((targetPosition.x - p.x) * segmentX +
-                    (targetPosition.y - p.y) * segmentY) / segmentLengthSq)) : 0;
+                    (targetPosition.y - p.y) * segmentY + (targetPosition.z - p.z) * segmentZ) / segmentLengthSq)) : 0;
               var nearestX = p.x + segmentX * t;
               var nearestY = p.y + segmentY * t;
+              var nearestZ = p.z + segmentZ * t;
               var normalizedX = (nearestX - targetPosition.x) / rx;
               var normalizedY = (nearestY - targetPosition.y) / ry;
-              if (normalizedX * normalizedX + normalizedY * normalizedY <= 1) {
+              var normalizedZ = (nearestZ - targetPosition.z) / rz;
+              if (normalizedX * normalizedX + normalizedY * normalizedY + normalizedZ * normalizedZ <= 1) {
                 if (p.targetActorId === PLAYER_TARGET_ID) damagePlayer(p.damage, p.source);
                 else damageActor(p.targetActorId, p.damage, p.source);
                 p.dispose();
@@ -775,8 +779,8 @@
             }
           }
         }
-        p.x = nx; p.y = ny; p.life -= dt;
-        p.mesh.position.set(nx, ny, 0);
+        p.x = nx; p.y = ny; p.z = nz; p.life -= dt;
+        p.mesh.position.set(nx, ny, nz);
         if (p.life <= 0) { p.dispose(); projectiles.splice(i, 1); }
       }
     }
