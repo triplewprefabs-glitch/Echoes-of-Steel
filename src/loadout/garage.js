@@ -190,6 +190,44 @@
       return getSnapshot();
     }
 
+    function updateMechLoadout(slotIndex, loadout) {
+      if (!Number.isInteger(slotIndex) || slotIndex < 1 || slotIndex > 6) {
+        throw new Error('The initial mech slot cannot be edited');
+      }
+      var mech = slots[slotIndex];
+      if (!mech) throw new Error('Cannot update an empty garage slot');
+      var safeLoadout = validateLoadout(loadout);
+      var desired = [
+        ['body', safeLoadout.bodyType],
+        ['head', safeLoadout.headId],
+        ['rightArm', safeLoadout.rightArmId],
+        ['leftArm', safeLoadout.leftArmId],
+        ['drill', safeLoadout.drillId]
+      ].filter(function (entry) { return !!entry[1]; });
+      var nextIds = [];
+      desired.forEach(function (entry) {
+        var slot = entry[0], definitionId = entry[1];
+        var existing = mech.partInstanceIds.map(getPart).find(function (part) {
+          return part && part.slot === slot && part.definitionId === definitionId;
+        });
+        if (existing) {
+          nextIds.push(existing.instanceId);
+          return;
+        }
+        var definition = definitionFor(slot, definitionId);
+        if (!definition) throw new Error('Unknown ' + slot + ' definition: ' + definitionId);
+        nextIds.push(createPart(slot, definition, false).instanceId);
+      });
+      slots[slotIndex] = {
+        slotIndex: slotIndex,
+        locked: false,
+        protectedFromBet: false,
+        loadout: safeLoadout,
+        partInstanceIds: nextIds
+      };
+      return getSnapshot();
+    }
+
     function canBet(instanceId) {
       var part = getPart(instanceId);
       if (!part) return { valid: false, reason: 'Part does not belong to this inventory' };
@@ -203,6 +241,7 @@
       createMech: createMech,
       selectSlot: selectSlot,
       editMech: editMech,
+      updateMechLoadout: updateMechLoadout,
       equipPart: equipPart,
       canBet: canBet
     });
