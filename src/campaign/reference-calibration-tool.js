@@ -15,6 +15,33 @@
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
 
+  function createRegionSelection(rect, settings) {
+    if (!rect || !settings) throw new TypeError('Region rectangle and settings are required');
+    var kinds = ['platform', 'wall', 'ceiling', 'structure', 'hazard'];
+    var kind = settings.kind || 'platform';
+    var worldDepth = Number(settings.worldDepth);
+    var depth = Number(settings.depth == null ? 0 : settings.depth);
+    var collidable = settings.collidable !== false;
+    if (kinds.indexOf(kind) === -1) throw new TypeError('Region kind is invalid');
+    if (!Number.isFinite(worldDepth) || worldDepth <= 0) throw new RangeError('Region thickness must be positive and finite');
+    if (!Number.isFinite(depth)) throw new TypeError('Region layer Z must be finite');
+    if (settings.destructible && !collidable) throw new Error('Destructible structures must block passage');
+    var result = {
+      x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+      kind: kind,
+      materialId: typeof settings.materialId === 'string' ? settings.materialId.trim() : '',
+      collidable: collidable,
+      worldDepth: worldDepth,
+      depth: depth
+    };
+    if (settings.destructible) {
+      var maxHealth = Number(settings.maxHealth);
+      if (!Number.isFinite(maxHealth) || maxHealth <= 0) throw new RangeError('Destructible health must be positive and finite');
+      result.destructible = { maxHealth: maxHealth };
+    }
+    return result;
+  }
+
   function createDraftStore(storage, storageKey) {
     storageKey = storageKey || 'metal-warriors.campaign-calibration.v1';
     function validRect(rect) {
@@ -282,16 +309,11 @@
         if (!dragStart || !activeImage) return; dragEnd = imagePoint(event);
         try {
           var selected = pixelRectFromDrag(dragStart, dragEnd, activeImage.width, activeImage.height);
-          if (destructible.checked && !collidable.checked) throw new Error('Estruturas destrutíveis precisam bloquear a passagem');
-          if (destructible.checked && (!Number.isFinite(Number(health.value)) || Number(health.value) <= 0)) {
-            throw new RangeError('A vida da estrutura destrutível deve ser positiva');
-          }
-          selected.kind = kind.value;
-          selected.materialId = materialId.value.trim();
-          selected.collidable = collidable.checked;
-          selected.worldDepth = Number(worldDepth.value);
-          selected.depth = Number(layerDepth.value);
-          if (destructible.checked) selected.destructible = { maxHealth: Number(health.value) };
+          selected = createRegionSelection(selected, {
+            kind: kind.value, materialId: materialId.value, collidable: collidable.checked,
+            worldDepth: worldDepth.value, depth: layerDepth.value,
+            destructible: destructible.checked, maxHealth: health.value
+          });
           selections.push(selected); refreshList(); updateOutput(); saveDraft();
         } catch (error) { setStatus(error.message, true); }
         dragStart = null; dragEnd = null; draw();
@@ -333,6 +355,7 @@
   root.MWCampaignCalibrationTool = Object.freeze({
     create: create,
     createDraftStore: createDraftStore,
+    createRegionSelection: createRegionSelection,
     pixelRectFromDrag: pixelRectFromDrag
   });
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
