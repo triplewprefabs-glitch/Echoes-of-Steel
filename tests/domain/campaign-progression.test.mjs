@@ -38,7 +38,7 @@ test("campaign progression unlocks stages sequentially and emits cinematic lifec
   assert.equal(events[0].type, "mw:campaign-start");
   assert.throws(() => api.completeStage("stage-02"), /currently available/);
   snapshot = api.completeStage("stage-01");
-  assert.deepEqual(snapshot.stages.map(stage => stage.status), ["completed", "available", "locked"]);
+  assert.deepEqual(Array.from(snapshot.stages, stage => stage.status), ["completed", "available", "locked"]);
   snapshot = api.completeStage("stage-02");
   assert.equal(snapshot.currentStageId, "stage-03");
   snapshot = api.completeStage("stage-03");
@@ -57,7 +57,7 @@ test("campaign progression persists progress and restores only validated matchin
   assert.equal(restored.api.getSnapshot().currentStageId, "b");
   assert.deepEqual(Array.from(restored.api.getSnapshot().completed), ["a"]);
   const mismatched = await createProgression(["a", "c"], storage);
-  assert.deepEqual(mismatched.api.getSnapshot().completed, []);
+  assert.deepEqual(Array.from(mismatched.api.getSnapshot().completed), []);
 });
 
 test("campaign progression rejects empty, duplicate, and out-of-order stage definitions", async () => {
