@@ -413,3 +413,14 @@ test("invalid garage backup import leaves the current garage unchanged", async (
   const after = await page.evaluate(() => window.MWGarageSession.getSnapshot());
   expect(after).toEqual(before);
 });
+
+
+test("garage export button downloads a portable JSON backup", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWGarageBackup && !!window.MWGarageSession);
+  await page.locator("#btn-toggle-hangar").click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.locator("#btn-garage-export").click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("metal-warriors-garage-backup.json");
+});
