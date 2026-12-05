@@ -1,0 +1,13 @@
+{
+  "name": "metal-warriors-regression",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:static": "node tests/static-regression.mjs metal_warriors_arena_4_8.html",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "http-server": "^14.1.1"
+  }
+}
