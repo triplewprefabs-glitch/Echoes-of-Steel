@@ -311,7 +311,6 @@
           spawnX.value = ''; spawnY.value = ''; exitX.value = ''; exitY.value = '';
         }
         draw();
-        draw();
         setStatus(loaded.reference.title + ' · ' + loaded.width + ' × ' + loaded.height + ' px · ' + loaded.reference.credit + ' / VGMaps' +
           (restored ? ' · marcações restauradas' : ' · nova calibração'));
       }).catch(function (error) { if (currentIndex === index) setStatus(error.message + '. Verifique a conexão com VGMaps.', true); });
