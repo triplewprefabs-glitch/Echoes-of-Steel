@@ -352,6 +352,30 @@ test("campaign enemy gravity applies while airborne and stops on a detected floo
   gameplay.dispose();
 });
 
+test("grounded campaign enemy stops before an unsupported ledge",async()=>{
+  const ctx=await load(),{gameplay,actors,scene}=setup(ctx,null,(records)=>{
+    records.enemy1.instance.campaignEnemyDefinition={stats:{gravity:12,maxStepHeight:.2,maxDropHeight:.3}};
+  });
+  const enemy=actors.enemy1.instance;
+  const physics=enemy.physicsRoot;
+  physics.position.set(2,1,0);
+  scene.pickWithRay=(ray)=>{
+    if(ray.direction.y>=0) return {hit:false};
+    if(ray.origin.x<1.5) return {hit:false};
+    return {hit:true,distance:.2};
+  };
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:6,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
+  });
+  enemy.grounded=true;
+  behavior.update(.1);
+  assert.equal(behavior.getSnapshot().state,"chase");
+  assert.equal(physics.position.x,2);
+  assert.equal(enemy.grounded,true);
+  behavior.dispose();
+  gameplay.dispose();
+});
+
 test("campaign enemy receives a physical collider and automatic ground pursuit",async()=>{
   const ctx=await load();
   const {gameplay,actors}=setup(ctx,null,(records)=>{
