@@ -531,6 +531,46 @@
       var definition = actor.campaignEnemyDefinition || {};
       var stats = definition.stats || {};
       var patrolPoints = Array.isArray(actor.campaignPatrolPoints) ? actor.campaignPatrolPoints : [];
+      if (stats.movementType === 'flying') {
+        var minAltitude = Number.isFinite(stats.minAltitude) ? stats.minAltitude : 0.5;
+        var maxAltitude = Number.isFinite(stats.maxAltitude) ? stats.maxAltitude : 12;
+        if (minAltitude >= maxAltitude) throw new RangeError('Flying enemy minAltitude must be lower than maxAltitude');
+        function moveFlyingToward(position, speed, dt) {
+          if (!position || !Number.isFinite(position.x) || !Number.isFinite(speed) || speed <= 0 ||
+              !Number.isFinite(dt) || dt <= 0) return;
+          var dx = position.x - physics.position.x;
+          var dy = (Number.isFinite(position.y) ? position.y : physics.position.y) - physics.position.y;
+          var dz = Number.isFinite(position.z) ? position.z - physics.position.z : 0;
+          var desiredY = Math.max(minAltitude, Math.min(maxAltitude, physics.position.y + dy));
+          dy = desiredY - physics.position.y;
+          var distance = Math.hypot(dx, dy, dz);
+          if (distance < 0.035) return;
+          var travel = Math.min(distance, speed * Math.min(0.25, Math.max(0, dt)));
+          var scale = travel / distance;
+          physics.moveWithCollisions(new B.Vector3(dx * scale, dy * scale, dz * scale));
+          actor.facing = Math.abs(dx) > 0.01 ? (dx > 0 ? 1 : -1) : actor.facing;
+          actor.grounded = false;
+          actor.velocityY = 0;
+          if (visual && visual.rotation && Math.abs(dx) > 0.01) visual.rotation.y = dx < 0 ? Math.PI : 0;
+        }
+        return {
+          updatePhysics: function () { actor.grounded = false; actor.velocityY = 0; },
+          moveToward: moveFlyingToward,
+          patrol: function (dt) {
+            if (!patrolPoints.length) return;
+            var point = patrolPoints[patrolIndex];
+            if (!point || !Number.isFinite(point.x)) { patrolIndex = (patrolIndex + 1) % patrolPoints.length; return; }
+            if (Math.hypot(point.x - physics.position.x,
+              (Number.isFinite(point.y) ? point.y : physics.position.y) - physics.position.y,
+              (Number.isFinite(point.z) ? point.z : physics.position.z) - physics.position.z) <= 0.1) {
+              patrolIndex = (patrolIndex + 1) % patrolPoints.length;
+              point = patrolPoints[patrolIndex];
+            }
+            if (point) moveFlyingToward(point,
+              Number(actor.campaignPatrolSpeed) || Number(stats.moveSpeed) || 1, dt);
+          }
+        };
+      }
       var patrolIndex = 0;
       var gravity = Number(stats.gravity);
       if (!Number.isFinite(gravity) || gravity <= 0) gravity = 15.5;
