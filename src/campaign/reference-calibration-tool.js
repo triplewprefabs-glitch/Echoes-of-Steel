@@ -15,11 +15,61 @@
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
 
+  function createDraftStore(storage, storageKey) {
+    storageKey = storageKey || 'metal-warriors.campaign-calibration.v1';
+    function validRect(rect) {
+      return !!rect && ['x', 'y', 'width', 'height'].every(function (key) {
+        return Number.isFinite(rect[key]);
+      }) && rect.x >= 0 && rect.y >= 0 && rect.width >= 1 && rect.height >= 1;
+    }
+    function normalizeDraft(draft) {
+      if (!draft || typeof draft !== 'object' || draft.version !== 1 ||
+          !Number.isInteger(draft.stageIndex) || draft.stageIndex < 1 || draft.stageIndex > 12 ||
+          !Array.isArray(draft.selections) || !draft.selections.every(validRect)) return null;
+      return JSON.parse(JSON.stringify(draft));
+    }
+    function readAll() {
+      if (!storage || typeof storage.getItem !== 'function') return { version: 1, stages: {} };
+      try {
+        var raw = storage.getItem(storageKey);
+        if (!raw) return { version: 1, stages: {} };
+        var parsed = JSON.parse(raw);
+        if (!parsed || parsed.version !== 1 || !parsed.stages || typeof parsed.stages !== 'object') {
+          return { version: 1, stages: {} };
+        }
+        return parsed;
+      } catch (_) { return { version: 1, stages: {} }; }
+    }
+    function save(draft) {
+      var normalized = normalizeDraft(draft);
+      if (!normalized || !storage || typeof storage.setItem !== 'function') return false;
+      var all = readAll();
+      all.stages[String(normalized.stageIndex)] = normalized;
+      try { storage.setItem(storageKey, JSON.stringify(all)); return true; }
+      catch (_) { return false; }
+    }
+    function load(stageIndex) {
+      var all = readAll();
+      return normalizeDraft(all.stages[String(stageIndex)]);
+    }
+    function clear(stageIndex) {
+      if (!storage || typeof storage.setItem !== 'function') return false;
+      var all = readAll();
+      delete all.stages[String(stageIndex)];
+      try { storage.setItem(storageKey, JSON.stringify(all)); return true; }
+      catch (_) { return false; }
+    }
+    return Object.freeze({ save: save, load: load, clear: clear, key: storageKey });
+  }
+
   function create(options) {
     options = options || {};
     var doc = options.document || root.document;
     var catalog = options.catalog || root.MWCampaignReferenceCatalog;
     var layout = options.layout || root.MWCampaignReferenceLayout;
+    var storage = options.storage || null;
+    if (!storage) { try { storage = root.localStorage || null; } catch (_) { storage = null; } }
+    var draftStore = options.draftStore || createDraftStore(storage, options.storageKey);
     if (!doc || !catalog || !layout) throw new Error('Document, reference catalog and layout calibration are required');
     var panel = null, activeImage = null, selections = [], canvas = null, context = null;
     var dragStart = null, dragEnd = null, status = null, listNode = null, output = null;
@@ -54,6 +104,42 @@
           Math.abs(dragEnd.x - dragStart.x), Math.abs(dragEnd.y - dragStart.y)); context.restore();
       }
     }
+    function saveDraft() {
+      if (!worldWidth || !worldHeight || !worldDepth || !layerDepth) return false;
+      return draftStore.save({
+        version: 1,
+        stageIndex: currentIndex,
+        imageWidth: activeImage ? activeImage.width : null,
+        imageHeight: activeImage ? activeImage.height : null,
+        worldWidth: worldWidth.value,
+        worldHeight: worldHeight.value,
+        worldDepth: worldDepth.value,
+        layerDepth: layerDepth.value,
+        kind: kind.value,
+        materialId: materialId.value,
+        collidable: collidable.checked,
+        destructible: destructible.checked,
+        health: health.value,
+        selections: selections
+      });
+    }
+    function restoreDraft(stageIndex) {
+      var draft = draftStore.load(stageIndex);
+      if (!draft) return false;
+      selections = draft.selections;
+      worldWidth.value = draft.worldWidth == null ? '' : draft.worldWidth;
+      worldHeight.value = draft.worldHeight == null ? '' : draft.worldHeight;
+      worldDepth.value = draft.worldDepth == null ? '1' : draft.worldDepth;
+      layerDepth.value = draft.layerDepth == null ? '0' : draft.layerDepth;
+      kind.value = draft.kind || 'platform';
+      materialId.value = draft.materialId || '';
+      collidable.checked = draft.collidable !== false;
+      destructible.checked = draft.destructible === true;
+      health.value = draft.health == null ? '100' : draft.health;
+      refreshList();
+      updateOutput();
+      return true;
+    }
     function refreshList() {
       listNode.textContent = '';
       if (!selections.length) { listNode.appendChild(el('p', 'Nenhuma região marcada ainda.')); return; }
@@ -62,7 +148,7 @@
         row.appendChild(el('span', (index + 1) + '. x:' + Math.round(rect.x) + ' y:' + Math.round(rect.y) +
           ' · ' + Math.round(rect.width) + '×' + Math.round(rect.height) + ' px'));
         var remove = el('button', 'Remover'); remove.type = 'button'; remove.className = 'btn';
-        remove.addEventListener('click', function () { selections.splice(index, 1); refreshList(); draw(); updateOutput(); });
+        remove.addEventListener('click', function () { selections.splice(index, 1); refreshList(); draw(); updateOutput(); saveDraft(); });
         row.appendChild(remove); listNode.appendChild(row);
       });
     }
@@ -93,15 +179,17 @@
       }));
     }
     function updateOutput() {
-      if (!selections.length) { output.value = '[]'; return; }
+      if (!selections.length) { output.value = '[]'; saveDraft(); return; }
       if (!dimensionsReady()) {
         output.value = JSON.stringify(selections.map(function (rect, index) {
           return { id: 'region-' + (index + 1), pixelRect: rect };
         }), null, 2); return;
       }
       try { output.value = JSON.stringify(buildGeometry(), null, 2); } catch (error) { output.value = error.message; }
+      saveDraft();
     }
     function loadReference(index) {
+      if (activeImage) saveDraft();
       currentIndex = index; selections = []; activeImage = null; dragStart = null; dragEnd = null;
       context.clearRect(0, 0, canvas.width, canvas.height); refreshList(); updateOutput();
       setStatus('Carregando imagem de referência ' + index + '…');
@@ -170,7 +258,7 @@
       canvas.addEventListener('pointermove', function (event) { if (dragStart) { dragEnd = imagePoint(event); draw(); } });
       canvas.addEventListener('pointerup', function (event) {
         if (!dragStart || !activeImage) return; dragEnd = imagePoint(event);
-        try { selections.push(pixelRectFromDrag(dragStart, dragEnd, activeImage.width, activeImage.height)); refreshList(); updateOutput(); }
+        try { selections.push(pixelRectFromDrag(dragStart, dragEnd, activeImage.width, activeImage.height)); refreshList(); updateOutput(); saveDraft(); }
         catch (error) { setStatus(error.message, true); }
         dragStart = null; dragEnd = null; draw();
       });
@@ -179,9 +267,9 @@
       listNode = styled(el('div'), 'margin:6px 0 12px;max-height:180px;overflow:auto;'); side.appendChild(listNode);
       var actions = styled(el('div'), 'display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;');
       var undo = el('button', 'Desfazer última'); undo.className = 'btn'; undo.type = 'button';
-      undo.addEventListener('click', function () { selections.pop(); refreshList(); draw(); updateOutput(); });
+      undo.addEventListener('click', function () { selections.pop(); refreshList(); draw(); updateOutput(); saveDraft(); });
       var clear = el('button', 'Limpar'); clear.className = 'btn'; clear.type = 'button';
-      clear.addEventListener('click', function () { selections = []; refreshList(); draw(); updateOutput(); });
+      clear.addEventListener('click', function () { selections = []; refreshList(); draw(); updateOutput(); saveDraft(); });
       actions.appendChild(undo); actions.appendChild(clear); side.appendChild(actions);
       side.appendChild(el('strong', 'Geometria JSON'));
       output = styled(el('textarea'), 'width:100%;min-height:240px;box-sizing:border-box;background:#020617;color:#a7f3d0;border:1px solid #475569;border-radius:6px;padding:8px;font:11px monospace;');
@@ -200,11 +288,17 @@
       side.appendChild(copy); workspace.appendChild(side); card.appendChild(workspace);
       panel.appendChild(card); doc.body.appendChild(panel);
       stageSelect.addEventListener('change', function () { loadReference(Number(stageSelect.value)); });
-      worldWidth.addEventListener('input', updateOutput); worldHeight.addEventListener('input', updateOutput);
+      [worldWidth, worldHeight, worldDepth, layerDepth, kind, materialId, collidable, destructible, health].forEach(function (node) {
+        node.addEventListener('change', function () { updateOutput(); saveDraft(); });
+      });
       refreshList(); loadReference(1); return panel;
     }
     return Object.freeze({ open: open, close: close, get selections() { return selections.slice(); } });
   }
 
-  root.MWCampaignCalibrationTool = Object.freeze({ create: create, pixelRectFromDrag: pixelRectFromDrag });
+  root.MWCampaignCalibrationTool = Object.freeze({
+    create: create,
+    createDraftStore: createDraftStore,
+    pixelRectFromDrag: pixelRectFromDrag
+  });
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
