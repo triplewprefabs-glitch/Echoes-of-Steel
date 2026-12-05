@@ -58,3 +58,28 @@ test("UI notifications module displays toast messages", async ({ page }) => {
   await expect(page.locator("#toast-banner")).toHaveText("Teste de notificação");
   await expect(page.locator("#toast-banner")).not.toHaveClass(/hidden/);
 });
+
+test("mech catalog loads before the game initializes", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWCatalog);
+  const catalog = await page.evaluate(() => ({
+    heads: window.MWCatalog.heads.length,
+    rightArms: window.MWCatalog.rightArms.length,
+    leftArms: window.MWCatalog.leftArms.length,
+    drills: window.MWCatalog.drills.length,
+    hasStartingHead: window.MWCatalog.heads.some(item => item.id === "visor_tatico"),
+    hasStartingRightArm: window.MWCatalog.rightArms.some(item => item.id === "metralhadora_laser"),
+    hasStartingLeftArm: window.MWCatalog.leftArms.some(item => item.id === "sabre_plasma"),
+    hasStartingDrill: window.MWCatalog.drills.some(item => item.id === "helicoidal")
+  }));
+  expect(catalog).toEqual({
+    heads: 11,
+    rightArms: 3,
+    leftArms: 25,
+    drills: 7,
+    hasStartingHead: true,
+    hasStartingRightArm: true,
+    hasStartingLeftArm: true,
+    hasStartingDrill: true
+  });
+});
