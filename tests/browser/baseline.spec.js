@@ -83,3 +83,22 @@ test("mech catalog loads before the game initializes", async ({ page }) => {
     hasStartingDrill: true
   });
 });
+
+test("loadout domain API is available before game startup", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWLoadouts);
+  const result = await page.evaluate(() => ({
+    types: window.MWLoadouts.MECH_TYPES,
+    slots: window.MWLoadouts.PART_SLOTS,
+    initialMechSlots: window.MWLoadouts.createMechSlots({
+      bodyType: "biped",
+      headId: "visor_tatico",
+      rightArmId: "metralhadora_laser",
+      leftArmId: "sabre_plasma",
+      drillId: null
+    }).length
+  }));
+  expect(result.types).toEqual(["biped", "spider", "tank", "flyer"]);
+  expect(result.slots).toEqual(["body", "head", "rightArm", "leftArm", "drill"]);
+  expect(result.initialMechSlots).toBe(7);
+});
