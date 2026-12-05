@@ -180,7 +180,7 @@ A exportação exige dimensões de mundo preenchidas manualmente. Não há escal
 
 ### Exportação validada da fase
 
-A ferramenta monta o formato completo de cena da campanha a partir das marcações, usando o schema de fase já existente. O operador informa a profundidade total e os pontos de entrada/saída em pixels da referência; ambos são convertidos para coordenadas do mundo e verificados contra os limites da imagem. A exportação inclui bounds, spawn, exit e geometria calibrada. A lista de atores começa vazia e poderá receber inimigos, mechs neutros e pickups quando as posições e definições forem calibradas. O exportador não cria um mapa jogável no catálogo automaticamente: o JSON ainda deve ser revisado e registrado explicitamente.
+A ferramenta monta o formato completo de cena da campanha a partir das marcações, usando o schema de fase já existente. O operador informa a profundidade total e posiciona os pontos de entrada/saída clicando na própria referência (também pode digitar X/Y em pixels); os marcadores coloridos ficam visíveis sobre a imagem. Ambos são convertidos para coordenadas do mundo e verificados contra os limites da imagem. A exportação inclui bounds, spawn, exit e geometria calibrada. A lista de atores começa vazia e poderá receber inimigos, mechs neutros e pickups quando as posições e definições forem calibradas. O exportador não cria um mapa jogável no catálogo automaticamente: o JSON ainda deve ser revisado e registrado explicitamente.
 
 ### Propriedades independentes por região
 
