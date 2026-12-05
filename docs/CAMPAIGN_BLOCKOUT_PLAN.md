@@ -170,4 +170,12 @@ Os números do exemplo são ilustrativos, não medições de nenhuma fase. Cada 
 
 O schema agora aceita rotação XYZ opcional em elementos de geometria e o construtor Babylon aplica essa rotação. Isso habilita rampas e peças inclinadas representadas por caixas rotacionadas; superfícies curvas ou malhas irregulares exigirão um passo posterior de geometria dedicada.
 
+## Ferramenta visual de marcação
+
+A ferramenta `MWCampaignCalibrationTool` está integrada ao menu de Campanha. Ela exibe a referência remota em sua resolução natural e permite marcar regiões com arraste, mantendo as coordenadas em pixels originais mesmo quando a imagem é reduzida visualmente na tela. As regiões podem ser convertidas em caixas 3D por meio da calibração pixel→mundo e exportadas como JSON de geometria.
+
+A exportação exige dimensões de mundo preenchidas manualmente. Não há escala padrão inventada. Estruturas destrutíveis exigem colisão habilitada e vida positiva. A ferramenta não lê a textura por canvas nem cria fundos 2D; apenas usa a imagem como guia visual para posicionar geometria real.
+
+**Como abrir:** menu principal → **Campanha** → **Ferramenta de calibração dos mapas**.
+
 **Estado:** infraestrutura de conversão e rotação implementada; nenhum mapa foi gerado a partir de coordenadas fictícias. O pipeline ainda aguarda os arquivos locais originais e a medição de cada fase.
