@@ -366,3 +366,50 @@ test("garage inventory uses clear symbolic previews without pretending they are 
   await expect(previews).toHaveCount(4);
   await expect(page.locator("#garage-inventory")).toContainText("protegida");
 });
+
+
+test("garage backup import restores all slots and keeps the starter mech protected", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWGarageSession && !!window.MWGarageBackup);
+  await page.locator("#btn-toggle-hangar").click();
+  const slots = page.locator("#garage-slots");
+  await slots.getByRole("button", { name: "Criar com montagem atual" }).first().click();
+  await slots.getByRole("button", { name: "Selecionar" }).click();
+  const backupText = await page.evaluate(() =>
+    window.MWGarageBackup.serialize(window.MWGarageSession.getSnapshot())
+  );
+  const expected = JSON.parse(backupText).snapshot;
+
+  await page.evaluate(() => localStorage.removeItem("metal-warriors.garage"));
+  await page.reload();
+  await page.waitForFunction(() => !!window.MWGarageSession && !!window.MWGarageBackup);
+  await page.locator("#btn-toggle-hangar").click();
+  await page.locator("#garage-import-file").setInputFiles({
+    name: "metal-warriors-garage-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(backupText)
+  });
+  await expect.poll(() => page.evaluate(() => window.MWGarageSession.getSnapshot().activeSlot)).toBe(1);
+  const restored = await page.evaluate(() => window.MWGarageSession.getSnapshot());
+  expect(restored).toEqual(expected);
+  expect(restored.slots[0].locked).toBe(true);
+  for (const id of restored.slots[0].partInstanceIds) {
+    const part = restored.inventory.parts.find(item => item.instanceId === id);
+    expect(part.protectedFromBet).toBe(true);
+    expect(part.protectedFromModification).toBe(true);
+  }
+});
+
+test("invalid garage backup import leaves the current garage unchanged", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWGarageSession);
+  const before = await page.evaluate(() => window.MWGarageSession.getSnapshot());
+  await page.locator("#btn-toggle-hangar").click();
+  await page.locator("#garage-import-file").setInputFiles({
+    name: "invalid-backup.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify({ format: "wrong", version: 99 }))
+  });
+  const after = await page.evaluate(() => window.MWGarageSession.getSnapshot());
+  expect(after).toEqual(before);
+});
