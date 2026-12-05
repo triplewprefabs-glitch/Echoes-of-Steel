@@ -307,6 +307,7 @@
         if (!restored) {
           stageId.value = 'campaign-stage-' + String(index).padStart(2, '0');
           stageTitle.value = loaded.reference.title;
+          worldWidth.value = ''; worldHeight.value = '';
           stageDepth.value = '';
           spawnX.value = ''; spawnY.value = ''; exitX.value = ''; exitY.value = '';
         }
