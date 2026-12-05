@@ -408,7 +408,6 @@
         root.removeEventListener('keydown', onKeyDown);
         root.removeEventListener('keyup', onKeyUp);
       }
-      controller.saveForNextStage();
       var saveError = null;
       try { controller.saveForNextStage(); } catch (error) { saveError = error; }
       projectiles.forEach(function (p) { p.dispose(); });
