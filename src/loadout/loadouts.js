@@ -83,14 +83,29 @@
     return { valid: true, reason: '' };
   }
 
-  function equipPart(loadout, part) {
-    var compatibility = canEquipPart(loadout, part);
-    if (!compatibility.valid) throw new Error(compatibility.reason);
+  function equipParts(loadout, parts) {
+    if (!Array.isArray(parts) || parts.length === 0) throw new TypeError('At least one part is required');
     var next = Object.assign({}, loadout);
-    next[LOADOUT_FIELD[part.slot]] = part.definitionId;
+    var bodyPart = parts.find(function (part) { return part && part.slot === 'body'; });
+    if (bodyPart) {
+      var bodyCompatibility = canEquipPart(next, bodyPart);
+      if (!bodyCompatibility.valid) throw new Error(bodyCompatibility.reason);
+      next.bodyType = bodyPart.definitionId;
+      if (next.bodyType === 'flyer') next.leftArmId = null;
+      else next.drillId = null;
+    }
+    parts.filter(function (part) { return part && part.slot !== 'body'; }).forEach(function (part) {
+      var compatibility = canEquipPart(next, part);
+      if (!compatibility.valid) throw new Error(compatibility.reason);
+      next[LOADOUT_FIELD[part.slot]] = part.definitionId;
+    });
     var validation = validateLoadout(next);
     if (!validation.valid) throw new Error(validation.errors.join('; '));
     return next;
+  }
+
+  function equipPart(loadout, part) {
+    return equipParts(loadout, [part]);
   }
 
   function createMechSlots(initialLoadout) {
@@ -108,7 +123,7 @@
     removePart: removePart,
     validateLoadout: validateLoadout,
     canEquipPart: canEquipPart,
-    equipPart: equipPart,
+    equipPart: equipPart,\n    equipParts: equipParts,
     createMechSlots: createMechSlots
   });
 });
