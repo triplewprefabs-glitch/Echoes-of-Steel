@@ -140,23 +140,6 @@
       updateOutput();
       return true;
     }
-    function restoreDraft(stageIndex) {
-      var draft = draftStore.load(stageIndex);
-      if (!draft) return false;
-      selections = draft.selections;
-      worldWidth.value = draft.worldWidth == null ? '' : draft.worldWidth;
-      worldHeight.value = draft.worldHeight == null ? '' : draft.worldHeight;
-      worldDepth.value = draft.worldDepth == null ? '1' : draft.worldDepth;
-      layerDepth.value = draft.layerDepth == null ? '0' : draft.layerDepth;
-      kind.value = draft.kind || 'platform';
-      materialId.value = draft.materialId || '';
-      collidable.checked = draft.collidable !== false;
-      destructible.checked = draft.destructible === true;
-      health.value = draft.health == null ? '100' : draft.health;
-      refreshList();
-      updateOutput();
-      return true;
-    }
     function refreshList() {
       listNode.textContent = '';
       if (!selections.length) { listNode.appendChild(el('p', 'Nenhuma região marcada ainda.')); return; }
