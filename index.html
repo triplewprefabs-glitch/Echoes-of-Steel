@@ -558,6 +558,9 @@
   <script src="./src/loadout/loadouts.js"></script>
   <script src="./src/campaign/rewards.js"></script>
   <script src="./src/campaign/progression.js"></script>
+  <script src="./src/campaign/mech-state.js"></script>
+  <script src="./src/campaign/actor-factory.js"></script>
+  <script src="./src/campaign/visual-adapter.js"></script>
   <script src="./src/loadout/garage.js"></script>
   <script src="./src/loadout/storage.js"></script>
   <script src="./src/loadout/backup.js"></script>
@@ -3415,6 +3418,44 @@
         if (bodyKind !== 'pilot') built.group.scaling.setAll(2.0);
         return wrapper;
       }
+
+      // Ponte visual para reutilizar os modelos 3D reais do jogo na campanha.
+      // Esta API apenas instancia a representação visual; controle, física e IA
+      // continuam sob responsabilidade dos adaptadores próprios da campanha.
+      window.MWCampaignVisuals = Object.freeze({
+        createNeutralMech: function (descriptor, context) {
+          if (!B || !scene) throw new Error('A cena Babylon.js ainda não está inicializada');
+          if (!descriptor || !descriptor.id) throw new TypeError('Neutral mech descriptor is required');
+          var loadout = descriptor.loadout;
+          if (!loadout || !loadout.bodyType || !loadout.headId || !loadout.rightArmId) {
+            throw new TypeError('Neutral mech requires a complete visual loadout');
+          }
+          var wrapper = createAbandonedUnitModel3D(loadout);
+          try {
+            alignMechModelToGround(wrapper);
+            wrapper.name = 'campaign-neutral-mech-' + descriptor.id;
+            if (context && context.parent) wrapper.parent = context.parent;
+            var p = descriptor.position || { x: 0, y: 0, z: 0 };
+            wrapper.position.set(p.x, p.y, p.z);
+            wrapper.isPickable = true;
+            wrapper.metadata = {
+              campaignActorId: descriptor.id,
+              campaignStageId: context && context.stageId || null,
+              campaignKind: 'neutral-mech',
+              pilotable: descriptor.pilotable === true,
+              mechDefinitionId: descriptor.mechDefinitionId
+            };
+            return {
+              root: wrapper,
+              position: wrapper.position,
+              dispose: function () { disposeNodeTree(wrapper); }
+            };
+          } catch (error) {
+            disposeNodeTree(wrapper);
+            throw error;
+          }
+        }
+      });
 
       function alignMechModelToGround(modelGroup) {
         if (!modelGroup || !modelGroup.getHierarchyBoundingVectors) return 0;
