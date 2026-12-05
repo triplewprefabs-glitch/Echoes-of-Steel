@@ -9,9 +9,7 @@
     if (!state) throw new Error('Campaign mech state module is required');
     var spawnMech = options.spawnMech;
     var spawnEnemy = options.spawnEnemy;
-    if (typeof spawnMech !== 'function' || typeof spawnEnemy !== 'function') {
-      throw new TypeError('spawnMech and spawnEnemy adapters are required');
-    }
+    if (typeof spawnMech !== 'function') throw new TypeError('spawnMech adapter is required');
     var actors = Object.create(null);
     var controlled = null;
     function createActor(descriptor, context) {
@@ -19,6 +17,7 @@
       if (descriptor.kind === 'neutral-mech') {
         instance = spawnMech(descriptor, context, { neutral: true, pilotable: true });
       } else if (descriptor.kind === 'enemy') {
+        if (typeof spawnEnemy !== 'function') throw new Error('spawnEnemy adapter is required for campaign enemies');
         instance = spawnEnemy(descriptor, context);
       } else {
         if (typeof options.spawnOther !== 'function') throw new Error('spawnOther adapter is required for ' + descriptor.kind);
