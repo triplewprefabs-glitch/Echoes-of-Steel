@@ -697,6 +697,13 @@
       window.MWGarageSession = garage;
       var campaignRewardService = window.MWCampaignRewards.create({ catalog: CATALOG });
       window.MWCampaignRewardSession = campaignRewardService;
+      window.MWCampaignActorCatalogInstance = window.MWCampaignActorCatalog.create({
+        catalog: CATALOG,
+        loadouts: window.MWLoadouts,
+        rewards: campaignRewardService,
+        enemyDefinitions: window.MWCampaignEnemyDefinitions || [],
+        resolveMechLoadout: window.MWResolveCampaignMechLoadout
+      });
 
       // A lista de fases será configurada quando os mapas/imagens da campanha forem definidos.
       // O domínio de progressão fica isolado e não interfere no Modo Treino.
