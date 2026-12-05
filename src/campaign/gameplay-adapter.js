@@ -387,6 +387,10 @@
             enemyBehaviors.push(behavior);
             return behavior;
           };
+          if (actor.campaignBehaviorConfig && actor.campaignBehaviorCallbacks &&
+              typeof actor.campaignBehaviorCallbacks.moveToward === 'function') {
+            actor.createCampaignBehavior(actor.campaignBehaviorConfig, actor.campaignBehaviorCallbacks);
+          }
         }
       });
     }
