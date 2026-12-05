@@ -47,6 +47,7 @@
       var dt = Number(deltaTime);
       if (!Number.isFinite(dt) || dt <= 0) return snapshot();
       dt = Math.min(dt, 0.25);
+      if (typeof callbacks.updatePhysics === 'function') callbacks.updatePhysics(dt);
       cooldown = Math.max(0, cooldown - dt);
       var target = combat.findTarget(config.detectionRange);
       if (!target) {
