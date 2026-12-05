@@ -394,3 +394,33 @@ test("campaign enemy receives a physical collider and automatic ground pursuit",
   gameplay.dispose();
   assert.equal(enemy.physicsRoot.isDisposed(),true);
 });
+
+test("flying campaign enemy pursues in 3D without gravity and respects altitude limits", async () => {
+  const ctx = await load();
+  const {gameplay,actors,scene}=setup(ctx,null,(records) => {
+    records.enemy1.instance.campaignEnemyDefinition = {
+      stats: { movementType: "flying", minAltitude: 1.5, maxAltitude: 3.5, moveSpeed: 4 }
+    };
+  });
+  const enemy=actors.enemy1.instance;
+  const physics=new FakeMesh("flying-enemy-physics");
+  physics.position.set(2,2,0);
+  enemy.physicsRoot=physics;
+  enemy.root.position.set(2,2,0);
+  scene.pickWithRay=()=>({hit:false});
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:10,attackRange:0.5,attackCooldown:1,damage:5,chaseSpeed:4
+  });
+  const startY=physics.position.y;
+  behavior.update(0.25);
+  assert.equal(behavior.getSnapshot().state,"chase");
+  assert.ok(physics.position.x < 2);
+  assert.ok(physics.position.y > startY);
+  assert.equal(enemy.grounded,false);
+  assert.equal(enemy.velocityY,0);
+  physics.position.set(2,3.4,0);
+  behavior.update(0.25);
+  assert.ok(physics.position.y <= 3.5);
+  behavior.dispose();
+  gameplay.dispose();
+});
