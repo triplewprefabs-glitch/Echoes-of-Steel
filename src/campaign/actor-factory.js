@@ -9,6 +9,7 @@
     if (!state) throw new Error('Campaign mech state module is required');
     var spawnMech = options.spawnMech;
     var spawnEnemy = options.spawnEnemy;
+    var enemyCatalog = options.enemyCatalog || root.MWCampaignEnemyRegistry || null;
     if (typeof spawnMech !== 'function') throw new TypeError('spawnMech adapter is required');
     var actors = Object.create(null);
     var controlled = null;
@@ -22,13 +23,24 @@
         instance = spawnMech(descriptor, context, { neutral: true, pilotable: true });
       } else if (descriptor.kind === 'enemy') {
         if (typeof spawnEnemy !== 'function') throw new Error('spawnEnemy adapter is required for campaign enemies');
-        instance = spawnEnemy(descriptor, context);
+        var enemyDefinition = enemyCatalog && typeof enemyCatalog.resolve === 'function'
+          ? enemyCatalog.resolve(descriptor.enemyDefinitionId) : null;
+        if (!enemyDefinition) throw new Error('Campaign enemy definition is not registered: ' + descriptor.enemyDefinitionId);
+        var enemyContext = Object.assign({}, context, { enemyDefinition: clone(enemyDefinition) });
+        instance = spawnEnemy(descriptor, enemyContext, clone(enemyDefinition));
       } else {
         if (typeof options.spawnOther !== 'function') throw new Error('spawnOther adapter is required for ' + descriptor.kind);
         instance = options.spawnOther(descriptor, context);
       }
       if (!instance || typeof instance !== 'object') throw new TypeError('Actor adapter failed for ' + descriptor.id);
-      var record = { descriptor: clone(descriptor), instance: instance, kind: descriptor.kind, stageId: context.stageId };
+      var record = {
+        descriptor: clone(descriptor), instance: instance, kind: descriptor.kind, stageId: context.stageId,
+        enemyDefinition: descriptor.kind === 'enemy' ? clone(enemyDefinition) : null
+      };
+      if (descriptor.kind === 'enemy') {
+        instance.campaignEnemyDefinition = clone(enemyDefinition);
+        instance.campaignBehaviorConfig = clone(enemyDefinition.behavior || null);
+      }
       actors[descriptor.id] = record;
       instance.campaignActorId = descriptor.id;
       instance.campaignKind = descriptor.kind;
