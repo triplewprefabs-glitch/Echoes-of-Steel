@@ -557,6 +557,7 @@
   <script src="./src/catalog/catalog.js"></script>
   <script src="./src/loadout/loadouts.js"></script>
   <script src="./src/campaign/rewards.js"></script>
+  <script src="./src/campaign/progression.js"></script>
   <script src="./src/loadout/garage.js"></script>
   <script src="./src/loadout/storage.js"></script>
   <script src="./src/loadout/backup.js"></script>
@@ -670,6 +671,33 @@
       window.MWGarageSession = garage;
       var campaignRewardService = window.MWCampaignRewards.create({ catalog: CATALOG });
       window.MWCampaignRewardSession = campaignRewardService;
+
+      // A lista de fases será configurada quando os mapas/imagens da campanha forem definidos.
+      // O domínio de progressão fica isolado e não interfere no Modo Treino.
+      window.MWConfigureCampaignProgression = function (stageIds) {
+        var campaignStorage = null;
+        try { campaignStorage = window.localStorage; } catch (storageError) {}
+        window.MWCampaignProgressSession = window.MWCampaignProgression.create({
+          stageIds: stageIds,
+          storage: campaignStorage
+        });
+        return window.MWCampaignProgressSession.getSnapshot();
+      };
+      window.MWStartCampaign = function () {
+        if (!window.MWCampaignProgressSession) {
+          throw new Error('Configure os identificadores das fases antes de iniciar a campanha.');
+        }
+        return window.MWCampaignProgressSession.start();
+      };
+      window.MWCompleteCampaignStage = function (stageId) {
+        if (!window.MWCampaignProgressSession) {
+          throw new Error('A progressão da campanha ainda não foi configurada.');
+        }
+        return window.MWCampaignProgressSession.completeStage(stageId);
+      };
+      if (Array.isArray(window.MW_CAMPAIGN_STAGE_IDS) && window.MW_CAMPAIGN_STAGE_IDS.length) {
+        window.MWConfigureCampaignProgression(window.MW_CAMPAIGN_STAGE_IDS);
+      }
 
       function saveGarage() {
         return window.MWLoadoutStorage.save(garage.getSnapshot());
