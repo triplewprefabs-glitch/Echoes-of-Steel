@@ -212,3 +212,62 @@ test("garage refuses a saved snapshot that weakens the initial mech lock", async
   corrupted.slots[0].locked = false;
   assert.throws(() => context.MWGarage.create({ initialSnapshot: corrupted }), /initial mech is not protected/i);
 });
+
+
+test("campaign reward collection creates a unique owned part and prevents collecting the same map twice", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  const reward = {
+    mapId: "campaign-map-01",
+    slot: "head",
+    definitionId: context.MWCatalog.heads[1].id,
+    rarity: "Épica",
+    attributes: { armor: 12 },
+    paint: { canvas: "test-paint" }
+  };
+  const collected = garage.claimCampaignReward(reward);
+  assert.equal(collected.part.rarity, "Épica");
+  assert.equal(collected.part.definitionId, reward.definitionId);
+  assert.equal(collected.part.protectedFromBet, false);
+  assert.equal(collected.part.protectedFromModification, false);
+  assert.deepEqual(JSON.parse(JSON.stringify(collected.part.attributes)), reward.attributes);
+  assert.deepEqual(JSON.parse(JSON.stringify(collected.part.paint)), reward.paint);
+  assert.ok(collected.snapshot.campaignRewards.claimedMapIds.includes(reward.mapId));
+  assert.equal(garage.canBet(collected.part.instanceId).valid, true);
+  assert.throws(() => garage.claimCampaignReward(reward), /already been collected/i);
+});
+
+test("campaign reward claims and rarity survive garage snapshot restoration", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  garage.claimCampaignReward({
+    mapId: "campaign-map-02",
+    slot: "rightArm",
+    definitionId: context.MWCatalog.rightArms[0].id,
+    rarity: "Lendária"
+  });
+  const snapshot = garage.getSnapshot();
+  const restored = context.MWGarage.create({ initialSnapshot: snapshot });
+  assert.deepEqual(restored.getSnapshot().campaignRewards.claimedMapIds, ["campaign-map-02"]);
+  assert.equal(restored.getSnapshot().inventory.parts.at(-1).rarity, "Lendária");
+  assert.throws(() => restored.claimCampaignReward({
+    mapId: "campaign-map-02",
+    slot: "head",
+    definitionId: context.MWCatalog.heads[0].id,
+    rarity: "Comum"
+  }), /already been collected/i);
+});
+
+test("campaign reward claims reject invalid rarity, slot, and unknown catalog definitions", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  assert.throws(() => garage.claimCampaignReward({
+    mapId: "bad-rarity", slot: "head", definitionId: context.MWCatalog.heads[0].id, rarity: "Mythic"
+  }), /invalid campaign reward rarity/i);
+  assert.throws(() => garage.claimCampaignReward({
+    mapId: "bad-slot", slot: "pilot", definitionId: "pilot", rarity: "Comum"
+  }), /invalid campaign reward slot/i);
+  assert.throws(() => garage.claimCampaignReward({
+    mapId: "bad-part", slot: "head", definitionId: "unknown-head", rarity: "Comum"
+  }), /unknown catalog part/i);
+});
