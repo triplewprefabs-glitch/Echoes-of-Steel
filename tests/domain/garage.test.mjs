@@ -248,7 +248,7 @@ test("campaign reward claims and rarity survive garage snapshot restoration", as
   });
   const snapshot = garage.getSnapshot();
   const restored = context.MWGarage.create({ initialSnapshot: snapshot });
-  assert.deepEqual(restored.getSnapshot().campaignRewards.claimedMapIds, ["campaign-map-02"]);
+  assert.deepEqual(Array.from(restored.getSnapshot().campaignRewards.claimedMapIds), ["campaign-map-02"]);
   assert.equal(restored.getSnapshot().inventory.parts.at(-1).rarity, "Lendária");
   assert.throws(() => restored.claimCampaignReward({
     mapId: "campaign-map-02",
