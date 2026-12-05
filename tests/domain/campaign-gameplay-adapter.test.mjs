@@ -433,6 +433,7 @@ test("enemy targeting and directed projectiles account for depth and hit the 3D 
   gameplay.pilot.physicsRoot.position.set(4,1,3);
   gameplay.pilot.grounded=true;
   gameplay.pilot.velocityY=0;
+  gameplay.pilot.gravity=0;
   actors.wreck.instance.root.position.set(30,1,0);
   const enemy=actors.enemy1;
   enemy.instance.root.position.set(2,1,0);
@@ -452,7 +453,9 @@ test("enemy targeting and directed projectiles account for depth and hit the 3D 
   assert.equal(behavior.getSnapshot().state,"attack");
   scene.pickWithRay=()=>({hit:false});
   gameplay.setEnabled(true);
-  gameplay.update(0.25);
+  gameplay.update(0.25); // Enemy creates the projectile after this frame's projectile step.
+  assert.equal(gameplay.pilot.hp,100);
+  gameplay.update(0.25); // The projectile advances and reaches the stationary 3D target.
   assert.equal(gameplay.pilot.hp,83);
   behavior.dispose();
   gameplay.dispose();
