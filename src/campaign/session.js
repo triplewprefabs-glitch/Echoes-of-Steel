@@ -63,6 +63,7 @@
         originalMech: options.originalMech,
         spawn: loadedStage.spawn,
         stageId: loadedStage.stageId,
+        stageNumber: stage.referenceImage,
         campaignRuntime: runtime,
         resolveMechStats: options.resolveMechStats,
         resolveWeaponProfile: options.resolveWeaponProfile,
