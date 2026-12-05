@@ -69,8 +69,18 @@
     function buildGeometry() {
       if (!activeImage) throw new Error('Carregue uma referência antes de exportar');
       if (!dimensionsReady()) throw new Error('Informe largura e altura do cenário em unidades de mundo');
+      var width = Number(worldWidth.value), height = Number(worldHeight.value);
+      var pieceDepth = Number(depth.value);
+      if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
+        throw new RangeError('World width and height must be positive finite numbers');
+      }
+      if (!Number.isFinite(pieceDepth) || pieceDepth < 0) throw new RangeError('Piece depth must be a finite non-negative number');
+      if (destructible.checked && !collidable.checked) throw new Error('Destructible structures must block passage');
+      if (destructible.checked && (!Number.isFinite(Number(health.value)) || Number(health.value) <= 0)) {
+        throw new RangeError('Destructible health must be a positive finite number');
+      }
       var calibration = layout.createCalibration({ imageWidth: activeImage.width, imageHeight: activeImage.height,
-        worldWidth: Number(worldWidth.value), worldHeight: Number(worldHeight.value), depth: Number(depth.value) || 0 });
+        worldWidth: width, worldHeight: height, depth: pieceDepth });
       return calibration.geometry(selections.map(function (rect, index) {
         var item = { id: 'stage-' + String(currentIndex).padStart(2, '0') + '-region-' + String(index + 1).padStart(2, '0'),
           x: rect.x, y: rect.y, width: rect.width, height: rect.height,
