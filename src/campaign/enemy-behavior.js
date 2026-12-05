@@ -68,7 +68,7 @@
       }
       var preferredRange = Number.isFinite(config.preferredRange) ? config.preferredRange : config.attackRange;
       var retreatRange = Number.isFinite(config.retreatRange) ? config.retreatRange : 0;
-      if (target.distance > preferredRange) {
+      if (target.distance > config.attackRange) {
         transition('chase', target);
         var pursuit = {
           x: target.position.x,
@@ -81,15 +81,6 @@
       if (retreatRange > 0 && target.distance < retreatRange && typeof callbacks.moveAway === 'function') {
         transition('chase', target);
         callbacks.moveAway(target.position, config.chaseSpeed, dt);
-        return snapshot();
-      }
-      if (target.distance > config.attackRange) {
-        transition('chase', target);
-        callbacks.moveToward({
-          x: target.position.x,
-          y: target.position.y + (Number(config.verticalOffset) || 0),
-          z: target.position.z
-        }, config.chaseSpeed, dt);
         return snapshot();
       }
       transition('attack', target);
