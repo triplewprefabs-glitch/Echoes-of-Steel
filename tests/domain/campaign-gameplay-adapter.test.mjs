@@ -47,7 +47,7 @@ async function load() {
   vm.runInNewContext(await readFile(new URL("../../src/campaign/enemy-behavior.js",import.meta.url),"utf8"),context);
   return context;
 }
-function setup(ctx, campaignRuntime) {
+function setup(ctx, campaignRuntime, configureActors) {
   const scene={collisionsEnabled:false,pickWithRay:()=>campaignRuntime?({hit:true,distance:0.5}):({hit:false})};
   const state={value:null,begin(){return this.value||this.set({mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"},source:"original"});},
     get(){return this.value&&JSON.parse(JSON.stringify(this.value));},set(v){this.value={version:2,...v};return this.get();}};
@@ -62,6 +62,7 @@ function setup(ctx, campaignRuntime) {
   };
   actors.enemy1.instance.root.position.set(2,1,0);
   const actorFactory={getActor:id=>actors[id]||null,getActors:()=>Object.keys(actors).map(id=>actors[id].instance)};
+  if(typeof configureActors==="function") configureActors(actors);
   ctx.MWCampaignVisuals={createNeutralMech(){return {root:visualRoot,position:visualRoot.position,dispose(){visualRoot.dispose();}};}};
   const gameplay=ctx.MWCampaignGameplay.create({BABYLON:B,scene,actorFactory,mechState:state,
     originalMech:{mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"}},
@@ -329,4 +330,24 @@ test("campaign enemy uses collision-aware ground movement when no custom mover i
   assert.equal(enemy.facing,1);
   behavior.dispose();
   gameplay.dispose();
+});
+
+
+test("campaign enemy receives a physical collider and automatic ground pursuit",async()=>{
+  const ctx=await load();
+  const {gameplay,actors}=setup(ctx,null,(records)=>{
+    const enemy=records.enemy1.instance;
+    enemy.campaignEnemyDefinition={stats:{colliderHalfWidth:.4,colliderHalfHeight:.8,colliderHalfDepth:.3,moveSpeed:2}};
+    enemy.campaignBehaviorConfig={detectionRange:6,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2};
+  });
+  const enemy=actors.enemy1.instance;
+  assert.ok(enemy.physicsRoot);
+  assert.equal(enemy.physicsRoot.checkCollisions,true);
+  const startX=enemy.physicsRoot.position.x;
+  gameplay.setEnabled(true);
+  gameplay.update(.25);
+  assert.ok(enemy.physicsRoot.position.x<startX);
+  assert.equal(enemy.facing,-1);
+  gameplay.dispose();
+  assert.equal(enemy.physicsRoot.isDisposed(),true);
 });
