@@ -385,6 +385,14 @@
         <button id="btn-close-hangar" class="btn" style="padding:3px 8px;">✕</button>
       </div>
       <div class="hangar-body">
+        <section style="padding:8px;margin-bottom:9px;border:1px solid rgba(148,163,184,.25);border-radius:9px;background:rgba(2,6,23,.45);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;">
+            <strong style="font-size:11px;color:#e2e8f0;">GARAGEM · 7 MECHS</strong>
+            <span style="font-size:9px;color:#94a3b8;">PRÉVIA DE SLOTS</span>
+          </div>
+          <div id="garage-slots" aria-label="Sete espaços da garagem"></div>
+          <p style="font-size:9px;color:#94a3b8;line-height:1.4;margin:7px 0 0;">O slot inicial é permanente e protegido. Os seis espaços restantes serão usados na próxima etapa de montagem.</p>
+        </section>
         <div>
           <label class="field-label">Equipe (Aliado=Vermelho, Inimigo=Azul, Neutro=Cinza)</label>
           <div class="team-grid">
@@ -536,6 +544,7 @@
   <script src="./src/catalog/catalog.js"></script>
   <script src="./src/loadout/loadouts.js"></script>
   <script src="./src/loadout/garage.js"></script>
+  <script src="./src/loadout/garage-ui.js"></script>
   <script src="./src/loadout/hangar-adapter.js"></script>
 
   <script>
@@ -627,6 +636,11 @@
         aimLocked: false,
         mode2D: false
       };
+
+      // Garagem inicial separada do loadout legado do treino: esta prévia não altera o mech ativo.
+      var garage = window.MWGarage.create({ catalog: CATALOG });
+      window.MWGarageSession = garage;
+      window.MWGarageUI.render(document.getElementById("garage-slots"), garage);
 
       // Adaptador temporário entre os seletores legados e o inventário de peças.
       // O estado do hangar é validado antes de reconstruir o modelo 3D.
