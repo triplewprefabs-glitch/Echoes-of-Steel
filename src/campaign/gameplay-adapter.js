@@ -530,6 +530,33 @@
       var visual = actor.root && actor.root !== physics ? actor.root : null;
       var patrolPoints = Array.isArray(actor.campaignPatrolPoints) ? actor.campaignPatrolPoints : [];
       var patrolIndex = 0;
+      var gravity = Number(stats.gravity);
+      if (!Number.isFinite(gravity) || gravity <= 0) gravity = 15.5;
+      var velocityY = Number(actor.velocityY) || 0;
+      var halfHeight = physics.ellipsoid && Number(physics.ellipsoid.y) > 0
+        ? Number(physics.ellipsoid.y) : (Number(stats.colliderHalfHeight) > 0 ? Number(stats.colliderHalfHeight) : 0.78);
+      function isGrounded() {
+        if (typeof scene.pickWithRay !== 'function') return false;
+        var origin = physics.position;
+        var ray = new B.Ray(new B.Vector3(origin.x, origin.y, origin.z), new B.Vector3(0, -1, 0), halfHeight + 0.12);
+        var hit = scene.pickWithRay(ray, function (mesh) {
+          return !!mesh && mesh !== physics && mesh.checkCollisions === true &&
+            !(mesh.metadata && mesh.metadata.campaignKind === 'enemy') &&
+            !(mesh.metadata && mesh.metadata.campaignKind === 'neutral-mech');
+        });
+        return !!(hit && hit.hit && hit.distance <= halfHeight + 0.10);
+      }
+      function updatePhysics(dt) {
+        if (!Number.isFinite(dt) || dt <= 0) return;
+        var onGround = isGrounded();
+        if (onGround && velocityY <= 0) velocityY = 0;
+        else velocityY -= gravity * Math.min(0.25, dt);
+        var beforeY = physics.position.y;
+        physics.moveWithCollisions(new B.Vector3(0, velocityY * dt, 0));
+        if (physics.position.y <= beforeY && velocityY < 0 && isGrounded()) velocityY = 0;
+        actor.velocityY = velocityY;
+        actor.grounded = isGrounded();
+      }
       function moveToward(position, speed, dt) {
         if (!position || !Number.isFinite(position.x) || !Number.isFinite(speed) || speed <= 0) return;
         var dx = position.x - physics.position.x;
@@ -541,6 +568,7 @@
         if (visual && visual.rotation) visual.rotation.y = direction < 0 ? Math.PI : 0;
       }
       return {
+        updatePhysics: updatePhysics,
         moveToward: moveToward,
         patrol: function (dt) {
           if (!patrolPoints.length) return;
