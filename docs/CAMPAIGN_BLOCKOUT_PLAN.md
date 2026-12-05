@@ -126,18 +126,19 @@ Fonte: https://vgmaps.de/maps/view?m=10223
 
 ## Ordem técnica de produção
 
-1. Obter cópias locais das imagens originais, registrar dimensões e créditos e associar arquivos aos índices 01–12.
+1. Carregar a referência correspondente pelo catálogo remoto e registrar as dimensões naturais obtidas pelo navegador; cópia local é opcional e pode ser adicionada depois.
 2. Definir escala pixel→unidade de mundo e origem por fase, sem assumir mesma orientação ou proporção.
-3. Construir graybox estrutural: pisos, plataformas, paredes, tetos, poços e passagens; validar colisões com piloto e mechs.
-4. Adicionar profundidade e relevo: rocha, casco, edifícios, máquinas e camadas de fundo.
-5. Aplicar materiais e decoração não colidível.
-6. Classificar destrutíveis, hazards, portas, elevadores, checkpoints, inimigos, mechs neutros e recompensas.
-7. Percorrer cada fase e testar quedas, tetos, paredes, transições verticais e destruição localizada.
-8. Registrar no catálogo oficial somente após construção e validação.
+3. Medir e registrar regiões estruturais da referência em coordenadas de imagem; não preencher lacunas com estimativas apresentadas como medidas.
+4. Construir graybox estrutural: pisos, plataformas, paredes, tetos, poços e passagens; validar colisões com piloto e mechs.
+5. Adicionar profundidade e relevo: rocha, casco, edifícios, máquinas e camadas de fundo.
+6. Aplicar materiais e decoração não colidível.
+7. Classificar destrutíveis, hazards, portas, elevadores, checkpoints, inimigos, mechs neutros e recompensas.
+8. Percorrer cada fase e testar quedas, tetos, paredes, transições verticais e destruição localizada.
+9. Registrar no catálogo oficial somente após construção e validação.
 
 ## Limites desta análise
 
-As descrições são leitura de composição das imagens VGMaps. Não definem coordenadas exatas, medidas do motor, spawn/saída, posição de inimigos, sequência de eventos, vida de estruturas ou regras de progressão. Esses dados exigem medição e validação dedicadas. As cópias locais ainda precisam ser obtidas e versionadas; os links externos permanecem como fontes.
+As descrições são leitura de composição das imagens VGMaps. Não definem coordenadas exatas, medidas do motor, spawn/saída, posição de inimigos, sequência de eventos, vida de estruturas ou regras de progressão. Esses dados exigem medição e validação dedicadas. As imagens podem ser carregadas pelo catálogo remoto; cópias locais continuam opcionais. O catálogo registra as fontes externas e não substitui a medição manual das regiões navegáveis.
 
 ## Ferramenta de calibração pixel→mundo
 
