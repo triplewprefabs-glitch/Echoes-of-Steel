@@ -189,6 +189,12 @@
         hp: rig.hp
       };
       var wrapped = makeRig(descriptor, visualRoot, false);
+      wrapped.physicsRoot.metadata = {
+        campaignActorId: descriptor.id,
+        campaignStageId: options.stageId || null,
+        campaignKind: 'neutral-mech'
+      };
+      if (visualRoot) visualRoot.metadata = Object.assign({}, visualRoot.metadata || {}, wrapped.physicsRoot.metadata);
       Object.keys(rig).forEach(function (key) {
         if (key !== 'root' && key !== 'position' && key !== 'dispose') wrapped[key] = rig[key];
       });
