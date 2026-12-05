@@ -75,3 +75,12 @@ Impactos sem metadados de campanha, em meshes indestrutíveis, pertencentes a ou
 O módulo `src/campaign/projectile-impact.js` recebe o mesh que o motor de colisão identificou como atingido. Se for geometria sólida da fase ativa, marca o projétil como bloqueado. Se também for destrutível, encaminha o dano ao `MWCampaignDamageRouter`. Paredes sólidas indestrutíveis bloqueiam o projétil sem receber dano. Objetos de treino, objetos de outra fase e geometrias não sólidas não são tratados por esse adaptador.
 
 O módulo é uma fronteira de integração: o sistema de projéteis precisa chamar `resolveProjectileHit({ mesh, damage, source, projectile })` após detectar o contato e encerrar/ricochetear o projétil conforme o resultado. Ele não cria projéteis nem faz raycast automaticamente; a integração ao loop de combate da campanha ainda depende do runtime que instancia os atores e armas.
+
+
+## Runtime isolado da campanha
+
+O módulo `src/campaign/runtime.js` orquestra a criação e o descarte de uma fase: constrói a geometria, cria o roteador de dano, conecta o adaptador de impacto de projéteis e delega a instanciação dos atores a um `actorFactory` injetado. Isso permite adicionar implementações de inimigos e mechs abandonados sem acoplar o Modo Treino ao runtime da campanha.
+
+O runtime expõe `load(stage)`, `handleProjectileCollision(hit)`, `actors`, `stageId` e `dispose()`. Um impacto em geometria sólida é comunicado ao projétil para encerrá-lo ou permitir tratamento específico. Ao trocar ou encerrar a fase, o runtime descarta adaptadores, atores e geometria anteriores.
+
+Limites: ainda não há definições concretas de inimigos/mechs conectadas ao `actorFactory`, nem loop de disparo ou detecção física de projéteis integrado ao jogo. O chamador deve fornecer o mesh de colisão confirmado pelo motor e o dano da arma. O runtime é uma camada de composição testável, não uma campanha jogável pronta.
