@@ -528,6 +528,8 @@
       var physics = ensureEnemyPhysics(actor);
       if (!physics || typeof physics.moveWithCollisions !== 'function' || !physics.position) return null;
       var visual = actor.root && actor.root !== physics ? actor.root : null;
+      var definition = actor.campaignEnemyDefinition || {};
+      var stats = definition.stats || {};
       var patrolPoints = Array.isArray(actor.campaignPatrolPoints) ? actor.campaignPatrolPoints : [];
       var patrolIndex = 0;
       var gravity = Number(stats.gravity);
@@ -535,6 +537,10 @@
       var velocityY = Number(actor.velocityY) || 0;
       var halfHeight = physics.ellipsoid && Number(physics.ellipsoid.y) > 0
         ? Number(physics.ellipsoid.y) : (Number(stats.colliderHalfHeight) > 0 ? Number(stats.colliderHalfHeight) : 0.78);
+      var halfWidth = physics.ellipsoid && Number(physics.ellipsoid.x) > 0
+        ? Number(physics.ellipsoid.x) : (Number(stats.colliderHalfWidth) > 0 ? Number(stats.colliderHalfWidth) : 0.38);
+      var stepHeight = Number(stats.maxStepHeight) > 0 ? Number(stats.maxStepHeight) : 0.22;
+      var maxDropHeight = Number(stats.maxDropHeight) > 0 ? Number(stats.maxDropHeight) : 0.35;
       function isGrounded() {
         if (typeof scene.pickWithRay !== 'function') return false;
         var origin = physics.position;
@@ -545,6 +551,20 @@
             !(mesh.metadata && mesh.metadata.campaignKind === 'neutral-mech');
         });
         return !!(hit && hit.hit && hit.distance <= halfHeight + 0.10);
+      }
+      function hasSupportAhead(direction) {
+        if (typeof scene.pickWithRay !== 'function') return true;
+        var origin = new B.Vector3(
+          physics.position.x + direction * (halfWidth + 0.08),
+          physics.position.y - halfHeight + stepHeight,
+          physics.position.z
+        );
+        var ray = new B.Ray(origin, new B.Vector3(0, -1, 0), stepHeight + maxDropHeight + 0.12);
+        var hit = scene.pickWithRay(ray, function (mesh) {
+          return !!mesh && mesh !== physics && mesh.checkCollisions === true &&
+            !(mesh.metadata && (mesh.metadata.campaignKind === 'enemy' || mesh.metadata.campaignKind === 'neutral-mech'));
+        });
+        return !!(hit && hit.hit && hit.distance <= stepHeight + maxDropHeight + 0.10);
       }
       function updatePhysics(dt) {
         if (!Number.isFinite(dt) || dt <= 0) return;
@@ -562,6 +582,7 @@
         var dx = position.x - physics.position.x;
         if (Math.abs(dx) < 0.035) return;
         var direction = dx > 0 ? 1 : -1;
+        if (actor.grounded === true && !hasSupportAhead(direction)) return;
         var distance = Math.min(Math.abs(dx), speed * Math.min(0.25, Math.max(0, dt)));
         physics.moveWithCollisions(new B.Vector3(direction * distance, 0, 0));
         actor.facing = direction;
