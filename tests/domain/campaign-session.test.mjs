@@ -16,7 +16,7 @@ function setup(ctx, failLoad=false){
   ctx.MWCampaignMechState={create(){return state;}};
   ctx.MWCampaignVisualAdapter={create(){calls.push("factory-create");return actors;}};
   ctx.MWCampaignRuntime={create(opts){calls.push("runtime-create");return {
-    load(stage){calls.push("load:"+stage.id); if(failLoad)throw new Error("load failed");opts.actorFactory({id:"neutral"},{});return {stageId:stage.id,actors:[],meshes:[],spawn:{x:1,y:0,z:0}};},
+    load(stage){ctx.MWCampaignSceneSchema.validateStage(stage);calls.push("load:"+stage.id); if(failLoad)throw new Error("load failed");opts.actorFactory({id:"neutral"},{});return {stageId:stage.id,actors:[],meshes:[],spawn:{x:1,y:0,z:0}};},
     dispose(){calls.push("runtime-dispose");}
   };}};
   ctx.MWCampaignGameplay={create(opts){calls.push("gameplay-create:"+opts.stageId);return {
