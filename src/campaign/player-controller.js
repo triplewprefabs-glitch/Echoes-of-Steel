@@ -45,6 +45,8 @@
         mode = nextMode;
         active = nextRig || null;
         if (active) persistRig(active);
+        var savedState = state.get();
+        if (savedState) state.set(Object.assign({}, savedState, { playerMode: nextMode === 'pilot' ? 'pilot' : 'mech' }));
         return getSnapshot();
       } catch (error) {
         try {
@@ -62,6 +64,15 @@
       if (initialized) return getSnapshot();
       var saved = state.begin();
       if (!saved) throw new Error('No campaign mech state is available');
+      if (saved.playerMode === 'pilot') {
+        mode = 'pilot';
+        active = null;
+        initialized = true;
+        if (typeof adapters.transferControl === 'function') {
+          adapters.transferControl({ from: null, to: null, fromMode: 'pilot', toMode: 'pilot', pilot: pilot, initial: true });
+        }
+        return getSnapshot();
+      }
       if (typeof adapters.spawnOriginal !== 'function') {
         throw new Error('Campaign spawnOriginal adapter is required');
       }
@@ -133,8 +144,10 @@
       return false;
     }
     function saveForNextStage() {
-      if (mode === 'mech' && active) return persistRig(active);
-      return state.get();
+      if (mode === 'mech' && active) persistRig(active);
+      var saved = state.get();
+      if (saved) return state.set(Object.assign({}, saved, { playerMode: mode === 'pilot' ? 'pilot' : 'mech' }));
+      return saved;
     }
     function getSnapshot() {
       var saved = state.get();
