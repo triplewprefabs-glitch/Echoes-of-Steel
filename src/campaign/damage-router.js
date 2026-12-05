@@ -23,6 +23,9 @@
         return { applied: 0, ignored: true, reason: 'missing-campaign-hit-metadata' };
       }
       var metadata = hit.mesh.metadata;
+      if (typeof metadata.campaignStageId !== 'string' || !metadata.campaignStageId) {
+        return { applied: 0, ignored: true, reason: 'missing-campaign-hit-metadata' };
+      }
       if (metadata.campaignStageId !== builtStage.stageId) {
         return { applied: 0, ignored: true, reason: 'different-stage' };
       }
