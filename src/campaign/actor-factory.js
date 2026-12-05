@@ -62,7 +62,8 @@
     }
     function getActors() { return Object.keys(actors).map(function (id) { return actors[id].instance; }); }
     return Object.freeze({
-      create: createActor, claim: claim, getActors: getActors,\n      getActor: function (id) { return actors[id] || null; },
+      create: createActor, claim: claim, getActors: getActors,
+      getActor: function (id) { return actors[id] || null; },
       getControlled: function () { return controlled ? controlled.instance : null; },
       getMechState: function () { return state.get(); },
       begin: function () { return state.begin(); },
