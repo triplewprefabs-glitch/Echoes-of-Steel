@@ -455,3 +455,35 @@ test("enemy targeting and directed projectiles account for depth and hit the 3D 
   behavior.dispose();
   gameplay.dispose();
 });
+
+
+test("flying ranged behavior holds preferred distance, offsets altitude, and fires configured bursts", async () => {
+  const ctx=await load();
+  const shots=[],moves=[];
+  let distance=9;
+  const behavior=ctx.MWCampaignEnemyBehavior.create({
+    combat:{
+      findTarget(){return {actorId:"pilot",distance,position:{x:10,y:2,z:4}};},
+      damageTarget(){throw new Error("ranged weapon expected");},
+      attackTarget(id){shots.push(id);return {handled:true};}
+    },
+    config:{detectionRange:20,attackRange:8,preferredRange:8,attackCooldown:1,damage:5,chaseSpeed:3,
+      weaponSide:"right",verticalOffset:1,burstCount:3,burstInterval:0.1},
+    callbacks:{
+      moveToward(position){moves.push(position);},
+      updatePhysics(){}
+    }
+  });
+  behavior.update(0.1);
+  assert.equal(behavior.getSnapshot().state,"chase");
+  assert.deepEqual(moves[0],{x:10,y:3,z:4});
+  distance=7;
+  behavior.update(0.1);
+  assert.equal(behavior.getSnapshot().state,"attack");
+  assert.equal(shots.length,1);
+  behavior.update(0.11);
+  behavior.update(0.11);
+  assert.equal(shots.length,3);
+  assert.equal(behavior.getSnapshot().burstRemaining,0);
+  behavior.dispose();
+});
