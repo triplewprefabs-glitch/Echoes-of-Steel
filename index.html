@@ -336,6 +336,7 @@
       <div class="panel bar-group interactive">
         <button id="btn-toggle-hangar" class="btn btn-primary">Hangar & Peças</button>
         <button id="btn-campaign-menu" class="btn">Campanha</button>
+        <button id="btn-enemy-editor" class="btn btn-amber" type="button">Editor de inimigos</button>
         <button id="btn-campaign-exit" class="btn btn-amber" style="display:none;">Sair da campanha</button>
         <button id="btn-next-stage" class="btn btn-success">+ Avançar Fase</button>
         <button id="btn-eject-pilot" class="btn btn-amber">Ejetar / Entrar (E)</button>
@@ -6612,6 +6613,265 @@
         requestAnimationFrame(loop2D);
       }
 
+      // Editor de inimigos: rascunhos isolados do registry até o usuário salvar.
+      function openEnemyEditor() {
+        var registry = window.MWCampaignEnemyRegistry;
+        if (!registry) {
+          toast('O cadastro de inimigos não foi carregado.');
+          return;
+        }
+        var overlay = document.getElementById('mw-enemy-editor');
+        if (!overlay) {
+          overlay = document.createElement('div');
+          overlay.id = 'mw-enemy-editor';
+          overlay.style.cssText = 'position:fixed;z-index:10060;inset:0;background:rgba(2,6,23,.9);display:flex;align-items:center;justify-content:center;padding:14px;';
+          var card = document.createElement('section');
+          card.style.cssText = 'width:min(900px,98vw);max-height:92vh;overflow:hidden;display:flex;flex-direction:column;background:#0f172a;border:1px solid #475569;border-radius:14px;color:#e2e8f0;box-shadow:0 20px 70px #0009;';
+          var header = document.createElement('header');
+          header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;border-bottom:1px solid #334155;';
+          var heading = document.createElement('strong');
+          heading.textContent = 'EDITOR DE INIMIGOS · CAMPANHA';
+          var close = document.createElement('button');
+          close.className = 'btn';
+          close.type = 'button';
+          close.textContent = 'Fechar';
+          close.addEventListener('click', function () { overlay.remove(); });
+          header.appendChild(heading);
+          header.appendChild(close);
+          var content = document.createElement('div');
+          content.style.cssText = 'display:grid;grid-template-columns:minmax(190px, .8fr) minmax(0, 2fr);gap:14px;padding:14px;overflow:auto;';
+          var sidebar = document.createElement('aside');
+          sidebar.style.cssText = 'min-width:0;border-right:1px solid #334155;padding-right:12px;';
+          var listTitle = document.createElement('div');
+          listTitle.textContent = 'INIMIGOS CADASTRADOS';
+          listTitle.style.cssText = 'font-size:10px;font-weight:800;letter-spacing:.08em;color:#94a3b8;margin-bottom:9px;';
+          var newButton = document.createElement('button');
+          newButton.className = 'btn btn-primary';
+          newButton.type = 'button';
+          newButton.textContent = '+ Novo inimigo';
+          newButton.style.cssText = 'width:100%;margin-bottom:10px;';
+          var list = document.createElement('div');
+          list.id = 'mw-enemy-editor-list';
+          list.style.cssText = 'display:flex;flex-direction:column;gap:6px;';
+          sidebar.appendChild(listTitle);
+          sidebar.appendChild(newButton);
+          sidebar.appendChild(list);
+          var editor = document.createElement('div');
+          editor.id = 'mw-enemy-editor-form';
+          editor.style.cssText = 'min-width:0;';
+          content.appendChild(sidebar);
+          content.appendChild(editor);
+          var footer = document.createElement('footer');
+          footer.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-top:1px solid #334155;background:#111c30;';
+          var status = document.createElement('span');
+          status.id = 'mw-enemy-editor-status';
+          status.style.cssText = 'font-size:11px;color:#94a3b8;';
+          status.textContent = 'As alterações ficam em rascunho até serem salvas.';
+          var save = document.createElement('button');
+          save.id = 'mw-enemy-editor-save';
+          save.className = 'btn btn-success';
+          save.type = 'button';
+          save.textContent = 'Validar e salvar';
+          footer.appendChild(status);
+          footer.appendChild(save);
+          card.appendChild(header);
+          card.appendChild(content);
+          card.appendChild(footer);
+          overlay.appendChild(card);
+          document.body.appendChild(overlay);
+        }
+
+        var currentDraft = null;
+        var originalId = null;
+        var dirty = false;
+        var formHost = overlay.querySelector('#mw-enemy-editor-form');
+        var listHost = overlay.querySelector('#mw-enemy-editor-list');
+        var statusHost = overlay.querySelector('#mw-enemy-editor-status');
+        var saveButton = overlay.querySelector('#mw-enemy-editor-save');
+
+        function readPath(object, path) {
+          return path.split('.').reduce(function (value, key) {
+            return value == null ? undefined : value[key];
+          }, object);
+        }
+        function writePath(object, path, value, optional) {
+          var parts = path.split('.');
+          var target = object;
+          for (var i = 0; i < parts.length - 1; i += 1) {
+            if (!target[parts[i]] || typeof target[parts[i]] !== 'object') target[parts[i]] = {};
+            target = target[parts[i]];
+          }
+          var key = parts[parts.length - 1];
+          if (optional && value === '') {
+            delete target[key];
+            return;
+          }
+          target[key] = value;
+        }
+        function setStatus(message, isError) {
+          statusHost.textContent = message;
+          statusHost.style.color = isError ? '#fca5a5' : '#94a3b8';
+        }
+        function renderList() {
+          listHost.textContent = '';
+          var entries = registry.list();
+          if (!entries.length) {
+            var empty = document.createElement('p');
+            empty.textContent = 'Nenhum inimigo cadastrado ainda.';
+            empty.style.cssText = 'font-size:11px;line-height:1.5;color:#94a3b8;';
+            listHost.appendChild(empty);
+            return;
+          }
+          entries.forEach(function (entry) {
+            var item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'btn';
+            item.style.cssText = 'width:100%;text-align:left;white-space:normal;padding:8px;';
+            item.textContent = entry.name + ' · ' + entry.id;
+            if (originalId === entry.id) item.style.borderColor = '#818cf8';
+            item.addEventListener('click', function () {
+              if (dirty && !window.confirm('Descartar o rascunho não salvo?')) return;
+              loadDraft(entry.id);
+            });
+            listHost.appendChild(item);
+          });
+        }
+        function addField(parent, labelText, path, options) {
+          options = options || {};
+          var wrap = document.createElement('label');
+          wrap.style.cssText = 'display:block;min-width:0;margin-bottom:10px;';
+          var label = document.createElement('span');
+          label.textContent = labelText;
+          label.style.cssText = 'display:block;font-size:10px;font-weight:800;color:#94a3b8;margin-bottom:4px;';
+          var input;
+          if (options.choices) {
+            input = document.createElement('select');
+            input.style.cssText = 'width:100%;padding:8px;border-radius:7px;border:1px solid #334155;background:#020617;color:#f8fafc;';
+            options.choices.forEach(function (choice) {
+              var option = document.createElement('option');
+              option.value = choice.value;
+              option.textContent = choice.label;
+              input.appendChild(option);
+            });
+          } else {
+            input = document.createElement('input');
+            input.type = options.type || 'number';
+            input.step = options.step || 'any';
+            if (options.min != null) input.min = String(options.min);
+            input.style.cssText = 'width:100%;padding:8px;border-radius:7px;border:1px solid #334155;background:#020617;color:#f8fafc;';
+          }
+          input.dataset.path = path;
+          input.dataset.optional = options.optional ? 'true' : 'false';
+          var value = readPath(currentDraft, path);
+          input.value = value == null ? '' : String(value);
+          if (options.readonly) {
+            input.readOnly = true;
+            input.style.opacity = '.65';
+          } else {
+            input.addEventListener('input', function () {
+              var raw = input.value;
+              var next = options.choices ? raw : (raw === '' && options.optional ? '' : Number(raw));
+              writePath(currentDraft, path, next, !!options.optional);
+              dirty = true;
+              setStatus('Rascunho modificado · ainda não aplicado ao cadastro.', false);
+            });
+          }
+          wrap.appendChild(label);
+          wrap.appendChild(input);
+          parent.appendChild(wrap);
+        }
+        function renderForm() {
+          formHost.textContent = '';
+          if (!currentDraft) return;
+          var intro = document.createElement('p');
+          intro.textContent = originalId ? 'Editando uma definição existente. O ID fica bloqueado.' : 'Novo inimigo: preencha os dados e salve para registrar a definição.';
+          intro.style.cssText = 'font-size:11px;color:#cbd5e1;line-height:1.5;margin:0 0 12px;';
+          formHost.appendChild(intro);
+          var identity = document.createElement('div');
+          identity.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;';
+          addField(identity, 'ID ÚNICO', 'id', { type: 'text', readonly: !!originalId });
+          addField(identity, 'NOME', 'name', { type: 'text' });
+          addField(identity, 'ID VISUAL', 'visualId', { type: 'text' });
+          formHost.appendChild(identity);
+          var section = document.createElement('div');
+          section.style.cssText = 'margin:8px 0 6px;padding-top:10px;border-top:1px solid #334155;font-size:10px;font-weight:800;letter-spacing:.08em;color:#a5b4fc;';
+          section.textContent = 'ATRIBUTOS E MOVIMENTO';
+          formHost.appendChild(section);
+          var stats = document.createElement('div');
+          stats.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;';
+          addField(stats, 'VIDA MÁXIMA (HP)', 'stats.maxHp');
+          addField(stats, 'VELOCIDADE', 'stats.moveSpeed');
+          addField(stats, 'TIPO DE MOVIMENTO', 'stats.movementType', { choices: [
+            { value: 'terrestrial', label: 'Terrestre' },
+            { value: 'flying', label: 'Aéreo' }
+          ] });
+          addField(stats, 'ALTITUDE MÍNIMA (AÉREO)', 'stats.minAltitude', { optional: true });
+          addField(stats, 'ALTITUDE MÁXIMA (AÉREO)', 'stats.maxAltitude', { optional: true });
+          formHost.appendChild(stats);
+          var behaviorTitle = document.createElement('div');
+          behaviorTitle.style.cssText = 'margin:8px 0 6px;padding-top:10px;border-top:1px solid #334155;font-size:10px;font-weight:800;letter-spacing:.08em;color:#a5b4fc;';
+          behaviorTitle.textContent = 'INTELIGÊNCIA ARTIFICIAL · COMBATE CORPO A CORPO';
+          formHost.appendChild(behaviorTitle);
+          var behavior = document.createElement('div');
+          behavior.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;';
+          addField(behavior, 'ALCANCE DE DETECÇÃO', 'behavior.detectionRange');
+          addField(behavior, 'ALCANCE DE ATAQUE', 'behavior.attackRange');
+          addField(behavior, 'TEMPO DE RECARGA (s)', 'behavior.attackCooldown');
+          addField(behavior, 'DANO', 'behavior.damage');
+          addField(behavior, 'VELOCIDADE DE PERSEGUIÇÃO', 'behavior.chaseSpeed');
+          addField(behavior, 'DISTÂNCIA PREFERIDA (OPCIONAL)', 'behavior.preferredRange', { optional: true });
+          addField(behavior, 'DISTÂNCIA DE RECUO (OPCIONAL)', 'behavior.retreatRange', { optional: true });
+          formHost.appendChild(behavior);
+          var note = document.createElement('p');
+          note.textContent = 'Esta primeira versão cadastra atributos e IA corpo a corpo. Perfis de armas, animações, modelos 3D e variantes serão conectados em etapas posteriores. O editor não cria spawns nem altera mapas.';
+          note.style.cssText = 'font-size:10px;color:#94a3b8;line-height:1.5;margin:8px 0 0;';
+          formHost.appendChild(note);
+        }
+        function loadDraft(id) {
+          currentDraft = registry.createDraft(registry.resolve(id));
+          originalId = id;
+          dirty = false;
+          renderForm();
+          renderList();
+          setStatus('Definição carregada · alterações ainda não salvas.', false);
+        }
+        function startNewDraft() {
+          currentDraft = registry.createDraft();
+          currentDraft.stats = { maxHp: 100, moveSpeed: 2, movementType: 'terrestrial' };
+          currentDraft.behavior = {
+            detectionRange: 12,
+            attackRange: 2,
+            attackCooldown: 1,
+            damage: 10,
+            chaseSpeed: 2
+          };
+          originalId = null;
+          dirty = false;
+          renderForm();
+          renderList();
+          setStatus('Novo rascunho isolado · ainda não faz parte do cadastro.', false);
+        }
+        overlay.querySelector('button.btn-primary').onclick = startNewDraft;
+        saveButton.onclick = function () {
+          if (!currentDraft) return;
+          try {
+            var saved = registry.saveDraft(currentDraft, originalId);
+            currentDraft = registry.createDraft(saved);
+            originalId = saved.id;
+            dirty = false;
+            renderForm();
+            renderList();
+            setStatus('Inimigo validado e salvo no cadastro desta sessão.', false);
+            toast('Definição de inimigo salva: ' + saved.name);
+          } catch (error) {
+            setStatus('Não foi possível salvar: ' + error.message, true);
+          }
+        };
+        renderList();
+        if (!currentDraft) startNewDraft();
+        overlay.style.display = 'flex';
+      }
+
       function bindUIEvents() {
         var exportGarageButton = document.getElementById('btn-garage-export');
         var importGarageButton = document.getElementById('btn-garage-import');
@@ -6806,6 +7066,9 @@
             }
           });
         }
+
+        var enemyEditorButton = document.getElementById('btn-enemy-editor');
+        if (enemyEditorButton) enemyEditorButton.addEventListener('click', openEnemyEditor);
 
         var campaignButton = document.getElementById('btn-campaign-menu');
         if (campaignButton) campaignButton.addEventListener('click', window.MWOpenCampaignMenu);
