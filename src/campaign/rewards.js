@@ -48,13 +48,11 @@
 
     function roll(mapId, context) {
       if (typeof mapId !== 'string' || !mapId.trim()) throw new TypeError('A stable mapId is required');
-      context = context || {};
-      var allowedSlots = SLOTS.filter(function (slot) {
-        if (slot === 'leftArm' && context.bodyType === 'flyer') return false;
-        if (slot === 'drill' && context.bodyType && context.bodyType !== 'flyer') return false;
+      // A recompensa é independente do chassi ativo: peças incompatíveis também são válidas no inventário.
+      var availableSlots = SLOTS.filter(function (slot) {
         return definitionsFor(slot).length > 0;
       });
-      var slot = choose(allowedSlots);
+      var slot = choose(availableSlots);
       var definition = choose(definitionsFor(slot));
       return Object.freeze({
         mapId: mapId,
