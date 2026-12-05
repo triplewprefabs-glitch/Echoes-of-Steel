@@ -39,6 +39,7 @@ async function load() {
   context.window=context;
   vm.runInNewContext(await readFile(new URL("../../src/campaign/player-controller.js",import.meta.url),"utf8"),context);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/gameplay-adapter.js",import.meta.url),"utf8"),context);
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/enemy-behavior.js",import.meta.url),"utf8"),context);
   return context;
 }
 function setup(ctx) {
@@ -158,6 +159,40 @@ test("enemy combat adapter selects the nearest living abandoned mech and routes 
   assert.equal(result.applied,25);
   assert.equal(result.health,75);
   assert.equal(actors.wreck.instance.hp,75);
+  gameplay.dispose();
+});
+test("enemy behavior patrols, chases, attacks and respects its cooldown",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  actors.wreck.instance.root.position.set(4,1,0);
+  actors.enemy1.instance.root.position.set(2,1,0);
+  const moved=[];
+  let patrols=0, attacks=0;
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:6,attackRange:1,attackCooldown:.5,damage:15,chaseSpeed:2
+  },{
+    moveToward(position,speed,dt){moved.push({position,speed,dt});},
+    patrol(){patrols++;},
+    onAttack(){attacks++;}
+  });
+  assert.equal(behavior.getSnapshot().state,"patrol");
+  behavior.update(.1);
+  assert.equal(behavior.getSnapshot().state,"chase");
+  assert.equal(moved.length,1);
+  actors.enemy1.instance.root.position.set(3.7,1,0);
+  behavior.update(.1);
+  assert.equal(behavior.getSnapshot().state,"attack");
+  assert.equal(actors.wreck.instance.hp,85);
+  assert.equal(attacks,1);
+  behavior.update(.1);
+  assert.equal(actors.wreck.instance.hp,85);
+  behavior.update(.5);
+  assert.equal(actors.wreck.instance.hp,70);
+  actors.wreck.instance.hp=0;
+  actors.wreck.descriptor.destroyed=true;
+  behavior.update(.1);
+  assert.equal(behavior.getSnapshot().state,"patrol");
+  assert.equal(patrols,1);
+  behavior.dispose();
   gameplay.dispose();
 });
 test("campaign gameplay requires explicit mech statistics and never reads training globals",async()=>{
