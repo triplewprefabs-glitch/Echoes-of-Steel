@@ -64,6 +64,10 @@ Cada seleção registra coordenadas e dimensões em pixels da imagem original. A
 
 A ferramenta não presume a escala de nenhuma fase: os campos de dimensões do mundo começam vazios e precisam ser definidos após medição. A imagem remota é exibida em canvas, mas não há leitura de pixels nem exportação de textura; o resultado é geometria independente.
 
+### Persistência das marcações
+
+As marcações da ferramenta são salvas automaticamente no armazenamento local do navegador, separadas por fase, na chave `metal-warriors.campaign-calibration.v1`. Ao reabrir a ferramenta ou trocar de fase, as regiões e os parâmetros de escala, espessura, camada Z, tipo, material, colisão e destrutibilidade são restaurados. Isso permite trabalhar sem criar ou enviar arquivos auxiliares. A persistência depende de o navegador permitir armazenamento local; se estiver bloqueado ou sem espaço, a ferramenta continua funcionando durante a sessão, mas não consegue garantir restauração após fechar a página.
+
 ## Pendências para a implementação
 
 1. Os 12 links diretos para os WebP originais foram identificados e abertos no VGMaps. Ainda falta copiar e versionar os binários no repositório: o ambiente de execução desta etapa não conseguiu resolver o domínio `vgmaps.de` para download direto. Os tamanhos da tabela são os informados nas páginas, não medições locais.
