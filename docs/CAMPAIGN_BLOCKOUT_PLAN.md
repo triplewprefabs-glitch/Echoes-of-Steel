@@ -178,4 +178,4 @@ A exportação exige dimensões de mundo preenchidas manualmente. Não há escal
 
 **Como abrir:** menu principal → **Campanha** → **Ferramenta de calibração dos mapas**.
 
-**Estado:** infraestrutura de conversão e rotação implementada; nenhum mapa foi gerado a partir de coordenadas fictícias. O pipeline ainda aguarda os arquivos locais originais e a medição de cada fase.
+**Estado:** infraestrutura de conversão, rotação e marcação visual implementada; nenhum mapa foi gerado a partir de coordenadas fictícias. O carregamento remoto das referências está disponível, mas as regiões da fase 1 ainda precisam ser medidas e exportadas com a ferramenta antes da primeira blocagem.
