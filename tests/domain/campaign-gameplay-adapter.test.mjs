@@ -358,8 +358,6 @@ test("grounded campaign enemy stops before an unsupported ledge",async()=>{
     records.enemy1.instance.campaignEnemyDefinition={stats:{gravity:12,maxStepHeight:.2,maxDropHeight:.3}};
   });
   const enemy=actors.enemy1.instance;
-  const physics=enemy.physicsRoot;
-  physics.position.set(2,1,0);
   scene.pickWithRay=(ray)=>{
     if(ray.direction.y>=0) return {hit:false};
     if(ray.origin.x<1.5) return {hit:false};
@@ -368,6 +366,8 @@ test("grounded campaign enemy stops before an unsupported ledge",async()=>{
   const behavior=gameplay.createEnemyBehavior("enemy1",{
     detectionRange:6,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
   });
+  const physics=enemy.physicsRoot;
+  physics.position.set(2,1,0);
   enemy.grounded=true;
   behavior.update(.1);
   assert.equal(behavior.getSnapshot().state,"chase");
