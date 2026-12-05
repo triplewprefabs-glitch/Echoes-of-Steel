@@ -4,7 +4,10 @@ test("the baseline initializes a renderer and a visible canvas", async ({ page }
   const uncaughtErrors = [];
   page.on("pageerror", error => uncaughtErrors.push(error.message));
 
+  const loaderResponsePromise = page.waitForResponse("**/src/core/engine-loader.js");
   await page.goto("/metal_warriors_arena_4_8.html");
+  const loaderResponse = await loaderResponsePromise;
+  expect(loaderResponse.ok(), "engine loader module should load successfully").toBeTruthy();
   await expect(page.locator("#hud-render-mode")).toContainText(
     /Babylon\.js 3D|Canvas 2D Fallback/,
     { timeout: 30_000 }
