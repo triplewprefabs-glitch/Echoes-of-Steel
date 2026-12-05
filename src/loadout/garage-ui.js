@@ -100,7 +100,19 @@
       row.dataset.partSlot = part.slot;
       row.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px;border:1px solid rgba(148,163,184,.2);border-radius:7px;background:rgba(15,23,42,.5);';
       var info = document.createElement('div');
-      info.style.cssText = 'min-width:0;';
+      info.style.cssText = 'min-width:0;display:flex;align-items:center;gap:8px;';
+      var preview = document.createElement('div');
+      var previewGlyphs = { body: '⬡', head: '◉', rightArm: '⚡', leftArm: '⚙', drill: '⟳' };
+      var previewColors = { body: '#64748b', head: '#38bdf8', rightArm: '#f97316', leftArm: '#a78bfa', drill: '#fbbf24' };
+      preview.setAttribute('aria-label', 'Miniatura simbólica: ' + (slotLabels[part.slot] || part.slot));
+      preview.title = 'Representação simbólica do tipo de peça';
+      preview.textContent = previewGlyphs[part.slot] || '◆';
+      preview.style.cssText = 'width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border-radius:8px;border:1px solid ' +
+        previewColors[part.slot] + ';background:linear-gradient(145deg,rgba(30,41,59,.98),rgba(2,6,23,.95));' +
+        'box-shadow:inset 0 0 14px ' + previewColors[part.slot] + '33;color:' + previewColors[part.slot] +
+        ';font-size:24px;font-weight:800;text-shadow:0 0 9px ' + previewColors[part.slot] + ';';
+      var textBlock = document.createElement('div');
+      textBlock.style.cssText = 'min-width:0;';
       var title = document.createElement('div');
       title.style.cssText = 'font-size:10px;font-weight:700;color:#e2e8f0;';
       var modelName = part.model && part.model.name ? part.model.name :
@@ -112,8 +124,10 @@
       var status = part.protectedFromModification || part.protectedFromBet ? '🔒 Peça do mech inicial · protegida' :
         installed ? 'Instalada no slot ' + (installedAt[part.instanceId] + 1) : 'Disponível';
       detail.textContent = status + ' · ' + part.rarity;
-      info.appendChild(title);
-      info.appendChild(detail);
+      textBlock.appendChild(title);
+      textBlock.appendChild(detail);
+      info.appendChild(preview);
+      info.appendChild(textBlock);
       row.appendChild(info);
       var action = document.createElement('button');
       action.type = 'button';
