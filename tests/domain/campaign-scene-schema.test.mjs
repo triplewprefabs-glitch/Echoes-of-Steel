@@ -1,0 +1,86 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+async function loadSchema() {
+  const context = { Object, Array, JSON, Number, String, Error, TypeError, Set };
+  context.window = context;
+  const source = await readFile(new URL("../../src/campaign/scene-schema.js", import.meta.url), "utf8");
+  vm.runInNewContext(source, context, { filename: "scene-schema.js" });
+  return context.MWCampaignSceneSchema;
+}
+
+function validStage(overrides = {}) {
+  return {
+    version: 1,
+    id: "campaign-stage-01",
+    title: "Instalação industrial",
+    mode: "side-2.5d",
+    referenceImage: 1,
+    bounds: { width: 120, height: 24, depth: 12 },
+    spawn: { x: 0, y: 1, z: 0 },
+    exit: { x: 118, y: 1, z: 0 },
+    geometry: [{
+      id: "floor-main",
+      kind: "platform",
+      position: { x: 60, y: 0, z: 0 },
+      size: { width: 120, height: 1, depth: 8 },
+      collidable: true,
+      materialId: "industrial-floor"
+    }],
+    actors: [{
+      id: "abandoned-mech-01",
+      kind: "neutral-mech",
+      position: { x: 24, y: 1, z: 0 },
+      mechDefinitionId: "mech-biped-abandoned",
+      pilotable: true
+    }],
+    ...overrides
+  };
+}
+
+test("campaign scene schema accepts a 2.5D stage with real geometry and a pilotable neutral mech", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  assert.equal(schema.validateStage(stage), true);
+  const created = schema.createStage(stage);
+  assert.equal(created.mode, "side-2.5d");
+  assert.equal(created.geometry[0].collidable, true);
+  assert.equal(created.actors[0].pilotable, true);
+  assert.notEqual(created, stage);
+});
+
+test("campaign scene schema rejects non-2.5D and multiplayer-editor stage modes", async () => {
+  const schema = await loadSchema();
+  assert.throws(() => schema.validateStage(validStage({ mode: "free-3d" })), /side-2.5d/);
+  assert.throws(() => schema.validateStage(validStage({ mode: "multiplayer-editor" })), /side-2.5d/);
+});
+
+test("campaign scene schema rejects invalid dimensions, missing collision flags and duplicate IDs", async () => {
+  const schema = await loadSchema();
+  const badSize = validStage();
+  badSize.geometry[0].size.depth = 0;
+  assert.throws(() => schema.validateStage(badSize), /positive width, height and depth/);
+
+  const missingCollision = validStage();
+  delete missingCollision.geometry[0].collidable;
+  assert.throws(() => schema.validateStage(missingCollision), /collidable must be boolean/);
+
+  const duplicate = validStage();
+  duplicate.actors[0].id = duplicate.geometry[0].id;
+  assert.throws(() => schema.validateStage(duplicate), /duplicate scene object id/);
+});
+
+test("campaign scene schema requires abandoned mechs to be explicitly pilotable", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.actors[0].pilotable = false;
+  assert.throws(() => schema.validateStage(stage), /must be pilotable/);
+});
+
+test("campaign scene schema accepts image references only within the supplied twelve-image set", async () => {
+  const schema = await loadSchema();
+  assert.equal(schema.validateStage(validStage({ referenceImage: 12 })), true);
+  assert.throws(() => schema.validateStage(validStage({ referenceImage: 13 })), /from 1 to 12/);
+});
