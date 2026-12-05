@@ -192,7 +192,10 @@
       var from = event.from && event.from.physicsRoot ? event.from : (event.from ? ensureRig(event.from) : null);
       var to = event.to && event.to.physicsRoot ? event.to : (event.to ? ensureRig(event.to) : null);
       if (event.toMode === 'pilot' || !to) {
-        if (from && from.physicsRoot) pilot.physicsRoot.position.copyFrom(from.physicsRoot.position);
+        if (from && from.physicsRoot) {
+          pilot.physicsRoot.position.copyFrom(from.physicsRoot.position);
+          if (from !== pilot) from.physicsRoot.setEnabled(false);
+        }
         pilot.physicsRoot.position.z = 0;
         pilot.physicsRoot.setEnabled(true);
         pilot.root.setEnabled(true);
@@ -202,7 +205,7 @@
       } else {
         if (pilot && pilot.root) pilot.root.setEnabled(false);
         pilot.physicsRoot.setEnabled(false);
-        if (from && from !== pilot) from.visible = true;
+        if (from && from !== pilot && from !== to && from.physicsRoot) from.physicsRoot.setEnabled(false);
         to.physicsRoot.setEnabled(true);
         to.visible = true;
         activeRig = to;
