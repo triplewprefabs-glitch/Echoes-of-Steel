@@ -168,6 +168,26 @@ test("training hangar displays seven garage slots and protects the initial mech"
   expect(result.label).toContain("proibidas em apostas");
 });
 
+test("hangar can create and select an additional garage mech without touching slot one", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWGarageSession && !!window.MWHangarAdapter);
+  await page.locator("#btn-toggle-hangar").click();
+  const garage = page.locator("#garage-slots");
+  await garage.getByRole("button", { name: "Criar com montagem atual" }).first().click();
+  await expect(garage).toContainText("SLOT 2");
+  let snapshot = await page.evaluate(() => window.MWGarageSession.getSnapshot());
+  expect(snapshot.slots[0].locked).toBe(true);
+  expect(snapshot.slots[1].locked).toBe(false);
+  expect(snapshot.slots[1].partInstanceIds).toHaveLength(4);
+  await garage.getByRole("button", { name: "Selecionar" }).click();
+  snapshot = await page.evaluate(() => window.MWGarageSession.getSnapshot());
+  expect(snapshot.activeSlot).toBe(1);
+  expect(snapshot.slots[0].locked).toBe(true);
+  expect(errors).toEqual([]);
+});
+
 test("hangar adapter loads and chassis changes remain compatible", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
