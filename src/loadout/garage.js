@@ -21,6 +21,7 @@
     var sequence = 0;
     var slots = [null, null, null, null, null, null, null];
     var activeSlot = 0;
+    var claimedRewardMapIds = [];
 
     function choose(list) {
       if (!Array.isArray(list) || list.length === 0) throw new Error('Cannot choose from an empty part catalog');
@@ -39,7 +40,8 @@
       return source.find(function (item) { return item.id === id; }) || null;
     }
 
-    function createPart(slot, definition, protectedPart) {
+    function createPart(slot, definition, protectedPart, metadata) {
+      metadata = metadata || {};
       if (!definition || typeof definition.id !== 'string') throw new Error('Invalid catalog definition for ' + slot);
       sequence += 1;
       var instance = domain.createPartInstance({
@@ -47,9 +49,9 @@
         slot: slot,
         definitionId: definition.id,
         model: clone(definition),
-        rarity: 'Comum',
-        attributes: {},
-        paint: null,
+        rarity: metadata.rarity || 'Comum',
+        attributes: metadata.attributes || {},
+        paint: metadata.paint == null ? null : metadata.paint,
         protectedFromBet: protectedPart === true,
         protectedFromModification: protectedPart === true
       });
@@ -96,6 +98,12 @@
       }
       var restoredInventory = domain.createInventory(snapshot.inventory.parts);
       var restoredSlots = clone(snapshot.slots);
+      var restoredCampaignRewards = snapshot.campaignRewards || { claimedMapIds: [] };
+      if (!restoredCampaignRewards || !Array.isArray(restoredCampaignRewards.claimedMapIds) ||
+          restoredCampaignRewards.claimedMapIds.some(function (id) { return typeof id !== 'string' || !id.trim(); }) ||
+          new Set(restoredCampaignRewards.claimedMapIds).size !== restoredCampaignRewards.claimedMapIds.length) {
+        throw new Error('Invalid saved campaign reward claims');
+      }
       if (!restoredSlots[0] || restoredSlots[0].slotIndex !== 0 ||
           restoredSlots[0].locked !== true || restoredSlots[0].protectedFromBet !== true) {
         throw new Error('Saved initial mech is not protected');
@@ -143,6 +151,7 @@
       inventory = restoredInventory;
       slots = restoredSlots;
       activeSlot = snapshot.activeSlot;
+      claimedRewardMapIds = restoredCampaignRewards.claimedMapIds.slice();
       initialLoadout = clone(restoredSlots[0].loadout);
       inventory.parts.forEach(function (part) {
         var match = /^garage-part-(\d+)$/.exec(part.instanceId);
@@ -180,7 +189,8 @@
       return {
         slots: clone(slots),
         inventory: clone(inventory),
-        activeSlot: activeSlot
+        activeSlot: activeSlot,
+        campaignRewards: { claimedMapIds: claimedRewardMapIds.slice() }
       };
     }
 
@@ -308,6 +318,29 @@
       return getSnapshot();
     }
 
+    function claimCampaignReward(reward) {
+      if (!reward || typeof reward.mapId !== 'string' || !reward.mapId.trim()) {
+        throw new TypeError('Campaign reward requires a stable mapId');
+      }
+      if (claimedRewardMapIds.indexOf(reward.mapId) >= 0) {
+        throw new Error('The hidden reward for this map has already been collected');
+      }
+      var validRarities = ['Comum', 'Incomum', 'Rara', 'Épica', 'Lendária'];
+      if (validRarities.indexOf(reward.rarity) < 0) throw new Error('Invalid campaign reward rarity');
+      if (['body', 'head', 'rightArm', 'leftArm', 'drill'].indexOf(reward.slot) < 0) {
+        throw new Error('Invalid campaign reward slot');
+      }
+      var definition = definitionFor(reward.slot, reward.definitionId);
+      if (!definition) throw new Error('Campaign reward references an unknown catalog part');
+      var part = createPart(reward.slot, definition, false, {
+        rarity: reward.rarity,
+        attributes: reward.attributes || {},
+        paint: reward.paint == null ? null : reward.paint
+      });
+      claimedRewardMapIds.push(reward.mapId);
+      return { part: clone(part), snapshot: getSnapshot() };
+    }
+
     function canBet(instanceId) {
       var part = getPart(instanceId);
       if (!part) return { valid: false, reason: 'Part does not belong to this inventory' };
@@ -323,6 +356,7 @@
       editMech: editMech,
       updateMechLoadout: updateMechLoadout,
       equipPart: equipPart,
+      claimCampaignReward: claimCampaignReward,
       canBet: canBet
     });
   }
