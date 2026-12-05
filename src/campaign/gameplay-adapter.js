@@ -31,6 +31,8 @@
     var pilot = createPilot();
     var lastInput = emptyInput();
     var projectileId = 0;
+    var playerDefeated = false;
+    var PLAYER_TARGET_ID = 'campaign-player';
     var cameraOffset = null;
     if (options.camera && options.camera.position && typeof options.camera.getTarget === 'function') {
       var initialTarget = options.camera.getTarget();
@@ -135,6 +137,7 @@
       head.material = mat;
       try {
         var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
+        rig.physicsRoot.metadata = { campaignActorId: PLAYER_TARGET_ID, campaignStageId: options.stageId || null, campaignKind: 'campaign-player' };
         rig.loadout = null;
         group.setEnabled(false);
         rig.visible = false;
@@ -157,9 +160,9 @@
       try {
         var rig = makeRig(descriptor, visual && visual.root, false);
         rig.physicsRoot.metadata = {
-          campaignActorId: descriptor.id,
+          campaignActorId: descriptor.source === 'abandoned' && descriptor.sourceActorId ? descriptor.sourceActorId : PLAYER_TARGET_ID,
           campaignStageId: options.stageId || null,
-          campaignKind: 'neutral-mech'
+          campaignKind: descriptor.source === 'abandoned' && descriptor.sourceActorId ? 'neutral-mech' : 'campaign-player'
         };
         if (visual && visual.root) {
           visual.root.metadata = Object.assign({}, visual.root.metadata || {}, rig.physicsRoot.metadata);
@@ -190,9 +193,9 @@
       };
       var wrapped = makeRig(descriptor, visualRoot, false);
       wrapped.physicsRoot.metadata = {
-        campaignActorId: descriptor.id,
+        campaignActorId: descriptor.source === 'abandoned' && descriptor.sourceActorId ? descriptor.sourceActorId : PLAYER_TARGET_ID,
         campaignStageId: options.stageId || null,
-        campaignKind: 'neutral-mech'
+        campaignKind: descriptor.source === 'abandoned' && descriptor.sourceActorId ? 'neutral-mech' : 'campaign-player'
       };
       if (visualRoot) visualRoot.metadata = Object.assign({}, visualRoot.metadata || {}, wrapped.physicsRoot.metadata);
       Object.keys(rig).forEach(function (key) {
@@ -315,6 +318,34 @@
       return { handled: true, ignored: false, actorId: actorId, applied: before - health, health: health, destroyed: destroyed };
     }
 
+    function getPlayerRig() {
+      return controller && controller.mode === 'mech' && controller.activeRig ? controller.activeRig : pilot;
+    }
+
+    function damagePlayer(amount, source) {
+      var rig = getPlayerRig();
+      var damage = Number(amount);
+      if (!rig || !Number.isFinite(damage) || damage <= 0) {
+        return { handled: true, ignored: true, reason: 'invalid-damage', targetId: PLAYER_TARGET_ID };
+      }
+      if (playerDefeated || !(Number(rig.hp) > 0)) {
+        return { handled: true, ignored: true, defeated: true, health: 0, targetId: PLAYER_TARGET_ID };
+      }
+      if (controller && controller.mode === 'mech' && rig.source === 'abandoned' && rig.sourceActorId) {
+        return damageActor(rig.sourceActorId, damage, source || 'campaign-enemy');
+      }
+      var before = Number(rig.hp);
+      var health = Math.max(0, before - damage);
+      rig.hp = health;
+      if (controller && controller.mode === 'mech') controller.saveForNextStage();
+      var defeated = health <= 0;
+      if (defeated) playerDefeated = true;
+      var event = { targetId: PLAYER_TARGET_ID, actor: rig, damage: before - health, health: health, maxHp: rig.maxHp, defeated: defeated, source: source || null };
+      if (typeof options.onPlayerDamaged === 'function') options.onPlayerDamaged(event);
+      if (defeated && typeof options.onPlayerDefeated === 'function') options.onPlayerDefeated(event);
+      return { handled: true, ignored: false, targetId: PLAYER_TARGET_ID, applied: before - health, health: health, defeated: defeated };
+    }
+
     function actorPosition(actor) {
       if (!actor) return null;
       var node = actor.physicsRoot || actor.root || actor;
@@ -325,14 +356,14 @@
       return { x: position.x, y: position.y, z: Number(position.z) || 0 };
     }
 
-    function findNearestAbandonedMech(position, maxDistance) {
+    function findNearestAbandonedMech(position, maxDistance, excludeActorId) {
       if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return null;
       var limit = maxDistance == null ? Infinity : Number(maxDistance);
       if (!(limit >= 0) || Number.isNaN(limit)) return null;
       var actors = typeof actorFactory.getActors === 'function' ? actorFactory.getActors() : [];
       var nearest = null;
       actors.forEach(function (actor) {
-        if (!actor || actor.campaignKind !== 'neutral-mech' || actor.pilotable !== true ||
+        if (!actor || actor.campaignActorId === excludeActorId || actor.campaignKind !== 'neutral-mech' || actor.pilotable !== true ||
             actor.destroyed === true || !(Number(actor.hp) > 0)) return;
         var record = actorFactory.getActor(actor.campaignActorId);
         if (!record || !record.descriptor || record.descriptor.kind !== 'neutral-mech' ||
@@ -352,6 +383,39 @@
       return nearest ? Object.freeze(nearest) : null;
     }
 
+    function getCombatTarget(targetActorId) {
+      if (targetActorId === PLAYER_TARGET_ID) {
+        var rig = getPlayerRig();
+        if (!rig || !(Number(rig.hp) > 0) || playerDefeated) return null;
+        return { rig: rig, position: actorPosition(rig), hp: Number(rig.hp), maxHp: Number(rig.maxHp) || null };
+      }
+      var record = actorFactory.getActor(targetActorId);
+      if (!record || !record.instance || !record.descriptor || record.descriptor.kind !== 'neutral-mech' ||
+          record.descriptor.destroyed === true || record.descriptor.pilotable !== true) return null;
+      return { rig: record.instance, position: actorPosition(record.instance), hp: Number(record.instance.hp), maxHp: Number(record.instance.maxHp) || Number(record.descriptor.maxHp) || null };
+    }
+
+    function findNearestEnemyTarget(position, maxDistance) {
+      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return null;
+      var limit = maxDistance == null ? Infinity : Number(maxDistance);
+      if (!(limit >= 0) || Number.isNaN(limit)) return null;
+      var active = getPlayerRig();
+      var playerPosition = actorPosition(active);
+      var nearest = null;
+      if (playerPosition && Number(active.hp) > 0 && !playerDefeated) {
+        var playerDistance = Math.hypot(playerPosition.x - position.x, playerPosition.y - position.y);
+        if (playerDistance <= limit) nearest = {
+          actorId: PLAYER_TARGET_ID, position: playerPosition, distance: playerDistance,
+          hp: Number(active.hp), maxHp: Number(active.maxHp) || null
+        };
+      }
+      var excluded = controller && controller.mode === 'mech' && active && active.source === 'abandoned'
+        ? active.sourceActorId : null;
+      var abandoned = findNearestAbandonedMech(position, limit, excluded);
+      if (abandoned && (!nearest || abandoned.distance < nearest.distance)) nearest = abandoned;
+      return nearest ? Object.freeze(nearest) : null;
+    }
+
     function createEnemyCombatAdapter(enemyActorId) {
       var enemyRecord = actorFactory.getActor(enemyActorId);
       if (!enemyRecord || enemyRecord.kind !== 'enemy') return null;
@@ -362,14 +426,16 @@
       return Object.freeze({
         findTarget: function (maxDistance) {
           var position = getEnemyPosition();
-          return position ? findNearestAbandonedMech(position, maxDistance) : null;
+          return position ? findNearestEnemyTarget(position, maxDistance) : null;
         },
         damageTarget: function (targetActorId, amount) {
           var current = actorFactory.getActor(enemyActorId);
           if (!current || current.kind !== 'enemy') {
             return { handled: false, ignored: true, reason: 'enemy-unavailable' };
           }
-          return damageActor(targetActorId, amount, 'enemy:' + enemyActorId);
+          return targetActorId === PLAYER_TARGET_ID
+            ? damagePlayer(amount, 'enemy:' + enemyActorId)
+            : damageActor(targetActorId, amount, 'enemy:' + enemyActorId);
         },
         attackTarget: function (targetActorId, config) {
           return fireEnemyWeapon(enemyActorId, targetActorId, config || {});
@@ -393,8 +459,8 @@
       if (!muzzle || !Number.isFinite(muzzle.x) || !Number.isFinite(muzzle.y)) {
         return { handled: false, ignored: true, reason: 'enemy-weapon-muzzle-unavailable' };
       }
-      var targetRecord = actorFactory.getActor(targetActorId);
-      var targetPosition = targetRecord && targetRecord.instance ? actorPosition(targetRecord.instance) : null;
+      var target = getCombatTarget(targetActorId);
+      var targetPosition = target && target.position;
       if (!targetPosition) return { handled: false, ignored: true, reason: 'enemy-target-unavailable' };
       var dx = targetPosition.x - muzzle.x;
       var dy = targetPosition.y - muzzle.y;
@@ -506,7 +572,9 @@
           if (hit && hit.hit && hit.pickedMesh) {
             var handled = false;
             var hitMeta = hit.pickedMesh.metadata || {};
-            if (hitMeta.campaignActorId && hitMeta.campaignKind === 'neutral-mech') {
+            if (hitMeta.campaignActorId === PLAYER_TARGET_ID && hitMeta.campaignKind === 'campaign-player') {
+              handled = !!damagePlayer(p.damage, p.source).handled;
+            } else if (hitMeta.campaignActorId && hitMeta.campaignKind === 'neutral-mech') {
               var actorDamage = damageActor(hitMeta.campaignActorId, p.damage, p.source);
               handled = !!actorDamage.handled;
             }
@@ -523,9 +591,9 @@
           // covers runtimes whose ray picker omits actor meshes, without allowing
           // the fallback to pass through a collision that the scene did report.
           if (p.targetActorId && (!hit || !hit.hit)) {
-            var targetRecord = actorFactory.getActor(p.targetActorId);
-            var targetRig = targetRecord && targetRecord.instance;
-            var targetPosition = actorPosition(targetRig);
+            var resolvedTarget = getCombatTarget(p.targetActorId);
+            var targetRig = resolvedTarget && resolvedTarget.rig;
+            var targetPosition = resolvedTarget && resolvedTarget.position;
             var targetCollider = targetRig && targetRig.physicsRoot;
             if (targetPosition && targetCollider && targetCollider.ellipsoid) {
               var rx = Math.max(0.01, Number(targetCollider.ellipsoid.x) || 0.42);
@@ -540,7 +608,8 @@
               var normalizedX = (nearestX - targetPosition.x) / rx;
               var normalizedY = (nearestY - targetPosition.y) / ry;
               if (normalizedX * normalizedX + normalizedY * normalizedY <= 1) {
-                damageActor(p.targetActorId, p.damage, p.source);
+                if (p.targetActorId === PLAYER_TARGET_ID) damagePlayer(p.damage, p.source);
+                else damageActor(p.targetActorId, p.damage, p.source);
                 p.dispose();
                 projectiles.splice(i, 1);
                 continue;
@@ -728,7 +797,10 @@
       setEnabled: setEnabled,
       saveForNextStage: function () { return controller.saveForNextStage(); },
       damageActor: damageActor,
+      damagePlayer: damagePlayer,
       findNearestAbandonedMech: findNearestAbandonedMech,
+      findNearestEnemyTarget: findNearestEnemyTarget,
+      playerTargetId: PLAYER_TARGET_ID,
       createEnemyCombatAdapter: createEnemyCombatAdapter,
       createEnemyBehavior: function (enemyActorId, config, callbacks) {
         var record = actorFactory.getActor(enemyActorId);
