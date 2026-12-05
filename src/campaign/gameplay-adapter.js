@@ -306,6 +306,74 @@
       return { handled: true, ignored: false, actorId: actorId, applied: before - health, health: health, destroyed: destroyed };
     }
 
+    function actorPosition(actor) {
+      if (!actor) return null;
+      var node = actor.physicsRoot || actor.root || actor;
+      var position = node.position;
+      if ((!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) &&
+          typeof node.getAbsolutePosition === 'function') position = node.getAbsolutePosition();
+      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return null;
+      return { x: position.x, y: position.y, z: Number(position.z) || 0 };
+    }
+
+    function findNearestAbandonedMech(position, maxDistance) {
+      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return null;
+      var limit = maxDistance == null ? Infinity : Number(maxDistance);
+      if (!(limit >= 0) || Number.isNaN(limit)) return null;
+      var actors = typeof actorFactory.getActors === 'function' ? actorFactory.getActors() : [];
+      var nearest = null;
+      actors.forEach(function (actor) {
+        if (!actor || actor.campaignKind !== 'neutral-mech' || actor.pilotable !== true ||
+            actor.destroyed === true || !(Number(actor.hp) > 0)) return;
+        var record = actorFactory.getActor(actor.campaignActorId);
+        if (!record || !record.descriptor || record.descriptor.kind !== 'neutral-mech' ||
+            record.descriptor.destroyed === true || record.descriptor.pilotable !== true) return;
+        var targetPosition = actorPosition(actor);
+        if (!targetPosition) return;
+        var distance = Math.hypot(targetPosition.x - position.x, targetPosition.y - position.y);
+        if (distance > limit || (nearest && distance >= nearest.distance)) return;
+        nearest = {
+          actorId: actor.campaignActorId,
+          position: targetPosition,
+          distance: distance,
+          hp: Number(actor.hp),
+          maxHp: Number(actor.maxHp) || Number(record.descriptor.maxHp) || null
+        };
+      });
+      return nearest ? Object.freeze(nearest) : null;
+    }
+
+    function createEnemyCombatAdapter(enemyActorId) {
+      var enemyRecord = actorFactory.getActor(enemyActorId);
+      if (!enemyRecord || enemyRecord.kind !== 'enemy') return null;
+      function getEnemyPosition() {
+        var current = actorFactory.getActor(enemyActorId);
+        return current && current.kind === 'enemy' ? actorPosition(current.instance) : null;
+      }
+      return Object.freeze({
+        findTarget: function (maxDistance) {
+          var position = getEnemyPosition();
+          return position ? findNearestAbandonedMech(position, maxDistance) : null;
+        },
+        damageTarget: function (targetActorId, amount) {
+          var current = actorFactory.getActor(enemyActorId);
+          if (!current || current.kind !== 'enemy') {
+            return { handled: false, ignored: true, reason: 'enemy-unavailable' };
+          }
+          return damageActor(targetActorId, amount, 'enemy:' + enemyActorId);
+        }
+      });
+    }
+
+    function bindEnemyCombatAdapters() {
+      if (typeof actorFactory.getActors !== 'function') return;
+      actorFactory.getActors().forEach(function (actor) {
+        if (!actor || actor.campaignKind !== 'enemy' || !actor.campaignActorId) return;
+        var adapter = createEnemyCombatAdapter(actor.campaignActorId);
+        if (adapter) actor.campaignCombat = adapter;
+      });
+    }
+
     function profileFor(rig, side) {
       var profiles = rig.projectileProfiles || {};
       var profile = profiles[side] || (typeof options.resolveWeaponProfile === 'function'
@@ -521,6 +589,8 @@
       setEnabled: setEnabled,
       saveForNextStage: function () { return controller.saveForNextStage(); },
       damageActor: damageActor,
+      findNearestAbandonedMech: findNearestAbandonedMech,
+      createEnemyCombatAdapter: createEnemyCombatAdapter,
       dispose: dispose,
       get activeRig() { return activeRig; },
       get pilot() { return pilot; },
