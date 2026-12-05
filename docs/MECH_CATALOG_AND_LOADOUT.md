@@ -54,6 +54,21 @@ Regras centralizadas:
 - Mech aéreo exige broca e não pode ter braço esquerdo.
 - Outros chassis exigem braço esquerdo e não podem ter broca.
 
+
+## Ponte inicial com o hangar legado
+
+Foi acrescentado `src/loadout/hangar-adapter.js`, carregado antes de `runGame()`. Ele mantém uma representação de peças individuais por instância e converte as escolhas do hangar para o núcleo `MWLoadouts`.
+
+- O loadout inicial atual do protótipo é convertido em instâncias separadas de corpo, cabeça, braço direito e braço esquerdo.
+- Ao escolher outra peça nos seletores, uma nova instância é adicionada ao inventário em memória; a peça anterior não é apagada.
+- A raridade provisória dessas instâncias é **Comum**. Isso não representa ainda a distribuição definitiva de raridades nem recompensas de campanha.
+- Trocas entre chassi aéreo e terrestre são aplicadas atomicamente: o aéreo recebe broca e remove braço esquerdo; os demais recebem braço esquerdo e removem broca.
+- A última escolha de braço esquerdo e de broca é preservada ao alternar entre chassis.
+- Os seletores continuam sendo os controles existentes. A reconstrução 3D só acontece depois da validação do loadout.
+- O loadout do mech permanece separado do modo Piloto, para que a sincronização das peças não force o jogador a sair do piloto.
+
+**Limites desta etapa:** o inventário ainda existe somente em memória durante a sessão. Ainda não há gravação em `localStorage`, banco online, transferência de apostas, geração aleatória de peças iniciais, bloqueio por propriedade/inventário ou tela visual de coleção. Os seletores legados ainda mostram opções do catálogo conforme a fase; esta ponte técnica não transforma todo o catálogo em recompensas desbloqueadas.
+
 ## Testes e limite atual
 
 Os testes unitários ficam em `tests/domain/loadouts.test.mjs` e cobrem compatibilidade, identidade de peças, inventário, remoção, duplicação de IDs e troca atômica de chassis. O workflow executa esses testes antes dos testes de navegador.
