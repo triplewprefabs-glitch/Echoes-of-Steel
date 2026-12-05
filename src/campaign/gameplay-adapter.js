@@ -54,13 +54,15 @@
       return mesh;
     }
 
-    function attachVisual(physicsRoot, visualRoot) {
+    function attachVisual(physicsRoot, visualRoot, halfHeight, isPilot) {
       if (!visualRoot) return;
       var world = typeof visualRoot.getAbsolutePosition === 'function'
         ? visualRoot.getAbsolutePosition().clone() : visualRoot.position.clone();
       visualRoot.parent = physicsRoot;
       visualRoot.position.set(0, 0, 0);
+      world.y += halfHeight;
       physicsRoot.position.copyFrom(world);
+      visualRoot.position.set(0, isPilot ? -0.22 : -halfHeight, 0);
     }
 
     function makeRig(descriptor, visualRoot, isPilot) {
@@ -75,7 +77,7 @@
         Number(initial.z) || 0
       );
       var physicsRoot = createCollider('campaign-collider-' + descriptor.id, position, halfWidth, halfHeight, halfDepth);
-      if (visualRoot) attachVisual(physicsRoot, visualRoot);
+      if (visualRoot) attachVisual(physicsRoot, visualRoot, halfHeight, isPilot);
       var maxHp = Number(stats.maxHp);
       return {
         id: descriptor.id,
@@ -260,11 +262,12 @@
       material.emissiveColor = profile.color ? B.Color3.FromHexString(profile.color) : new B.Color3(0.25, 0.8, 1);
       mesh.material = material;
       var dir = rig.aim;
+      var projectileDisposed = false;
       projectiles.push({
         mesh: mesh, x: origin.x, y: origin.y,
         vx: dir.x * profile.speed, vy: dir.y * profile.speed,
         damage: profile.damage, life: Number(profile.life) || 2.0,
-        source: 'campaign-player', dispose: function () { mesh.dispose(); }
+        source: 'campaign-player', dispose: function () { if (!projectileDisposed) { projectileDisposed = true; mesh.dispose(); } }
       });
     }
 
