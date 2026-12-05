@@ -180,6 +180,10 @@ A exportação exige dimensões de mundo preenchidas manualmente. Não há escal
 
 ### Exportação validada da fase
 
+A ferramenta também permite marcar inimigos, mechs abandonados pilotáveis, pickups, checkpoints e saídas diretamente na imagem. Os atores ficam numerados, podem ser removidos individualmente e são persistidos por fase. Inimigos, mechs e pickups exigem IDs de definições existentes; a ferramenta não cria modelos, IA, loadouts nem recompensas fictícias. No JSON final, as posições em pixels são convertidas para coordenadas de mundo e validadas pelo schema. O registro definitivo da fase continua sendo uma etapa explícita após revisar o JSON.
+
+
+
 A ferramenta monta o formato completo de cena da campanha a partir das marcações, usando o schema de fase já existente. O operador informa a profundidade total e posiciona os pontos de entrada/saída clicando na própria referência (também pode digitar X/Y em pixels); os marcadores coloridos ficam visíveis sobre a imagem. Ambos são convertidos para coordenadas do mundo e verificados contra os limites da imagem. A exportação inclui bounds, spawn, exit e geometria calibrada. A lista de atores começa vazia e poderá receber inimigos, mechs neutros e pickups quando as posições e definições forem calibradas. O exportador não cria um mapa jogável no catálogo automaticamente: o JSON ainda deve ser revisado e registrado explicitamente.
 
 ### Propriedades independentes por região
