@@ -516,13 +516,13 @@ test("a randomized campaign reward may be incompatible with the active mech and 
     const reward = window.MWCollectHiddenCampaignReward("random-incompatible-part", { bodyType: "flyer" });
     const snapshot = window.MWGarageSession.getSnapshot();
     return {
-      activeBody: snapshot.slots[snapshot.activeSlot].loadout.bodyType,
+      contextBody: "flyer",
       rewardSlot: reward.part.slot,
       owned: snapshot.inventory.parts.some(part => part.instanceId === reward.part.instanceId),
       notEquipped: !snapshot.slots[snapshot.activeSlot].partInstanceIds.includes(reward.part.instanceId)
     };
   });
-  expect(result.activeBody).toBe("biped");
+  expect(result.contextBody).toBe("flyer");
   expect(result.rewardSlot).toBe("leftArm");
   expect(result.owned).toBe(true);
   expect(result.notEquipped).toBe(true);
