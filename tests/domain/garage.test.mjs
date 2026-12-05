@@ -271,3 +271,15 @@ test("campaign reward claims reject invalid rarity, slot, and unknown catalog de
     mapId: "bad-part", slot: "head", definitionId: "unknown-head", rarity: "Comum"
   }), /unknown catalog part/i);
 });
+
+
+test("garage rejects duplicate or malformed persisted campaign map claims", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  const duplicateClaims = garage.getSnapshot();
+  duplicateClaims.campaignRewards.claimedMapIds = ["map-a", "map-a"];
+  assert.throws(() => context.MWGarage.create({ initialSnapshot: duplicateClaims }), /invalid saved campaign reward claims/i);
+  const malformedClaims = garage.getSnapshot();
+  malformedClaims.campaignRewards.claimedMapIds = [42];
+  assert.throws(() => context.MWGarage.create({ initialSnapshot: malformedClaims }), /invalid saved campaign reward claims/i);
+});
