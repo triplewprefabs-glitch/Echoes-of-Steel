@@ -106,4 +106,4 @@ O painel `INVENTÁRIO DE PEÇAS` apresenta cada instância com seu tipo, nome, r
 - Após equipar, o loadout, os seletores do hangar e o modelo 3D são sincronizados; instâncias inalteradas são preservadas.
 - O corpo/chassi aparece no inventário para identificação, mas sua troca é feita pelo seletor de classe, pois precisa ocorrer junto com braço esquerdo ou broca compatível.
 
-O inventário continua em memória durante a sessão. Não há ainda persistência entre sessões nem peças recebidas de campanha/apostas.
+O inventário continua em memória durante a sessão. Não há ainda persistência entre sessões nem peças recebidas de campanha/apostas. Os seletores antigos do Modo Treino ainda podem criar instâncias a partir das opções liberadas do catálogo; a montagem definitiva baseada exclusivamente em propriedade será consolidada quando esses controles legados forem substituídos.
