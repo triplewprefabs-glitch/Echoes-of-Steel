@@ -10,7 +10,7 @@
  * the first modular extraction is being prepared.
  */
 import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
 
 const target = resolve(process.argv[2] ?? "metal_warriors_arena_4_8.html");
 let html;
@@ -18,6 +18,16 @@ try {
   html = await readFile(target, "utf8");
 } catch (error) {
   console.error(`[FAIL] Cannot read baseline: ${target}`);
+  console.error(error.message);
+  process.exit(2);
+}
+
+const engineLoaderPath = resolve(dirname(target), "src/core/engine-loader.js");
+let engineLoader = "";
+try {
+  engineLoader = await readFile(engineLoaderPath, "utf8");
+} catch (error) {
+  console.error(`[FAIL] Cannot read engine loader module: ${engineLoaderPath}`);
   console.error(error.message);
   process.exit(2);
 }
