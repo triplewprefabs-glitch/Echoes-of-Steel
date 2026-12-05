@@ -307,7 +307,11 @@
       });
     }
     function updateOutput() {
-      if (!selections.length && !actors.length) { output.value = '[]'; saveDraft(); return; }
+      var completeStageInputs = stageDepth && stageDepth.value.trim() && spawnX && spawnX.value.trim() &&
+        spawnY.value.trim() && exitX && exitX.value.trim() && dimensionsReady();
+      if (!selections.length && !actors.length && !completeStageInputs) {
+        output.value = '[]'; saveDraft(); return;
+      }
       if (!dimensionsReady()) {
         output.value = JSON.stringify({ regions: selections, actors: actors }, null, 2); saveDraft(); return;
       }
