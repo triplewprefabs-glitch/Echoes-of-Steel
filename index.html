@@ -684,11 +684,11 @@
       var hangarAdapter = window.MWHangarAdapter.create({
         catalog: CATALOG,
         initialLoadout: {
-          bodyType: 'biped',
+          bodyType: state.bodyType === 'pilot' ? 'biped' : state.bodyType,
           headId: state.headId,
           rightArmId: state.rightArmId,
           leftArmId: state.leftArmId,
-          drillId: null
+          drillId: state.bodyType === 'flyer' ? state.drillId : null
         }
       });
 
