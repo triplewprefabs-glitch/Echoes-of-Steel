@@ -32,12 +32,14 @@
       });
     }
 
-    function createStageSession(stageId) {
+    function createStageSession(stageId, lifecycle) {
       var stage = registry.get(stageId);
       if (!stage) throw new Error('Campaign map is not registered: ' + stageId);
+      lifecycle = lifecycle || {};
       var next = createSession(stage, {
         progression: progression,
-        previousStageId: activeStageId
+        previousStageId: activeStageId,
+        newCampaign: lifecycle.newCampaign === true
       });
       if (!next || typeof next.update !== 'function' || typeof next.dispose !== 'function') {
         throw new TypeError('createSession must return a campaign session');
@@ -51,7 +53,7 @@
       var progress = progression.start();
       var stageId = progress.currentStageId;
       if (!stageId) throw new Error('No campaign stage is available');
-      var next = createStageSession(stageId);
+      var next = createStageSession(stageId, { newCampaign: true });
       session = next;
       activeStageId = stageId;
       if (typeof options.onStageStarted === 'function') options.onStageStarted(registry.get(stageId), snapshot());
