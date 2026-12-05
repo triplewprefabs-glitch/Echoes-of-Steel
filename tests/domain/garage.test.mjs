@@ -172,11 +172,11 @@ test("loadout synchronization reuses a free owned part instead of minting a dupl
   const garage = context.MWGarage.create({ random: () => 0 });
   const loadout = garage.getInitialLoadout();
   garage.createMech(1, loadout);
-  garage.createMech(2, loadout);
+  const alternateHead = context.MWCatalog.heads.find(item => item.id !== loadout.headId && item.stage === 1);
+  garage.createMech(2, { ...loadout, headId: alternateHead.id });
   const firstHeadId = garage.getSnapshot().slots[1].partInstanceIds
     .map(id => garage.getSnapshot().inventory.parts.find(part => part.instanceId === id))
     .find(part => part.slot === "head").instanceId;
-  const alternateHead = context.MWCatalog.heads.find(item => item.id !== loadout.headId && item.stage === 1);
   garage.updateMechLoadout(1, { ...loadout, headId: alternateHead.id });
   const beforeCount = garage.getSnapshot().inventory.parts.length;
   const updated = garage.updateMechLoadout(2, { ...loadout, headId: loadout.headId });
