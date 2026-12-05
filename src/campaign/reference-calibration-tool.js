@@ -275,8 +275,7 @@
             spawnY.value.trim() && exitX.value.trim() && exitY.value.trim()) {
           output.value = JSON.stringify(buildStage(), null, 2);
         } else {
-          output.value = JSON.stringify(buildGeometry(), null, 2) +
-            '\\n\\n// Para exportar a fase completa, informe profundidade, entrada X/Y e saída X/Y em pixels.';
+          output.value = JSON.stringify(buildGeometry(), null, 2);
         }
       } catch (error) { output.value = error.message; }
       saveDraft();
@@ -291,6 +290,12 @@
         activeImage = loaded; canvas.width = loaded.width; canvas.height = loaded.height;
         canvas.style.width = '100%'; canvas.style.height = 'auto';
         var restored = restoreDraft(index);
+        if (!restored) {
+          stageId.value = 'campaign-stage-' + String(index).padStart(2, '0');
+          stageTitle.value = loaded.reference.title;
+          stageDepth.value = '';
+          spawnX.value = ''; spawnY.value = ''; exitX.value = ''; exitY.value = '';
+        }
         draw();
         setStatus(loaded.reference.title + ' · ' + loaded.width + ' × ' + loaded.height + ' px · ' + loaded.reference.credit + ' / VGMaps' +
           (restored ? ' · marcações restauradas' : ' · nova calibração'));
@@ -397,12 +402,7 @@
       });
       side.appendChild(copy); workspace.appendChild(side); card.appendChild(workspace);
       panel.appendChild(card); doc.body.appendChild(panel);
-      stageSelect.addEventListener('change', function () {
-        var nextIndex = Number(stageSelect.value);
-        stageId.value = 'campaign-stage-' + String(nextIndex).padStart(2, '0');
-        stageTitle.value = catalog.get(nextIndex).title;
-        loadReference(nextIndex);
-      });
+      stageSelect.addEventListener('change', function () { loadReference(Number(stageSelect.value)); });
       [worldWidth, worldHeight, worldDepth, layerDepth, kind, materialId, collidable, destructible, health,
         stageId, stageTitle, stageDepth, spawnX, spawnY, exitX, exitY].forEach(function (node) {
         node.addEventListener('change', function () { updateOutput(); saveDraft(); });
