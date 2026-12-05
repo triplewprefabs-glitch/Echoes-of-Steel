@@ -15,7 +15,7 @@ function fakeBabylon() {
     MeshBuilder: {
       CreateBox(name, options) {
         const mesh = {
-          name, options, position: {}, disposed: false,
+          name, options, position: {}, rotation: {}, disposed: false,
           dispose() { this.disposed = true; }
         };
         created.push(mesh);
@@ -96,4 +96,16 @@ test("scene builder disposes partial geometry if material resolution fails", asy
   });
   assert.throws(() => builder.build(stage()), /material missing/);
   assert.equal(BABYLON.created[0].disposed, true);
+});
+
+test("scene builder applies authored geometry rotations", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const input = stage();
+  input.geometry[0].rotation = { x: 0.1, y: 0.2, z: 0.3 };
+  const built = Builder.create({ BABYLON, scene: {} }).build(input);
+  assert.equal(BABYLON.created[0].rotation.x, 0.1);
+  assert.equal(BABYLON.created[0].rotation.y, 0.2);
+  assert.equal(BABYLON.created[0].rotation.z, 0.3);
+  built.dispose();
 });
