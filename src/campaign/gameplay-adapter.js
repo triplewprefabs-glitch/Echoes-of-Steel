@@ -102,7 +102,9 @@
         hp: Number.isFinite(Number(descriptor.hp)) ? Number(descriptor.hp) : maxHp,
         maxHp: maxHp,
         moveSpeed: Number(stats.moveSpeed) || (isPilot ? 3.2 : 3.9),
-        jumpSpeed: Number(stats.jumpSpeed) || (isPilot ? 6.2 : 7.6),
+        jumpSpeed: ((descriptor.loadout && descriptor.loadout.bodyType || descriptor.mechDefinitionId) === 'tank')
+          ? 0 : (Number(stats.jumpSpeed) || (isPilot ? 6.2 : 7.6)),
+        canJump: (descriptor.loadout && descriptor.loadout.bodyType || descriptor.mechDefinitionId) !== 'tank',
         gravity: Number(stats.gravity) || -15.5,
         projectileProfiles: stats.projectiles || {},
         velocityY: 0,
@@ -482,7 +484,7 @@
         rig.aim = { x: ax / len, y: input.y / len };
       }
       var onGround = grounded(rig);
-      if (input.jump && !rig.previousJump && onGround) rig.velocityY = rig.jumpSpeed;
+      if (rig.canJump && input.jump && !rig.previousJump && onGround) rig.velocityY = rig.jumpSpeed;
       rig.previousJump = input.jump;
       rig.velocityY += rig.gravity * dt;
       var beforeY = pos.y;
@@ -548,8 +550,34 @@
       adapters: adapters()
     });
 
+    function carryRiderOnElevators(displacements) {
+      if (!activeRig || !activeRig.physicsRoot || !Array.isArray(displacements)) return;
+      var physics = activeRig.physicsRoot;
+      var position = physics.position;
+      var halfHeight = physics.ellipsoid ? physics.ellipsoid.y : 0;
+      var halfWidth = physics.ellipsoid ? physics.ellipsoid.x : 0;
+      var halfDepth = physics.ellipsoid ? physics.ellipsoid.z : 0;
+      var wasGrounded = activeRig.grounded || grounded(activeRig);
+      if (!wasGrounded) return;
+      displacements.forEach(function (elevator) {
+        if (!elevator || !elevator.mesh || Math.abs(elevator.deltaY) < 0.000001) return;
+        var platform = elevator.mesh.position;
+        var footY = position.y - halfHeight;
+        var previousTop = elevator.previousY + elevator.halfHeight;
+        var overlapsX = Math.abs(position.x - platform.x) <= elevator.halfWidth + halfWidth;
+        var overlapsZ = Math.abs(position.z - platform.z) <= elevator.halfDepth + halfDepth;
+        if (overlapsX && overlapsZ && Math.abs(footY - previousTop) <= 0.18) {
+          position.y += elevator.deltaY;
+          activeRig.velocityY = 0;
+        }
+      });
+    }
+
     function update(dt) {
       if (!enabled || disposed) return;
+      var elevatorDeltas = options.campaignRuntime && typeof options.campaignRuntime.update === 'function'
+        ? options.campaignRuntime.update(dt) : [];
+      carryRiderOnElevators(elevatorDeltas);
       var input = readInput();
       if (input.interact && !lastInput.interact) interact();
       lastInput = input;
