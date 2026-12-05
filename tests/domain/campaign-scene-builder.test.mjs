@@ -1,0 +1,85 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+function fakeBabylon() {
+  const created = [];
+  class TransformNode {
+    constructor(name) { this.name = name; this.disposed = false; }
+    dispose() { this.disposed = true; }
+  }
+  return {
+    created,
+    TransformNode,
+    MeshBuilder: {
+      CreateBox(name, options) {
+        const mesh = {
+          name, options, position: {}, disposed: false,
+          dispose() { this.disposed = true; }
+        };
+        created.push(mesh);
+        return mesh;
+      }
+    }
+  };
+}
+
+async function loadBuilder() {
+  const context = { Object, Array, JSON, Error, TypeError };
+  context.window = context;
+  const schema = await readFile(new URL("../../src/campaign/scene-schema.js", import.meta.url), "utf8");
+  const builder = await readFile(new URL("../../src/campaign/scene-builder.js", import.meta.url), "utf8");
+  vm.runInNewContext(schema, context);
+  vm.runInNewContext(builder, context);
+  return context.MWCampaignSceneBuilder;
+}
+
+function stage() {
+  return {
+    version: 1, id: "stage-01", title: "Graybox industrial",
+    mode: "side-2.5d", referenceImage: 1,
+    bounds: { width: 20, height: 10, depth: 8 },
+    spawn: { x: 1, y: 1, z: 0 }, exit: { x: 19, y: 1, z: 0 },
+    geometry: [
+      { id: "floor", kind: "platform", position: { x: 10, y: 0, z: 0 }, size: { width: 20, height: 1, depth: 8 }, collidable: true, materialId: "metal" },
+      { id: "pipe", kind: "decoration", position: { x: 5, y: 3, z: 2 }, size: { width: 3, height: 0.3, depth: 0.3 }, collidable: false }
+    ],
+    actors: [{ id: "mech-neutral", kind: "neutral-mech", position: { x: 8, y: 1, z: 0 }, mechDefinitionId: "abandoned-biped", pilotable: true }]
+  };
+}
+
+test("scene builder creates true 3D boxes, preserves 2.5D positions and collision metadata", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const materials = { metal: { name: "metal-material" } };
+  const builder = Builder.create({ BABYLON, scene: {}, resolveMaterial: id => materials[id] });
+  const built = builder.build(stage());
+  assert.equal(BABYLON.created.length, 2);
+  assert.deepEqual(BABYLON.created[0].options, { width: 20, height: 1, depth: 8 });
+  assert.deepEqual(BABYLON.created[0].position, { x: 10, y: 0, z: 0 });
+  assert.equal(BABYLON.created[0].checkCollisions, true);
+  assert.equal(BABYLON.created[1].checkCollisions, false);
+  assert.equal(BABYLON.created[0].material, materials.metal);
+  assert.equal(built.actors[0].pilotable, true);
+  assert.deepEqual(built.spawn, { x: 1, y: 1, z: 0 });
+  built.dispose();
+  assert.equal(built.root.disposed, true);
+});
+
+test("scene builder rejects missing Babylon engine and scene", async () => {
+  const Builder = await loadBuilder();
+  assert.throws(() => Builder.create({ BABYLON: {}, scene: {} }), /MeshBuilder.CreateBox/);
+  assert.throws(() => Builder.create({ BABYLON: fakeBabylon() }), /scene is required/);
+});
+
+test("scene builder disposes partial geometry if material resolution fails", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const builder = Builder.create({
+    BABYLON, scene: {},
+    resolveMaterial(id) { if (id === "metal") throw new Error("material missing"); }
+  });
+  assert.throws(() => builder.build(stage()), /material missing/);
+  assert.equal(BABYLON.created[0].disposed, true);
+});
