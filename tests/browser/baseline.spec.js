@@ -85,6 +85,24 @@ test("mech catalog loads before the game initializes", async ({ page }) => {
 });
 
 
+
+test("hangar part changes do not eject the pilot or break mech class switching", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/index.html");
+  await expect(page.locator("#hud-render-mode")).toContainText(
+    /Babylon\.js 3D|Canvas 2D Fallback/,
+    { timeout: 30_000 }
+  );
+  await page.locator('[data-quick-class="pilot"]').click();
+  await page.locator("#btn-toggle-hangar").click();
+  await page.locator("#sel-head").selectOption("cupula_blindada");
+  await expect(page.locator("#hud-unit-label")).toContainText("Piloto");
+  await page.locator('[data-quick-class="flyer"]').click();
+  await expect(page.locator("#hud-unit-label")).toContainText("Mech Aéreo");
+  expect(errors).toEqual([]);
+});
+
 test("hangar adapter loads and chassis changes remain compatible", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
