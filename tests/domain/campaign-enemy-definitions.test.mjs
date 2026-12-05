@@ -65,8 +65,8 @@ test("enemy registry accepts explicit flying movement and validates altitude bou
   })), /minAltitude/);
 });
 
-test("enemy behavior accepts preferred attack range and bounded burst patterns", () => {
-  const ctx = loadRegistry();
+test("enemy behavior accepts preferred attack range and bounded burst patterns", async () => {
+  const ctx = await loadRegistry();
   const valid = ctx.MWCampaignEnemyRegistry.validate(definition({
     behavior: { detectionRange: 20, attackRange: 4, attackCooldown: 1, damage: 5, chaseSpeed: 3,
       preferredRange: 7, retreatRange: 2, verticalOffset: 1, burstCount: 3, burstInterval: 0.15 }
