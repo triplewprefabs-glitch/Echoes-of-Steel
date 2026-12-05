@@ -316,7 +316,7 @@
             spawnY.value.trim() && exitX.value.trim() && exitY.value.trim()) {
           output.value = JSON.stringify(buildStage(), null, 2);
         } else {
-          output.value = JSON.stringify(buildGeometry(), null, 2);
+          output.value = JSON.stringify({ geometry: buildGeometry(), actors: actors }, null, 2);
         }
       } catch (error) { output.value = error.message; }
       saveDraft();
@@ -440,7 +440,7 @@
           }
           var label = markerMode === 'spawn' ? 'Entrada' : markerMode === 'exit' ? 'Saída' : 'Ator';
           markerMode = null; updateOutput(); saveDraft(); draw();
-          setStatus(label + ' marcado em X ' + Math.round(px) + ', Y ' + Math.round(py) + ' pixels.);
+          setStatus(label + ' marcado em X ' + Math.round(px) + ', Y ' + Math.round(py) + ' pixels.');
           return;
         }
         canvas.setPointerCapture(event.pointerId); dragStart = point; dragEnd = dragStart; draw();
