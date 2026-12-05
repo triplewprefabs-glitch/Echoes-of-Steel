@@ -33,12 +33,28 @@
       return clone(loadout);
     }
 
+    function createCatalogDefaultLoadout(bodyType) {
+      var head = catalog.heads && catalog.heads[0];
+      var rightArm = catalog.rightArms && catalog.rightArms[0];
+      var leftArm = catalog.leftArms && catalog.leftArms[0];
+      var drill = catalog.drills && catalog.drills[0];
+      if (!head || !rightArm) throw new Error('Catalog has no minimum parts to build a campaign mech');
+      return {
+        bodyType: bodyType,
+        headId: head.id,
+        rightArmId: rightArm.id,
+        leftArmId: bodyType === 'flyer' ? null : (leftArm && leftArm.id),
+        drillId: bodyType === 'flyer' ? (drill && drill.id) : null
+      };
+    }
+
     function resolveMech(id, descriptor) {
       if (BODY_TYPES.indexOf(id) < 0) throw new Error('Unknown campaign mech definition: ' + id);
       var loadout = descriptor && descriptor.loadout;
       if (!loadout && typeof options.resolveMechLoadout === 'function') {
         loadout = options.resolveMechLoadout(id, descriptor || {});
       }
+      if (!loadout) loadout = createCatalogDefaultLoadout(id);
       if (!loadout) throw new Error('No real loadout registered for campaign mech: ' + id);
       loadout = validateLoadout(loadout);
       if (loadout.bodyType !== id) throw new Error('Campaign mech body does not match its loadout: ' + id);
@@ -76,6 +92,7 @@
     return Object.freeze({
       validateActor: validateActor,
       resolveMech: resolveMech,
+      createDefaultLoadout: createCatalogDefaultLoadout,
       resolveEnemy: resolveEnemy,
       resolveReward: resolveReward,
       listMechDefinitions: function () {
