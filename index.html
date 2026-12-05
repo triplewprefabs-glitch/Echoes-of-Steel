@@ -774,6 +774,9 @@
           registry: campaignStageRegistry,
           progression: progression,
           createSession: function (stage, context) {
+            if (context.newCampaign) {
+              try { window.localStorage.removeItem('metal-warriors.campaign-mech'); } catch (storageError) {}
+            }
             var initial = garage.getSnapshot().slots[0];
             if (!initial || !initial.loadout) throw new Error('Protected initial mech is unavailable');
             suspendTrainingWorld();
@@ -829,7 +832,10 @@
           onCampaignCompleted: function () {
             toast('Campanha concluída!');
           },
-          onReset: restoreTrainingWorld
+          onReset: function () {
+            try { window.localStorage.removeItem('metal-warriors.campaign-mech'); } catch (storageError) {}
+            restoreTrainingWorld();
+          }
         });
         window.MWCampaignDirectorSession = campaignDirector;
         return campaignDirector.getSnapshot();
@@ -852,6 +858,10 @@
         var result = campaignDirector.exit();
         restoreTrainingWorld();
         return result;
+      };
+      window.MWResetCampaign = function () {
+        if (!campaignDirector) throw new Error('O diretor da campanha ainda não foi configurado.');
+        return campaignDirector.reset();
       };
       window.MWGetCampaignSnapshot = function () {
         return campaignDirector ? campaignDirector.getSnapshot() : {
