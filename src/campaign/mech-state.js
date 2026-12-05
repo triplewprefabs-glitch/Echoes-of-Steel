@@ -6,11 +6,25 @@
       typeof value.mechDefinitionId === 'string' && value.mechDefinitionId.trim() &&
       value.loadout && typeof value.loadout === 'object';
   }
+  function normalize(value) {
+    if (!validMech(value) || (value.version !== 1 && value.version !== 2)) return null;
+    var result = {
+      version: 2,
+      mechDefinitionId: value.mechDefinitionId,
+      loadout: clone(value.loadout),
+      source: value.source === 'abandoned' ? 'abandoned' : 'original',
+      sourceActorId: typeof value.sourceActorId === 'string' ? value.sourceActorId : null
+    };
+    if (Number.isFinite(value.hp) && value.hp >= 0) result.hp = value.hp;
+    if (Number.isFinite(value.maxHp) && value.maxHp > 0) result.maxHp = value.maxHp;
+    if (result.hp !== undefined && result.maxHp !== undefined) result.hp = Math.min(result.hp, result.maxHp);
+    return result;
+  }
   function create(options) {
     options = options || {};
     var storage = options.storage || null;
     var storageKey = options.storageKey || 'metal-warriors.campaign-mech';
-    var original = validMech(options.originalMech) ? clone(options.originalMech) : null;
+    var original = normalize(options.originalMech);
     var current = null;
     function persist() {
       if (storage && typeof storage.setItem === 'function') {
@@ -19,38 +33,42 @@
       }
     }
     function set(mech) {
-      if (!validMech(mech)) throw new TypeError('Campaign mech requires mechDefinitionId and loadout');
-      current = {
-        version: 1,
-        mechDefinitionId: mech.mechDefinitionId,
-        loadout: clone(mech.loadout),
-        source: mech.source === 'abandoned' ? 'abandoned' : 'original',
-        sourceActorId: typeof mech.sourceActorId === 'string' ? mech.sourceActorId : null
-      };
+      var normalized = normalize(Object.assign({ version: 2 }, mech));
+      if (!normalized) throw new TypeError('Campaign mech requires mechDefinitionId and loadout');
+      current = normalized;
       persist();
       return get();
     }
     function get() { return clone(current); }
     function begin() {
       if (current) return get();
-      if (original) return set({ mechDefinitionId: original.mechDefinitionId, loadout: original.loadout, source: 'original' });
       if (storage && typeof storage.getItem === 'function') {
         try {
-          var saved = JSON.parse(storage.getItem(storageKey) || 'null');
-          if (saved && saved.version === 1 && validMech(saved)) {
-            current = saved; return get();
-          }
+          var saved = normalize(JSON.parse(storage.getItem(storageKey) || 'null'));
+          if (saved) { current = saved; persist(); return get(); }
         } catch (_) {}
       }
+      if (original) return set(original);
       return null;
     }
-    function claimAbandoned(actorId, mechDefinitionId, loadout) {
+    function claimAbandoned(actorId, mechDefinitionId, loadout, vitals) {
       if (typeof actorId !== 'string' || !actorId.trim()) throw new TypeError('Neutral mech actor ID is required');
-      return set({ mechDefinitionId: mechDefinitionId, loadout: loadout, source: 'abandoned', sourceActorId: actorId });
+      vitals = vitals || {};
+      return set({ mechDefinitionId: mechDefinitionId, loadout: loadout, source: 'abandoned',
+        sourceActorId: actorId, hp: vitals.hp, maxHp: vitals.maxHp });
+    }
+    function updateVitals(hp, maxHp) {
+      if (!current) throw new Error('Campaign mech state has not been initialized');
+      if (!Number.isFinite(hp) || hp < 0) throw new TypeError('Campaign mech HP must be non-negative');
+      if (maxHp !== undefined && (!Number.isFinite(maxHp) || maxHp <= 0)) throw new TypeError('Campaign mech max HP must be positive');
+      current.hp = maxHp === undefined ? hp : Math.min(hp, maxHp);
+      if (maxHp !== undefined) current.maxHp = maxHp;
+      persist();
+      return get();
     }
     function reset() { current = null; persist(); return get(); }
-    return Object.freeze({ begin: begin, get: get, set: set, claimAbandoned: claimAbandoned, reset: reset,
-      get storageKey() { return storageKey; } });
+    return Object.freeze({ begin: begin, get: get, set: set, claimAbandoned: claimAbandoned,
+      updateVitals: updateVitals, reset: reset, get storageKey() { return storageKey; } });
   }
   root.MWCampaignMechState = Object.freeze({ create: create });
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
