@@ -58,3 +58,12 @@ test("creates exactly seven mech slots with the validated initial mech", () => {
   assert.deepEqual(slots.slice(1), [null, null, null, null, null, null]);
   assert.throws(() => MW.createMechSlots({ ...validFlyer, drillId: null }), /Invalid initial mech/);
 });
+
+test("changes chassis and dependent equipment atomically", () => {
+  const flyer = MW.equipParts(validBiped, [part("body-flyer", "body", "flyer"), part("drill-new", "drill", "helicoidal")]);
+  assert.deepEqual(JSON.parse(JSON.stringify(flyer)), { bodyType: "flyer", headId: "visor_tatico", rightArmId: "metralhadora_laser", leftArmId: null, drillId: "helicoidal" });
+  const biped = MW.equipParts(flyer, [part("body-biped", "body", "biped"), part("left-new", "leftArm", "sabre_plasma")]);
+  assert.equal(MW.validateLoadout(biped).valid, true);
+  assert.equal(biped.drillId, null);
+  assert.equal(biped.leftArmId, "sabre_plasma");
+});
