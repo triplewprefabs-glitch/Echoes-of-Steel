@@ -282,6 +282,14 @@ test("visual inventory lists protected and free parts and equips an owned part",
 
   const inventory = page.locator("#garage-inventory");
   await expect(inventory).toContainText("Peça do mech inicial · protegida");
+  const protectedHead = await page.evaluate(() => {
+    const snapshot = window.MWGarageSession.getSnapshot();
+    const id = snapshot.slots[0].partInstanceIds.find(partId =>
+      snapshot.inventory.parts.find(part => part.instanceId === partId).slot === "head"
+    );
+    return id;
+  });
+  await expect(inventory.locator('[data-instance-id="' + protectedHead + '"]').getByRole("button")).toBeDisabled();
   const oldHead = await page.evaluate(() => {
     const snapshot = window.MWGarageSession.getSnapshot();
     return snapshot.slots[1].partInstanceIds.map(id => snapshot.inventory.parts.find(part => part.instanceId === id))
