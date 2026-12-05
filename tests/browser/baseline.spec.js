@@ -451,7 +451,7 @@ test("campaign hidden-part reward enters the persistent inventory only once per 
   await page.waitForFunction(() => !!window.MWGarageSession);
   const restored = await page.evaluate(() => window.MWGarageSession.getSnapshot());
   expect(restored.campaignRewards.claimedMapIds).toContain("campaign-browser-map-01");
-  expect(restored.inventory.parts.some(part => part.instanceId === "'+collected.id+'")).toBe(true);
+  expect(await page.evaluate(id => window.MWGarageSession.getSnapshot().inventory.parts.some(part => part.instanceId === id), collected.id)).toBe(true);
   const duplicate = await page.evaluate(() => {
     try {
       window.MWCollectHiddenCampaignReward("campaign-browser-map-01");
