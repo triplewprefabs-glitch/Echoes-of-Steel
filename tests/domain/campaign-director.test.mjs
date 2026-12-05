@@ -22,10 +22,14 @@ function memoryStorage(){
 }
 test("stage registry validates official maps and rejects duplicate IDs",async()=>{
   const ctx=await load(),registry=ctx.MWCampaignStageRegistry.create();
+  registry.register(stage("campaign-02",2));
   registry.register(stage("campaign-01",1));
-  assert.equal(registry.size,1);
+  assert.equal(registry.size,2);
+  assert.deepEqual(registry.ids(),["campaign-01","campaign-02"]);
   assert.equal(registry.get("campaign-01").title,"Fase 1");
+  assert.equal(Object.isFrozen(registry.get("campaign-01").geometry),true);
   assert.throws(()=>registry.register(stage("campaign-01",1)),/already registered/);
+  assert.throws(()=>registry.register(stage("campaign-03",2)),/already assigned/);
   assert.throws(()=>registry.register({...stage("bad",13)}),/referenceImage/);
 });
 test("director starts current unlocked map, advances sequentially and saves on exit",async()=>{
