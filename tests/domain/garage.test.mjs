@@ -183,3 +183,32 @@ test("loadout synchronization reuses a free owned part instead of minting a dupl
   assert.equal(updated.slots[2].partInstanceIds.includes(firstHeadId), true);
   assert.equal(updated.inventory.parts.length, beforeCount);
 });
+
+
+test("garage restores a validated snapshot without changing part identities or protection", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  garage.createMech(1, garage.getInitialLoadout());
+  garage.selectSlot(1);
+  const before = garage.getSnapshot();
+  const restored = context.MWGarage.create({ initialSnapshot: before });
+  const after = restored.getSnapshot();
+  assert.equal(JSON.stringify(after), JSON.stringify(before));
+  assert.equal(after.activeSlot, 1);
+  assert.equal(after.slots[0].locked, true);
+  assert.ok(after.slots[0].partInstanceIds.every(id => {
+    const part = after.inventory.parts.find(item => item.instanceId === id);
+    return part.protectedFromBet && part.protectedFromModification;
+  }));
+  restored.createMech(2, restored.getInitialLoadout());
+  const ids = restored.getSnapshot().inventory.parts.map(part => part.instanceId);
+  assert.equal(new Set(ids).size, ids.length);
+});
+
+test("garage refuses a saved snapshot that weakens the initial mech lock", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  const corrupted = garage.getSnapshot();
+  corrupted.slots[0].locked = false;
+  assert.throws(() => context.MWGarage.create({ initialSnapshot: corrupted }), /initial mech is not protected/i);
+});
