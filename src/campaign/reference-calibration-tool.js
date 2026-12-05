@@ -102,6 +102,8 @@
     var dragStart = null, dragEnd = null, status = null, listNode = null, output = null;
     var worldWidth = null, worldHeight = null, layerDepth = null, worldDepth = null, kind = null, materialId = null;
     var collidable = null, destructible = null, health = null, currentIndex = 1;
+    var stageId = null, stageTitle = null, stageDepth = null;
+    var spawnX = null, spawnY = null, exitX = null, exitY = null;
 
     function el(tag, text) { var node = doc.createElement(tag); if (text != null) node.textContent = text; return node; }
     function styled(node, css) { node.style.cssText = css; return node; }
@@ -147,6 +149,11 @@
         collidable: collidable.checked,
         destructible: destructible.checked,
         health: health.value,
+        stageId: stageId ? stageId.value : '',
+        stageTitle: stageTitle ? stageTitle.value : '',
+        stageDepth: stageDepth ? stageDepth.value : '',
+        spawnX: spawnX ? spawnX.value : '', spawnY: spawnY ? spawnY.value : '',
+        exitX: exitX ? exitX.value : '', exitY: exitY ? exitY.value : '',
         selections: selections
       });
     }
@@ -174,6 +181,13 @@
       collidable.checked = draft.collidable !== false;
       destructible.checked = draft.destructible === true;
       health.value = draft.health == null ? '100' : draft.health;
+      if (stageId) stageId.value = draft.stageId || ('campaign-stage-' + String(stageIndex).padStart(2, '0'));
+      if (stageTitle) stageTitle.value = draft.stageTitle || catalog.get(stageIndex).title;
+      if (stageDepth) stageDepth.value = draft.stageDepth == null ? '' : draft.stageDepth;
+      if (spawnX) spawnX.value = draft.spawnX == null ? '' : draft.spawnX;
+      if (spawnY) spawnY.value = draft.spawnY == null ? '' : draft.spawnY;
+      if (exitX) exitX.value = draft.exitX == null ? '' : draft.exitX;
+      if (exitY) exitY.value = draft.exitY == null ? '' : draft.exitY;
       refreshList();
       updateOutput();
       return true;
@@ -224,6 +238,31 @@
         return item;
       }));
     }
+    function buildStage() {
+      if (!activeImage) throw new Error('Carregue uma referência antes de exportar');
+      if (!dimensionsReady()) throw new Error('Informe a largura e a altura do cenário');
+      var required = [stageDepth, spawnX, spawnY, exitX, exitY];
+      if (required.some(function (node) { return !node || node.value.trim() === ''; })) {
+        throw new Error('Informe profundidade do cenário e coordenadas em pixels da entrada e da saída');
+      }
+      var reference = catalog.get(currentIndex);
+      return root.MWCampaignStageExport.createStage({
+        id: stageId.value,
+        title: stageTitle.value,
+        referenceImage: currentIndex,
+        imageWidth: activeImage.width,
+        imageHeight: activeImage.height,
+        worldWidth: Number(worldWidth.value),
+        worldHeight: Number(worldHeight.value),
+        boundsDepth: Number(stageDepth.value),
+        spawnPixel: { x: Number(spawnX.value), y: Number(spawnY.value) },
+        exitPixel: { x: Number(exitX.value), y: Number(exitY.value) },
+        spawnZ: 0,
+        exitZ: 0,
+        selections: selections,
+        actors: []
+      });
+    }
     function updateOutput() {
       if (!selections.length) { output.value = '[]'; saveDraft(); return; }
       if (!dimensionsReady()) {
@@ -231,7 +270,15 @@
           return { id: 'region-' + (index + 1), pixelRect: rect };
         }), null, 2); saveDraft(); return;
       }
-      try { output.value = JSON.stringify(buildGeometry(), null, 2); } catch (error) { output.value = error.message; }
+      try {
+        if (stageDepth && stageDepth.value.trim() && spawnX && spawnX.value.trim() &&
+            spawnY.value.trim() && exitX.value.trim() && exitY.value.trim()) {
+          output.value = JSON.stringify(buildStage(), null, 2);
+        } else {
+          output.value = JSON.stringify(buildGeometry(), null, 2) +
+            '\\n\\n// Para exportar a fase completa, informe profundidade, entrada X/Y e saída X/Y em pixels.';
+        }
+      } catch (error) { output.value = error.message; }
       saveDraft();
     }
     function loadReference(index) {
@@ -292,6 +339,13 @@
       collidable = field('Bloqueia passagem', input('checkbox')); collidable.checked = true;
       destructible = field('Destrutível', input('checkbox')); destructible.checked = false;
       health = field('Vida da estrutura', input('number', '100')); health.min = '1'; health.step = 'any';
+      stageId = field('ID da fase', input('text', 'campaign-stage-01'));
+      stageTitle = field('Título da fase', input('text', catalog.get(1).title));
+      stageDepth = field('Profundidade total do cenário', input('number', '')); stageDepth.min = '0.001'; stageDepth.step = 'any';
+      spawnX = field('Entrada X (pixels)', input('number', '')); spawnX.min = '0'; spawnX.step = 'any';
+      spawnY = field('Entrada Y (pixels)', input('number', '')); spawnY.min = '0'; spawnY.step = 'any';
+      exitX = field('Saída X (pixels)', input('number', '')); exitX.min = '0'; exitX.step = 'any';
+      exitY = field('Saída Y (pixels)', input('number', '')); exitY.min = '0'; exitY.step = 'any';
       card.appendChild(controls);
 
       var statusRow = styled(el('div'), 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;');
@@ -327,24 +381,30 @@
       var clear = el('button', 'Limpar'); clear.className = 'btn'; clear.type = 'button';
       clear.addEventListener('click', function () { selections = []; refreshList(); draw(); updateOutput(); saveDraft(); });
       actions.appendChild(undo); actions.appendChild(clear); side.appendChild(actions);
-      side.appendChild(el('strong', 'Geometria JSON'));
+      side.appendChild(el('strong', 'JSON completo da fase'));
       output = styled(el('textarea'), 'width:100%;min-height:240px;box-sizing:border-box;background:#020617;color:#a7f3d0;border:1px solid #475569;border-radius:6px;padding:8px;font:11px monospace;');
       output.readOnly = true; output.value = '[]'; side.appendChild(output);
-      var copy = el('button', 'Copiar JSON'); copy.className = 'btn btn-primary'; copy.type = 'button';
+      var copy = el('button', 'Copiar fase completa'); copy.className = 'btn btn-primary'; copy.type = 'button';
       copy.addEventListener('click', function () {
         if (!dimensionsReady()) { setStatus('Informe a largura e a altura do cenário para converter pixels em mundo.', true); return; }
         try {
-          var json = JSON.stringify(buildGeometry(), null, 2);
+          var json = JSON.stringify(buildStage(), null, 2);
           if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
-            root.navigator.clipboard.writeText(json).then(function () { setStatus('Geometria copiada.'); })
+            root.navigator.clipboard.writeText(json).then(function () { setStatus('Fase completa copiada: geometria, entrada e saída.'); })
               .catch(function () { output.value = json; output.focus(); output.select(); setStatus('Selecione e copie o JSON exibido.'); });
           } else { output.value = json; output.focus(); output.select(); setStatus('Selecione e copie o JSON exibido.'); }
         } catch (error) { setStatus(error.message, true); }
       });
       side.appendChild(copy); workspace.appendChild(side); card.appendChild(workspace);
       panel.appendChild(card); doc.body.appendChild(panel);
-      stageSelect.addEventListener('change', function () { loadReference(Number(stageSelect.value)); });
-      [worldWidth, worldHeight, worldDepth, layerDepth, kind, materialId, collidable, destructible, health].forEach(function (node) {
+      stageSelect.addEventListener('change', function () {
+        var nextIndex = Number(stageSelect.value);
+        stageId.value = 'campaign-stage-' + String(nextIndex).padStart(2, '0');
+        stageTitle.value = catalog.get(nextIndex).title;
+        loadReference(nextIndex);
+      });
+      [worldWidth, worldHeight, worldDepth, layerDepth, kind, materialId, collidable, destructible, health,
+        stageId, stageTitle, stageDepth, spawnX, spawnY, exitX, exitY].forEach(function (node) {
         node.addEventListener('change', function () { updateOutput(); saveDraft(); });
       });
       refreshList(); loadReference(1); return panel;
