@@ -32,6 +32,7 @@
           mesh.position.y = item.position.y;
           mesh.position.z = item.position.z;
           mesh.parent = container;
+          meshes.push(mesh);
           mesh.isPickable = item.kind !== 'decoration';
           mesh.checkCollisions = item.collidable;
           mesh.metadata = {
@@ -54,7 +55,6 @@
             });
             destructibles.push(destructible);
           }
-          meshes.push(mesh);
         });
       } catch (error) {
         meshes.forEach(function (mesh) { mesh.dispose(); });
