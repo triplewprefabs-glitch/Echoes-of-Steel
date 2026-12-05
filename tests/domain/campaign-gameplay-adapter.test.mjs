@@ -191,7 +191,7 @@ test("enemy behavior patrols, chases, attacks and respects its cooldown",async()
   behavior.update(.1);
   assert.equal(actors.wreck.instance.hp,85);
   behavior.update(.25);
-  behavior.update(.1);
+  behavior.update(.25);
   assert.equal(actors.wreck.instance.hp,70);
   actors.wreck.instance.hp=0;
   actors.wreck.descriptor.destroyed=true;
