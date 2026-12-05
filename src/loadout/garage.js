@@ -65,15 +65,18 @@
         leftArm: loadout.leftArmId ? definitionFor('leftArm', loadout.leftArmId) : null,
         drill: loadout.drillId ? definitionFor('drill', loadout.drillId) : null
       };
+      if (!definitions.body || !definitions.head || !definitions.rightArm) {
+        throw new Error('Loadout references an unknown body, head, or right arm definition');
+      }
+      if (loadout.bodyType === 'flyer' && !definitions.drill) {
+        throw new Error('Flyer mech references an unknown drill definition');
+      }
+      if (loadout.bodyType !== 'flyer' && !definitions.leftArm) {
+        throw new Error('Ground mech references an unknown left arm definition');
+      }
       var parts = [];
       Object.keys(definitions).forEach(function (slot) {
-        if (!definitions[slot]) {
-          if ((slot === 'leftArm' && loadout.leftArmId) || (slot === 'drill' && loadout.drillId)) {
-            throw new Error('Unknown ' + slot + ' definition in loadout');
-          }
-          return;
-        }
-        parts.push(createPart(slot, definitions[slot], protectedPart));
+        if (definitions[slot]) parts.push(createPart(slot, definitions[slot], protectedPart));
       });
       return parts;
     }
@@ -165,6 +168,9 @@
       if (!mech) throw new Error('Cannot equip parts in an empty garage slot');
       var part = getPart(instanceId);
       if (!part) throw new Error('Part does not belong to this inventory');
+      if (slots.some(function (other, index) {
+        return index !== slotIndex && other && other.partInstanceIds.indexOf(instanceId) >= 0;
+      })) throw new Error('This part is already installed in another mech');
       if (part.protectedFromModification || part.protectedFromBet) {
         throw new Error('Parts from the initial mech are locked and cannot be equipped elsewhere');
       }
