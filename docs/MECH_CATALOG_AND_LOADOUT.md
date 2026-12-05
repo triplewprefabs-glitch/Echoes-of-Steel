@@ -134,3 +134,18 @@ A seção de garagem do Hangar oferece **Exportar backup** e **Importar backup**
 - Depois da importação, o estado passa a ser salvo também no armazenamento local do navegador.
 
 O arquivo JSON é uma cópia portátil dos dados locais, não uma sincronização online. Não use backups de origem desconhecida como fonte confiável; a validação estrutural e de compatibilidade é aplicada antes de aceitar os dados.
+
+
+## Recompensas de peças escondidas da campanha
+
+O módulo `src/campaign/rewards.js` fornece a primeira camada de recompensas:
+- Gera uma peça por coleta, escolhida entre corpo, cabeça, braço direito, braço esquerdo ou broca.
+- A definição sempre vem do catálogo oficial; não aceita IDs de peças inventadas.
+- Aplica uma das cinco raridades: Comum, Incomum, Rara, Épica ou Lendária. Pesos iniciais configurados: 60%, 25%, 10%, 4% e 1%.
+- Ao considerar o chassi aéreo como contexto, não sorteia braço esquerdo; para outros chassis, não sorteia broca.
+- A peça entra no inventário como instância independente, com ID próprio e flags de aposta/modificação desprotegidas. Isso não libera as peças do mech inicial.
+- O snapshot da garagem registra os IDs dos mapas já coletados em `campaignRewards.claimedMapIds`; a informação acompanha o armazenamento local e o backup JSON.
+
+A integração disponível é `window.MWCollectHiddenCampaignReward(mapId, context)`. O futuro coletável escondido do mapa deve chamar essa função somente quando o jogador realmente concluir a coleta. O identificador do mapa deve ser estável e único, por exemplo `campaign-world-01-stage-03`. Uma segunda chamada para o mesmo mapa é recusada.
+
+**Limite atual:** ainda não há campanha jogável nem mapas com coletáveis posicionados. O gerador, a entrada no inventário, a prevenção de coleta duplicada e a persistência estão preparados; a ligação com colisão/interação do objeto escondido será feita quando o fluxo de fases e os mapas da campanha forem implementados. O Modo Treino permanece independente.
