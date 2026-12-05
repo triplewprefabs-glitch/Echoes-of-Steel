@@ -1,0 +1,41 @@
+# Arquitetura dos cenários da campanha
+
+## Escopo confirmado
+
+- A campanha usa fases oficiais, construídas a partir das 12 imagens recebidas, na ordem enviada.
+- A jogabilidade permanece lateral 2.5D. A profundidade é usada para volume visual e construção dos cenários, não para liberar exploração 3D em todas as direções.
+- O Editor de Mapas é exclusivo para mapas multiplayer. Ele não cria, edita nem substitui as fases oficiais da campanha.
+- O Modo Treino permanece separado e disponível para testes.
+- Novos inimigos e novas fases poderão ser adicionados depois, sem exigir que o Editor de Mapas multiplayer seja usado.
+
+## Estrutura de uma fase
+
+O módulo `src/campaign/scene-schema.js` define o contrato de dados inicial para uma fase de campanha:
+
+- Identidade: versão, ID e título.
+- Referência: número da imagem de referência (1–12).
+- Modo: `side-2.5d`.
+- Limites do mundo: largura, altura e profundidade.
+- Ponto de entrada e saída.
+- Geometria: plataformas, paredes, tetos, estruturas, decoração e perigos, com posição, dimensões, material, prefab opcional e colisão explícita.
+- Atores: inimigos, mechs neutros, itens coletáveis, checkpoints e saída.
+
+Cada objeto precisa de ID único. Dimensões devem ser positivas e colisões devem ser declaradas explicitamente. Decoração não pode receber colisão por engano; um objeto sólido deve ser classificado como estrutura ou perigo.
+
+## Mechs abandonados
+
+Um ator do tipo `neutral-mech` exige uma definição de mech e a propriedade `pilotable: true`. A validação garante que uma unidade neutra cadastrada como mech abandonado seja pilotável.
+
+A continuidade entre fases deverá guardar o mech de campanha atualmente pilotado em estado próprio da campanha. Esse estado não substitui o inventário permanente, os sete slots da garagem nem o mech inicial protegido.
+
+## Separação dos sistemas
+
+- Campanha: mapas oficiais e seus eventos.
+- Editor multiplayer: mapas personalizados de partidas.
+- Editor de inimigos: definições reutilizáveis de adversários.
+- Prefabs: objetos de cenário reutilizáveis, com suporte futuro a criação pelo jogador no contexto multiplayer.
+- Modo Treino: ambiente independente de testes.
+
+## Limite desta etapa
+
+O schema e seus testes são a primeira fundação de dados. Ainda não há mapas oficiais modelados, renderer de campanha, colisões de campanha integradas, colocação real de inimigos ou mechs abandonados no mundo, nem fluxo de transição entre fases usando o mech pilotado. Essas partes serão implementadas em incrementos separados, sem alterar a pista do Modo Treino enquanto a integração não estiver validada.
