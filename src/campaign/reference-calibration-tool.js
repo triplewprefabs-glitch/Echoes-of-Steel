@@ -103,7 +103,7 @@
     var worldWidth = null, worldHeight = null, layerDepth = null, worldDepth = null, kind = null, materialId = null;
     var collidable = null, destructible = null, health = null, currentIndex = 1;
     var stageId = null, stageTitle = null, stageDepth = null;
-    var spawnX = null, spawnY = null, exitX = null, exitY = null;
+    var spawnX = null, spawnY = null, exitX = null, exitY = null, markerMode = null;
 
     function el(tag, text) { var node = doc.createElement(tag); if (text != null) node.textContent = text; return node; }
     function styled(node, css) { node.style.cssText = css; return node; }
@@ -126,6 +126,20 @@
         context.fillStyle = '#ecfeff'; context.font = 'bold ' + Math.max(12, canvas.width / 90) + 'px sans-serif';
         context.fillText(String(index + 1), rect.x + 5, rect.y + Math.max(15, canvas.height / 55)); context.restore();
       });
+      function drawMarker(xValue, yValue, color, label) {
+        if (xValue == null || yValue == null || xValue === '' || yValue === '') return;
+        var x = Number(xValue), y = Number(yValue);
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        context.save(); context.strokeStyle = color; context.fillStyle = color;
+        context.lineWidth = Math.max(3, canvas.width / 700);
+        context.beginPath(); context.arc(x, y, Math.max(7, canvas.width / 100), 0, Math.PI * 2); context.fill();
+        context.beginPath(); context.moveTo(x - 14, y); context.lineTo(x + 14, y);
+        context.moveTo(x, y - 14); context.lineTo(x, y + 14); context.stroke();
+        context.font = 'bold ' + Math.max(14, canvas.width / 75) + 'px sans-serif';
+        context.fillText(label, x + 12, y - 12); context.restore();
+      }
+      drawMarker(spawnX && spawnX.value, spawnY && spawnY.value, '#22c55e', 'ENTRADA');
+      drawMarker(exitX && exitX.value, exitY && exitY.value, '#f97316', 'SAÍDA');
       if (dragStart && dragEnd) {
         context.save(); context.strokeStyle = '#facc15'; context.lineWidth = Math.max(2, canvas.width / 1200);
         context.setLineDash([8, 5]);
@@ -297,6 +311,7 @@
           spawnX.value = ''; spawnY.value = ''; exitX.value = ''; exitY.value = '';
         }
         draw();
+        draw();
         setStatus(loaded.reference.title + ' · ' + loaded.width + ' × ' + loaded.height + ' px · ' + loaded.reference.credit + ' / VGMaps' +
           (restored ? ' · marcações restauradas' : ' · nova calibração'));
       }).catch(function (error) { if (currentIndex === index) setStatus(error.message + '. Verifique a conexão com VGMaps.', true); });
@@ -361,7 +376,19 @@
       canvas = el('canvas'); canvas.style.cssText = 'display:block;max-width:100%;height:auto;cursor:crosshair;touch-action:none;';
       context = canvas.getContext('2d');
       canvas.addEventListener('pointerdown', function (event) {
-        if (!activeImage) return; canvas.setPointerCapture(event.pointerId); dragStart = imagePoint(event); dragEnd = dragStart; draw();
+        if (!activeImage) return;
+        var point = imagePoint(event);
+        if (markerMode) {
+          var px = Math.max(0, Math.min(activeImage.width, point.x));
+          var py = Math.max(0, Math.min(activeImage.height, point.y));
+          if (markerMode === 'spawn') { spawnX.value = String(Math.round(px)); spawnY.value = String(Math.round(py)); }
+          else { exitX.value = String(Math.round(px)); exitY.value = String(Math.round(py)); }
+          var label = markerMode === 'spawn' ? 'Entrada' : 'Saída';
+          markerMode = null; updateOutput(); saveDraft(); draw();
+          setStatus(label + ' marcada em X ' + Math.round(px) + ', Y ' + Math.round(py) + ' pixels.');
+          return;
+        }
+        canvas.setPointerCapture(event.pointerId); dragStart = point; dragEnd = dragStart; draw();
       });
       canvas.addEventListener('pointermove', function (event) { if (dragStart) { dragEnd = imagePoint(event); draw(); } });
       canvas.addEventListener('pointerup', function (event) {
@@ -385,7 +412,15 @@
       undo.addEventListener('click', function () { selections.pop(); refreshList(); draw(); updateOutput(); saveDraft(); });
       var clear = el('button', 'Limpar'); clear.className = 'btn'; clear.type = 'button';
       clear.addEventListener('click', function () { selections = []; refreshList(); draw(); updateOutput(); saveDraft(); });
-      actions.appendChild(undo); actions.appendChild(clear); side.appendChild(actions);
+      var markSpawn = el('button', 'Marcar entrada no mapa'); markSpawn.className = 'btn'; markSpawn.type = 'button';
+      markSpawn.addEventListener('click', function () {
+        markerMode = 'spawn'; setStatus('Clique na imagem para posicionar a entrada do jogador.');
+      });
+      var markExit = el('button', 'Marcar saída no mapa'); markExit.className = 'btn'; markExit.type = 'button';
+      markExit.addEventListener('click', function () {
+        markerMode = 'exit'; setStatus('Clique na imagem para posicionar a saída da fase.');
+      });
+      actions.appendChild(undo); actions.appendChild(clear); actions.appendChild(markSpawn); actions.appendChild(markExit); side.appendChild(actions);
       side.appendChild(el('strong', 'JSON completo da fase'));
       output = styled(el('textarea'), 'width:100%;min-height:240px;box-sizing:border-box;background:#020617;color:#a7f3d0;border:1px solid #475569;border-radius:6px;padding:8px;font:11px monospace;');
       output.readOnly = true; output.value = '[]'; side.appendChild(output);
