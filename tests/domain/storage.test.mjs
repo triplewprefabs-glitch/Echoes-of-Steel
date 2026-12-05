@@ -23,7 +23,8 @@ test("local garage storage saves and restores a versioned snapshot", async () =>
   const snapshot = {
     slots: [{ slotIndex: 0, locked: true }, null, null, null, null, null, null],
     inventory: { parts: [{ instanceId: "starter-head", rarity: "Comum" }] },
-    activeSlot: 0
+    activeSlot: 0,
+    campaignRewards: { claimedMapIds: ["campaign-map-01"] }
   };
   assert.equal(context.MWLoadoutStorage.save(snapshot), true);
   assert.deepEqual(JSON.parse(JSON.stringify(context.MWLoadoutStorage.load())), snapshot);
