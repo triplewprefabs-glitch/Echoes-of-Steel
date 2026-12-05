@@ -84,3 +84,13 @@ O módulo `src/campaign/runtime.js` orquestra a criação e o descarte de uma fa
 O runtime expõe `load(stage)`, `handleProjectileCollision(hit)`, `actors`, `stageId` e `dispose()`. Um impacto em geometria sólida é comunicado ao projétil para encerrá-lo ou permitir tratamento específico. Ao trocar ou encerrar a fase, o runtime descarta adaptadores, atores e geometria anteriores.
 
 Limites: ainda não há definições concretas de inimigos/mechs conectadas ao `actorFactory`, nem loop de disparo ou detecção física de projéteis integrado ao jogo. O chamador deve fornecer o mesh de colisão confirmado pelo motor e o dano da arma. O runtime é uma camada de composição testável, não uma campanha jogável pronta.
+
+## Estado exclusivo do mech pilotado na campanha
+
+O módulo `src/campaign/mech-state.js` mantém a definição e o loadout do mech atual em uma chave própria (`metal-warriors.campaign-mech`). Ele não lê nem grava a chave da garagem, não consome peças do inventário e não altera os sete slots. O estado aceita o mech original como início e substitui o estado quando o jogador assume um mech abandonado; ao recriar o serviço com o mesmo armazenamento, o mech de campanha pode ser restaurado na fase seguinte.
+
+## Fábrica de atores da campanha
+
+O módulo `src/campaign/actor-factory.js` oferece a fronteira para instanciar inimigos e mechs neutros por adaptadores `spawnEnemy` e `spawnMech`. Mechs neutros recebem `pilotable` e um método `claim()`; assumir um deles exige resolver seu loadout e um adaptador `transferControl`, que transfere o controle no motor do jogo e registra a definição/loadout no estado exclusivo da campanha.
+
+Esta etapa implementa contratos e testes de domínio, mas não conecta modelos reais do hangar/inimigos: o HTML atual ainda é o Modo Treino e não contém uma cena jogável de campanha. A integração real exige fornecer adaptadores que usem as rotinas concretas de spawn, animação, armas, física e controle do jogo. O estado persistido também não modifica a garagem nem promove peças abandonadas ao inventário permanente.
