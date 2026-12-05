@@ -69,8 +69,26 @@ Foi acrescentado `src/loadout/hangar-adapter.js`, carregado antes de `runGame()`
 
 **Limites desta etapa:** o inventário ainda existe somente em memória durante a sessão. Ainda não há gravação em `localStorage`, banco online, transferência de apostas, geração aleatória de peças iniciais, bloqueio por propriedade/inventário ou tela visual de coleção. Os seletores legados ainda mostram opções do catálogo conforme a fase; esta ponte técnica não transforma todo o catálogo em recompensas desbloqueadas.
 
+
+## Garagem de sete mechs e Modo Treino
+
+O módulo `src/loadout/garage.js` cria a estrutura inicial da garagem sem depender da renderização. Ele:
+
+- Gera um chassi inicial aleatório entre bípede, aranha, tanque e aéreo.
+- Escolhe cabeça e braço direito aleatórios do catálogo.
+- Para chassis terrestres, escolhe um braço esquerdo; para o aéreo, escolhe uma broca e não cria braço esquerdo.
+- Registra as peças iniciais como instâncias independentes de raridade **Comum**.
+- Reserva sete posições: a primeira contém o mech inicial e as outras seis começam vazias.
+- Devolve snapshots clonados para impedir que chamadas externas alterem acidentalmente os dados internos.
+
+A aleatoriedade pode ser injetada para que os testes sejam reproduzíveis.
+
+**Importante:** esta garagem é a fundação de domínio e ainda não substitui o mech atualmente controlado no protótipo. A seleção visual dos sete espaços, a instalação das peças da garagem no modelo 3D e a persistência entre sessões ainda serão integradas em etapas próprias.
+
+O protótipo continua abrindo diretamente no **Modo Treino**. A pista, os seletores de classe, o hangar, o avanço manual de fase, o spawn de alvos e os controles de diagnóstico permanecem disponíveis para testar mudanças sem depender de campanha ou multiplayer. O modo treino não será removido quando a campanha for adicionada.
+
 ## Testes e limite atual
 
-Os testes unitários ficam em `tests/domain/loadouts.test.mjs` e cobrem compatibilidade, identidade de peças, inventário, remoção, duplicação de IDs e troca atômica de chassis. O workflow executa esses testes antes dos testes de navegador.
+Os testes unitários ficam em `tests/domain/` e cobrem compatibilidade, identidade de peças, inventário, remoção, duplicação de IDs, troca atômica de chassis, geração do mech inicial e reserva dos sete espaços. Os testes de navegador também verificam que o Modo Treino permanece disponível.
 
-Este núcleo ainda não está conectado aos seletores do hangar nem ao reconstrutor 3D. Também não há ainda persistência local/online, geração aleatória do mech inicial, raridade balanceada ou interface visual do inventário. Essa separação é intencional: primeiro validamos as regras sem risco de quebrar física, armas ou modelos.
+A garagem ainda não está conectada à seleção visual dos sete mechs nem ao reconstrutor 3D. Também não há persistência local/online, raridade balanceada ou interface visual do inventário. Essa separação é intencional: primeiro validamos as regras sem risco de quebrar física, armas ou modelos.
