@@ -640,7 +640,6 @@
       // Garagem inicial separada do loadout legado do treino: esta prévia não altera o mech ativo.
       var garage = window.MWGarage.create({ catalog: CATALOG });
       window.MWGarageSession = garage;
-      window.MWGarageUI.render(document.getElementById("garage-slots"), garage);
 
       // Adaptador temporário entre os seletores legados e o inventário de peças.
       // O estado do hangar é validado antes de reconstruir o modelo 3D.
@@ -665,6 +664,30 @@
       }
 
       syncStateFromHangarAdapter(hangarAdapter.snapshot());
+
+      function renderGarage() {
+        window.MWGarageUI.render(document.getElementById("garage-slots"), garage, {
+          onCreate: function (slotIndex) {
+            try {
+              garage.createMech(slotIndex, hangarAdapter.snapshot().loadout);
+              toast('Mech criado no slot ' + (slotIndex + 1) + '.');
+              renderGarage();
+            } catch (err) {
+              toast('Não foi possível criar o mech: ' + err.message);
+            }
+          },
+          onSelect: function (slotIndex) {
+            try {
+              garage.selectSlot(slotIndex);
+              toast('Slot ' + (slotIndex + 1) + ' selecionado na garagem. A troca do mech ativo será conectada na próxima etapa.');
+              renderGarage();
+            } catch (err) {
+              toast('Não foi possível selecionar o slot: ' + err.message);
+            }
+          }
+        });
+      }
+      renderGarage();
 
       var colliders = [];
       var wallClimbZones = [];
