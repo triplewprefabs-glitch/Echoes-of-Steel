@@ -93,3 +93,21 @@ test("per-region calibration rejects invalid thickness, layer and destructive co
     worldDepth:1,depth:0,collidable:true,destructible:true,maxHealth:0
   }),/health/);
 });
+
+test("calibration drafts preserve actor markers independently for each stage",async()=>{
+  const tool=await loadTool();
+  const values=new Map();
+  const storage={
+    getItem(key){ return values.has(key)?values.get(key):null; },
+    setItem(key,value){ values.set(key,String(value)); }
+  };
+  const store=tool.createDraftStore(storage);
+  const actors=[
+    {id:"stage-01-actor-01",kind:"enemy",enemyDefinitionId:"enemy-grunt",pixel:{x:120,y:80},z:0},
+    {id:"stage-01-actor-02",kind:"neutral-mech",mechDefinitionId:"mech-abandoned",
+      pilotable:true,pixel:{x:450,y:120},z:-1}
+  ];
+  assert.equal(store.save({version:1,stageIndex:1,selections:[],actors}),true);
+  assert.deepEqual(JSON.parse(JSON.stringify(store.load(1).actors)),actors);
+  assert.equal(store.load(2),null);
+});
