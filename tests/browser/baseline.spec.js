@@ -103,6 +103,42 @@ test("hangar part changes do not eject the pilot or break mech class switching",
   expect(errors).toEqual([]);
 });
 
+
+test("training mode remains the default playable sandbox", async ({ page }) => {
+  await page.goto("/index.html");
+  await expect(page.locator("body")).toContainText("MODO TREINO");
+  await expect(page.locator("#btn-next-stage")).toBeVisible();
+  await expect(page.locator("#btn-toggle-hangar")).toBeVisible();
+  await expect(page.locator("#btn-spawn-dummy")).toBeVisible();
+});
+
+test("garage generates a valid common starter mech and keeps six reserved slots", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWGarage && !!window.MWLoadouts && !!window.MWCatalog);
+  const result = await page.evaluate(() => {
+    const garage = window.MWGarage.create({ random: () => 0.999999 });
+    const snapshot = garage.getSnapshot();
+    return {
+      slotCount: snapshot.slots.length,
+      emptyAdditionalSlots: snapshot.slots.slice(1).every(slot => slot === null),
+      rarityCommon: snapshot.inventory.parts.every(part => part.rarity === "Comum"),
+      valid: garage.validate().valid,
+      bodyType: snapshot.slots[0].loadout.bodyType,
+      leftArmId: snapshot.slots[0].loadout.leftArmId,
+      drillId: snapshot.slots[0].loadout.drillId
+    };
+  });
+  expect(result).toEqual({
+    slotCount: 7,
+    emptyAdditionalSlots: true,
+    rarityCommon: true,
+    valid: true,
+    bodyType: "flyer",
+    leftArmId: null,
+    drillId: expect.any(String)
+  });
+});
+
 test("hangar adapter loads and chassis changes remain compatible", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
