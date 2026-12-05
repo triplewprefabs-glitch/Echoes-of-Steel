@@ -178,6 +178,10 @@ A exportação exige dimensões de mundo preenchidas manualmente. Não há escal
 
 **Como abrir:** menu principal → **Campanha** → **Ferramenta de calibração dos mapas**.
 
+### Propriedades independentes por região
+
+Cada seleção captura suas próprias propriedades no momento do arraste: tipo (plataforma, parede, teto, estrutura ou perigo), material, colisão, espessura 3D, posição Z e vida quando destrutível. Assim, regiões diferentes do mesmo mapa podem ter funções e materiais distintos. Os controles passam a valer para a próxima seleção; para alterar uma região já marcada, remova e desenhe novamente. A conversão valida espessura, posição Z e a regra de que uma estrutura destrutível deve bloquear passagem.
+
 ### Rascunhos persistentes por fase
 
 A ferramenta salva automaticamente as regiões marcadas e os parâmetros de calibração no armazenamento local do navegador, usando uma chave própria e separando os dados por índice de fase. Ao reabrir a ferramenta ou retornar a uma fase, as marcações são restauradas. Assim, a calibração pode ser feita em várias sessões sem criar arquivos locais nem alterar o slot/garagem do jogador. Os dados continuam sendo rascunhos de edição: ainda precisam de revisão antes de integrar a geometria ao catálogo jogável.
