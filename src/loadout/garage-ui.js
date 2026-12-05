@@ -110,7 +110,7 @@
       detail.style.cssText = 'margin-top:3px;font-size:9px;color:#94a3b8;line-height:1.4;';
       var installed = Object.prototype.hasOwnProperty.call(installedAt, part.instanceId);
       var status = part.protectedFromModification || part.protectedFromBet ? '🔒 Peça do mech inicial · protegida' :
-        installed ? 'Instalada no slot ' + (installedAt[part.instanceId] + 1) : 'Disponível · ' + part.rarity;
+        installed ? 'Instalada no slot ' + (installedAt[part.instanceId] + 1) : 'Disponível';
       detail.textContent = status + ' · ' + part.rarity;
       info.appendChild(title);
       info.appendChild(detail);
