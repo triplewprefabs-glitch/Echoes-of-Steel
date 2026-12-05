@@ -117,3 +117,29 @@ test("garage rejects invalid loadouts and never edits a protected slot through e
   assert.throws(() => garage.editMech(1, invalidFlyer), /cannot equip a left arm|require a drill/i);
   assert.equal(garage.getSnapshot().slots[1].loadout.leftArmId, garage.getInitialLoadout().leftArmId);
 });
+
+test("a regular garage mech can be edited and can equip an owned unassigned part", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  const loadout = garage.getInitialLoadout();
+  garage.createMech(1, loadout);
+  const firstSet = garage.getSnapshot().slots[1].partInstanceIds.slice();
+  garage.editMech(1, loadout);
+  const swappedHead = firstSet.map(id => garage.getSnapshot().inventory.parts.find(part => part.instanceId === id))
+    .find(part => part && part.slot === "head");
+  const equipped = garage.equipPart(1, swappedHead.instanceId);
+  assert.equal(equipped.slots[1].loadout.headId, swappedHead.definitionId);
+  assert.ok(equipped.slots[1].partInstanceIds.includes(swappedHead.instanceId));
+  assert.equal(equipped.slots[0].locked, true);
+  assert.equal(garage.canBet(swappedHead.instanceId).valid, true);
+});
+
+test("a part already installed in another mech cannot be duplicated into a second slot", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  const loadout = garage.getInitialLoadout();
+  garage.createMech(1, loadout);
+  garage.createMech(2, loadout);
+  const partId = garage.getSnapshot().slots[1].partInstanceIds[1];
+  assert.throws(() => garage.equipPart(2, partId), /already installed in another mech/);
+});
