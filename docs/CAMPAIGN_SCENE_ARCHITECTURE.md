@@ -39,3 +39,18 @@ A continuidade entre fases deverá guardar o mech de campanha atualmente pilotad
 ## Limite desta etapa
 
 O schema e seus testes são a primeira fundação de dados. Ainda não há mapas oficiais modelados, renderer de campanha, colisões de campanha integradas, colocação real de inimigos ou mechs abandonados no mundo, nem fluxo de transição entre fases usando o mech pilotado. Essas partes serão implementadas em incrementos separados, sem alterar a pista do Modo Treino enquanto a integração não estiver validada.
+
+## Construtor Babylon.js (primeiro incremento)
+
+O módulo `src/campaign/scene-builder.js` recebe uma cena Babylon.js e uma fase validada pelo schema. Para cada item de geometria, cria um box 3D com largura, altura e profundidade reais, posição XYZ, material opcional resolvido por callback e colisão configurada explicitamente.
+
+O construtor devolve:
+- raiz transformável da fase;
+- lista de meshes criadas;
+- cópias dos descritores de atores (incluindo mechs neutros pilotáveis);
+- spawn e saída;
+- método `dispose()` para liberar os recursos da fase.
+
+Se a construção falhar no meio, os meshes já criados e a raiz são descartados para não deixar geometria parcial na cena.
+
+Este primeiro incremento é um construtor de geometria modular/graybox, não a reconstrução artística da primeira imagem. A composição exata do mapa será feita após conferir a referência visual original e definir medidas, caminhos, alturas e profundidade. O construtor ainda não instancia IA, pickups ou mechs no mundo; apenas devolve seus descritores para integração posterior.
