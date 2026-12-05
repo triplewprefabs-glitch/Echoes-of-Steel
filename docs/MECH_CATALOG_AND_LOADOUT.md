@@ -142,10 +142,23 @@ O módulo `src/campaign/rewards.js` fornece a primeira camada de recompensas:
 - Gera uma peça por coleta, escolhida entre corpo, cabeça, braço direito, braço esquerdo ou broca.
 - A definição sempre vem do catálogo oficial; não aceita IDs de peças inventadas.
 - Aplica uma das cinco raridades: Comum, Incomum, Rara, Épica ou Lendária. Pesos iniciais configurados: 60%, 25%, 10%, 4% e 1%.
-- Ao considerar o chassi aéreo como contexto, não sorteia braço esquerdo; para outros chassis, não sorteia broca.
+- O sorteio é independente do chassi ativo: pode gerar braço esquerdo para quem está usando um mech aéreo ou broca para quem está usando um mech terrestre. Peças incompatíveis permanecem no inventário para uso futuro em outro slot de mech.
 - A peça entra no inventário como instância independente, com ID próprio e flags de aposta/modificação desprotegidas. Isso não libera as peças do mech inicial.
 - O snapshot da garagem registra os IDs dos mapas já coletados em `campaignRewards.claimedMapIds`; a informação acompanha o armazenamento local e o backup JSON.
 
-A integração disponível é `window.MWCollectHiddenCampaignReward(mapId, context)`. O futuro coletável escondido do mapa deve chamar essa função somente quando o jogador realmente concluir a coleta. O identificador do mapa deve ser estável e único, por exemplo `campaign-world-01-stage-03`. Uma segunda chamada para o mesmo mapa é recusada.
+A integração disponível é `window.MWCollectHiddenCampaignReward(mapId, context)`. O futuro coletável escondido do mapa deve chamar essa função somente quando o jogador realmente concluir a coleta. O identificador do mapa deve ser estável e único, por exemplo `campaign-world-01-stage-03`. Uma segunda chamada para o mesmo mapa é recusada. O parâmetro `context` não filtra os slots: a recompensa não é ajustada ao mech ativo e nunca é equipada automaticamente.
 
 **Limite atual:** ainda não há campanha jogável nem mapas com coletáveis posicionados. O gerador, a entrada no inventário, a prevenção de coleta duplicada e a persistência estão preparados; a ligação com colisão/interação do objeto escondido será feita quando o fluxo de fases e os mapas da campanha forem implementados. O Modo Treino permanece independente.
+
+
+## Progressão da campanha (base técnica)
+
+O módulo `src/campaign/progression.js` adiciona uma máquina de estados independente para a campanha single-player:
+- Recebe uma lista configurável de IDs de fases; a quantidade e os mapas reais serão definidos quando as imagens/etapas forem fornecidas.
+- A primeira fase começa como `available`; as seguintes ficam `locked`.
+- Só permite concluir a fase atualmente disponível. Ao concluir, desbloqueia a próxima em ordem.
+- Persiste o progresso em `localStorage` na chave `metal-warriors.campaign`, validando versão, lista de fases e sequência concluída ao restaurar.
+- Dispara `mw:campaign-start` no primeiro início e `mw:campaign-complete` ao concluir a última fase, eventos já reconhecidos pelo controlador de cinematics.
+- A interface de integração é `window.MWConfigureCampaignProgression(stageIds)`, `window.MWStartCampaign()` e `window.MWCompleteCampaignStage(stageId)`.
+
+**Limite atual:** isto é a base de progressão, não uma campanha jogável ainda. A lista de fases não é preenchida porque os mapas e a quantidade total dependem das imagens que serão enviadas. Também faltam fluxo de objetivos, carregamento dos mapas e pontos reais de coleta. O Modo Treino continua sendo a entrada padrão e não depende dessa progressão.
