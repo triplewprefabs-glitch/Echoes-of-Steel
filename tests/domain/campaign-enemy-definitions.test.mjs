@@ -50,3 +50,17 @@ test("enemy registry rejects incomplete stats, invalid weapons and impossible at
   }));
   assert.equal(ranged.behavior.weaponSide, "right");
 });
+
+test("enemy registry accepts explicit flying movement and validates altitude bounds", async () => {
+  const ctx = await loadRegistry();
+  const flying = ctx.MWCampaignEnemyRegistry.validate(definition({
+    stats: { maxHp: 50, moveSpeed: 2, movementType: "flying", minAltitude: 1, maxAltitude: 8 }
+  }));
+  assert.equal(flying.stats.movementType, "flying");
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    stats: { maxHp: 50, moveSpeed: 2, movementType: "hover" }
+  })), /movementType/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    stats: { maxHp: 50, moveSpeed: 2, movementType: "flying", minAltitude: 8, maxAltitude: 2 }
+  })), /minAltitude/);
+});
