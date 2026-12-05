@@ -378,6 +378,26 @@
         },
         transferControl: transferControl,
         captureRig: function (rig) { return { hp: rig.hp, maxHp: rig.maxHp }; },
+        onMechExited: function (rig, saved) {
+          if (!rig || rig.source !== 'abandoned' || !rig.sourceActorId) return;
+          var record = actorFactory.getActor(rig.sourceActorId);
+          if (!record || !record.descriptor || record.instance !== rig) return;
+          var physics = rig.physicsRoot;
+          var halfHeight = physics && physics.ellipsoid ? physics.ellipsoid.y : 0;
+          var position = physics && physics.position;
+          record.descriptor.loadout = JSON.parse(JSON.stringify(rig.loadout || saved.loadout));
+          record.descriptor.mechDefinitionId = rig.mechDefinitionId;
+          record.descriptor.hp = Number.isFinite(rig.hp) ? rig.hp : saved.hp;
+          record.descriptor.maxHp = Number.isFinite(rig.maxHp) ? rig.maxHp : saved.maxHp;
+          if (position) {
+            record.descriptor.position = {
+              x: position.x,
+              y: position.y - halfHeight,
+              z: position.z
+            };
+          }
+          rig.loadout = JSON.parse(JSON.stringify(record.descriptor.loadout));
+        },
         driveMech: function (rig, input) { rig.pendingInput = input; },
         drivePilot: function (_pilot, input) { pilot.pendingInput = input; },
         stepMech: stepRig,
