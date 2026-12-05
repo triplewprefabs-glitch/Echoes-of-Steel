@@ -75,7 +75,7 @@ test("mech catalog loads before the game initializes", async ({ page }) => {
   expect(catalog).toEqual({
     heads: 11,
     rightArms: 3,
-    leftArms: 25,
+    leftArms: 28,
     drills: 7,
     hasStartingHead: true,
     hasStartingRightArm: true,
