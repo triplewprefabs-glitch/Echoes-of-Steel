@@ -40,7 +40,7 @@ test("director starts current unlocked map, advances sequentially and saves on e
   const progression=ctx.MWCampaignProgression.create({stageIds:registry.ids(),storage});
   const calls=[];
   const director=ctx.MWCampaignDirector.create({registry,progression,createSession(map,context){
-    calls.push("create:"+map.id);
+    calls.push("create:"+map.id+":"+context.newCampaign);
     return {update(dt){calls.push("update:"+dt);},saveForNextStage(){calls.push("save:"+map.id);},
       completeStage(){progression.completeStage(map.id);calls.push("complete:"+map.id);},
       dispose(){calls.push("dispose:"+map.id);}};
@@ -53,7 +53,7 @@ test("director starts current unlocked map, advances sequentially and saves on e
   director.exit();
   assert.equal(director.getSnapshot().active,false);
   assert.equal(director.getSnapshot().progress.currentStageId,"campaign-02");
-  assert.deepEqual(calls,["create:campaign-01","update:0.016","save:campaign-01","complete:campaign-01","dispose:campaign-01","create:campaign-02","save:campaign-02","dispose:campaign-02"]);
+  assert.deepEqual(calls,["create:campaign-01:true","update:0.016","save:campaign-01","complete:campaign-01","dispose:campaign-01","create:campaign-02:false","save:campaign-02","dispose:campaign-02"]);
 });
 test("director can retry stage creation after a missing map is registered",async()=>{
   const ctx=await load(),registry=ctx.MWCampaignStageRegistry.create();
