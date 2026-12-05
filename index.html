@@ -535,6 +535,7 @@
   </script>
   <script src="./src/catalog/catalog.js"></script>
   <script src="./src/loadout/loadouts.js"></script>
+  <script src="./src/loadout/hangar-adapter.js"></script>
 
   <script>
     (function runGame() {
@@ -625,6 +626,29 @@
         aimLocked: false,
         mode2D: false
       };
+
+      // Adaptador temporário entre os seletores legados e o inventário de peças.
+      // O estado do hangar é validado antes de reconstruir o modelo 3D.
+      var hangarAdapter = window.MWHangarAdapter.create({
+        catalog: CATALOG,
+        initialLoadout: {
+          bodyType: 'biped',
+          headId: state.headId,
+          rightArmId: state.rightArmId,
+          leftArmId: state.leftArmId,
+          drillId: null
+        }
+      });
+
+      function syncStateFromHangarAdapter(snapshot) {
+        state.bodyType = snapshot.loadout.bodyType;
+        state.headId = snapshot.loadout.headId;
+        state.rightArmId = snapshot.loadout.rightArmId;
+        state.leftArmId = snapshot.loadout.leftArmId;
+        state.drillId = snapshot.loadout.drillId;
+      }
+
+      syncStateFromHangarAdapter(hangarAdapter.snapshot());
 
       var colliders = [];
       var wallClimbZones = [];
@@ -6100,9 +6124,16 @@
 
         function selectQuickClass(cls) {
           syncCurrentUnitHpStorage();
-          state.bodyType = cls;
           if (cls !== 'pilot') {
-            setTeam(state.team === 'neutral' ? 'ally' : state.team);
+            try {
+              syncStateFromHangarAdapter(hangarAdapter.changeBody(cls));
+              setTeam(state.team === 'neutral' ? 'ally' : state.team);
+            } catch (err) {
+              toast('Não foi possível trocar o chassi: ' + err.message);
+              return;
+            }
+          } else {
+            state.bodyType = 'pilot';
           }
           var selB = document.getElementById('sel-body');
           if (selB) selB.value = cls;
@@ -6135,34 +6166,54 @@
         var selHead = document.getElementById('sel-head');
         if (selHead) {
           selHead.addEventListener('change', function () {
-            state.headId = selHead.value;
-            buildProceduralUnit(false);
+            try {
+              syncStateFromHangarAdapter(hangarAdapter.equip('head', selHead.value));
+              buildProceduralUnit(false);
+            } catch (err) {
+              selHead.value = state.headId;
+              toast('Peça incompatível: ' + err.message);
+            }
           });
         }
 
         var selRight = document.getElementById('sel-right-arm');
         if (selRight) {
           selRight.addEventListener('change', function () {
-            state.rightArmId = selRight.value;
-            buildProceduralUnit(false);
+            try {
+              syncStateFromHangarAdapter(hangarAdapter.equip('rightArm', selRight.value));
+              buildProceduralUnit(false);
+            } catch (err) {
+              selRight.value = state.rightArmId;
+              toast('Peça incompatível: ' + err.message);
+            }
           });
         }
 
         var selLeft = document.getElementById('sel-left-arm');
         if (selLeft) {
           selLeft.addEventListener('change', function () {
-            state.leftArmId = selLeft.value;
-            buildProceduralUnit(false);
-            updateHudLabels();
+            try {
+              syncStateFromHangarAdapter(hangarAdapter.equip('leftArm', selLeft.value));
+              buildProceduralUnit(false);
+              updateHudLabels();
+            } catch (err) {
+              selLeft.value = state.leftArmId || '';
+              toast('Peça incompatível: ' + err.message);
+            }
           });
         }
 
         var selDrill = document.getElementById('sel-drill');
         if (selDrill) {
           selDrill.addEventListener('change', function () {
-            state.drillId = selDrill.value;
-            buildProceduralUnit(false);
-            updateHudLabels();
+            try {
+              syncStateFromHangarAdapter(hangarAdapter.equip('drill', selDrill.value));
+              buildProceduralUnit(false);
+              updateHudLabels();
+            } catch (err) {
+              selDrill.value = state.drillId || '';
+              toast('Peça incompatível: ' + err.message);
+            }
           });
         }
 
