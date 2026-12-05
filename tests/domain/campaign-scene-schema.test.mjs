@@ -98,3 +98,12 @@ test("campaign scene schema accepts image references only within the supplied tw
   assert.equal(schema.validateStage(validStage({ referenceImage: 12 })), true);
   assert.throws(() => schema.validateStage(validStage({ referenceImage: 13 })), /from 1 to 12/);
 });
+
+test("campaign scene schema accepts finite XYZ geometry rotation and rejects invalid rotation", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry[0].rotation = { x: 0, y: 0, z: Math.PI / 4 };
+  assert.equal(schema.validateStage(stage), true);
+  stage.geometry[0].rotation.z = NaN;
+  assert.throws(() => schema.validateStage(stage), /rotation.z must be finite/);
+});
