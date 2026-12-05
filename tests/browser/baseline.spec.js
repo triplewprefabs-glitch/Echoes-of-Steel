@@ -9,7 +9,7 @@ test("the baseline initializes a renderer and a visible canvas", async ({ page }
   const loaderResponse = await loaderResponsePromise;
   expect(loaderResponse.ok(), "engine loader module should load successfully").toBeTruthy();
   await expect(page.locator("#hud-render-mode")).toContainText(
-    /Babylon\\.js 3D|Canvas 2D Fallback/,
+    /Babylon\.js 3D|Canvas 2D Fallback/,
     { timeout: 30_000 }
   );
 
@@ -20,7 +20,7 @@ test("the baseline initializes a renderer and a visible canvas", async ({ page }
 test("the hangar panel opens and closes through its existing controls", async ({ page }) => {
   await page.goto("/metal_warriors_arena_4_8.html");
   await expect(page.locator("#hud-render-mode")).toContainText(
-    /Babylon\\.js 3D|Canvas 2D Fallback/,
+    /Babylon\.js 3D|Canvas 2D Fallback/,
     { timeout: 30_000 }
   );
 
