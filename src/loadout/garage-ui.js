@@ -148,5 +148,6 @@
     container.dataset.partCount = String(snapshot.inventory.parts.length);
     container.dataset.activeSlot = String(activeSlot);
   }
-\n  root.MWGarageUI = Object.freeze({ render: render, renderInventory: renderInventory });
+
+  root.MWGarageUI = Object.freeze({ render: render, renderInventory: renderInventory });
 })(typeof window !== 'undefined' ? window : this);
