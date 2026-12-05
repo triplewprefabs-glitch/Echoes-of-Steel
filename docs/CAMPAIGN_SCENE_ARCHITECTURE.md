@@ -121,3 +121,18 @@ O estado exclusivo `metal-warriors.campaign-mech` agora usa versão 2, migra reg
 
 
 A fábrica de atores expõe também `getActor(id)`, permitindo ao controlador de jogador consultar o descritor e a instância visual do mesmo ator sem duplicar registros. O controlador aceita essa fábrica como registro de atores. Essa conexão fecha a interface de domínio; os adaptadores de controle ainda precisam ser implementados contra a física e os sistemas de combate reais da campanha.
+
+
+## Controle e jogabilidade da campanha
+
+O módulo `src/campaign/gameplay-adapter.js` adiciona uma camada de jogabilidade própria, sem ler ou modificar `state`, `playerGroup`, `playerPos`, `playerVel` ou os controles do Modo Treino.
+
+- Cria um rig separado para o piloto e um colisor físico próprio para cada mech pilotado.
+- Usa as colisões do Babylon.js (`moveWithCollisions`) contra a geometria sólida da fase.
+- Mantém o movimento lateral no eixo X, salto/gravidade no eixo Y e profundidade fixa no eixo Z.
+- Entrada: A/D ou setas para deslocar, W/S para mirar, Espaço para saltar, J/K para disparar e E para entrar/sair. No modo piloto, E entra no mech neutro próximo; sem mech neutro próximo, retorna ao mech original.
+- Disparos são entidades independentes, fazem raycast e enviam impactos ao runtime da campanha. Os perfis de arma (dano, velocidade, recarga e offsets) precisam ser fornecidos por `resolveMechStats` a partir dos dados reais das peças.
+- Estatísticas de HP e movimento também são obrigatoriamente fornecidas por `resolveMechStats`; não há números de balanceamento inventados dentro do adaptador.
+- Câmera e animações podem ser ligadas por callbacks próprios, sem depender do loop de animação do treino.
+
+O módulo já é carregado pelo `index.html`, mas ainda é uma API de sessão: a inicialização de uma fase oficial precisa fornecer cena, spawn, fábrica de atores, definição do mech original, resolução de atributos/armas e runtime ativo. Ainda não existe o fluxo de seleção/início da campanha que crie esses objetos e chame `MWCampaignGameplay.create`; portanto, a pilotagem ainda não está disponível no menu/jogo em execução. O Editor multiplayer e o Modo Treino permanecem separados.
