@@ -20,13 +20,13 @@ test("solid destructible structure blocks passage until destroyed", async () => 
     onDestroyed: event => events.push(event.id)
   });
   assert.equal(mesh.checkCollisions, true);
-  assert.deepEqual(structure.applyDamage(40), { applied: 40, health: 60, destroyed: false });
+  assert.deepEqual(Object.assign({}, structure.applyDamage(40)), { applied: 40, health: 60, destroyed: false });
   assert.equal(mesh.checkCollisions, true);
-  assert.deepEqual(structure.applyDamage(60, "player"), { applied: 60, health: 0, destroyed: true });
+  assert.deepEqual(Object.assign({}, structure.applyDamage(60, "player")), { applied: 60, health: 0, destroyed: true });
   assert.equal(mesh.checkCollisions, false);
   assert.equal(mesh.isVisible, false);
   assert.deepEqual(events, ["blast-door"]);
-  assert.deepEqual(structure.applyDamage(10), { applied: 0, health: 0, destroyed: true });
+  assert.deepEqual(Object.assign({}, structure.applyDamage(10)), { applied: 0, health: 0, destroyed: true });
 });
 
 test("destructible rejects invalid health and damage", async () => {
@@ -40,5 +40,5 @@ test("intact destructible can be repaired without exceeding maximum health", asy
   const Destruction = await load();
   const structure = Destruction.create({ mesh: {}, maxHealth: 10 });
   structure.applyDamage(7);
-  assert.deepEqual(structure.repair(10), { applied: 7, health: 10, destroyed: false });
+  assert.deepEqual(Object.assign({}, structure.repair(10)), { applied: 7, health: 10, destroyed: false });
 });
