@@ -60,8 +60,9 @@ function setup(ctx) {
 test("campaign gameplay creates a separate player rig and moves it from campaign-only input",async()=>{
   const ctx=await load(),{gameplay}=setup(ctx);
   const before=gameplay.controller.activeRig.physicsRoot.position.x;
+  gameplay.setEnabled(true);
   ctx.dispatch("keydown",{code:"ArrowRight",preventDefault(){}});
-  gameplay.setEnabled(true); gameplay.update(.1);
+  gameplay.update(.1);
   assert.ok(gameplay.controller.activeRig.physicsRoot.position.x>before);
   assert.equal(gameplay.controller.activeRig.hp,100);
   gameplay.dispose();
@@ -69,6 +70,10 @@ test("campaign gameplay creates a separate player rig and moves it from campaign
 test("campaign interaction enters an abandoned mech, exits to pilot, and can restore original",async()=>{
   const ctx=await load(),{gameplay}=setup(ctx);
   gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(gameplay.controller.mode,"pilot");
+  ctx.dispatch("keyup",{code:"KeyE"});
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
   assert.equal(gameplay.controller.getSnapshot().source,"abandoned");
