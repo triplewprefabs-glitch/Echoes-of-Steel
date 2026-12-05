@@ -38,6 +38,22 @@ test("preserves part identity, rarity, attributes, model and paint", () => {
   assert.notEqual(created.model, original.model);
 });
 
+test("initial mech parts cannot be wagered or removed from a locked slot", () => {
+  const protectedPart = MW.createPartInstance(part("starter-head", "head", "visor_tatico", {
+    protectedFromBet: true,
+    protectedFromModification: true
+  }));
+  const regularPart = MW.createPartInstance(part("earned-head", "head", "cupula_blindada"));
+  assert.equal(MW.canBetPart(protectedPart).valid, false);
+  assert.match(MW.canBetPart(protectedPart).reason, /protected initial mech/);
+  assert.equal(MW.canBetPart(regularPart).valid, true);
+  const inventory = MW.createInventory([protectedPart, regularPart]);
+  const removal = MW.removePart(inventory, "starter-head");
+  assert.equal(removal.removed, false);
+  assert.equal(removal.inventory.parts.length, 2);
+  assert.equal(MW.removePart(inventory, "earned-head").removed, true);
+});
+
 test("inventory prevents duplicate IDs and removes only the requested instance", () => {
   const inventory = MW.createInventory([part("a", "head", "visor_tatico"), part("b", "head", "cupula_blindada")]);
   assert.throws(() => MW.addPart(inventory, part("a", "head", "visor_tatico")), /Duplicate part instanceId/);
@@ -69,7 +85,7 @@ test("changes chassis and dependent equipment atomically", () => {
 });
 
 test("exports the complete domain API", () => {
-  for (const method of ["createPartInstance", "createInventory", "addPart", "removePart", "validateLoadout", "canEquipPart", "equipPart", "equipParts", "createMechSlots"]) {
+  for (const method of ["createPartInstance", "createInventory", "addPart", "removePart", "canBetPart", "validateLoadout", "canEquipPart", "equipPart", "equipParts", "createMechSlots"]) {
     assert.equal(typeof MW[method], "function", method + " must be exported");
   }
 });
