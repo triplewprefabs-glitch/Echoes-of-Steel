@@ -221,6 +221,7 @@ test("enemy behavior fires its configured weapon from the supplied muzzle adapte
     const target=actors.wreck.instance.physicsRoot;
     return predicate(target)?{hit:true,pickedMesh:target,distance:0.1}:{hit:false};
   };
+  gameplay.setEnabled(true);
   gameplay.update(0.1);
   assert.equal(actors.wreck.instance.hp,83);
   behavior.dispose();
