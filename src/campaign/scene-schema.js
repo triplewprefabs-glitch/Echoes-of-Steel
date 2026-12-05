@@ -3,7 +3,7 @@
 
   var VERSION = 1;
   var PLANE = 'side-2.5d';
-  var GEOMETRY_KINDS = ['platform', 'wall', 'ceiling', 'structure', 'decoration', 'hazard'];
+  var GEOMETRY_KINDS = ['platform', 'wall', 'ceiling', 'structure', 'decoration', 'hazard', 'elevator'];
   var ACTOR_KINDS = ['enemy', 'neutral-mech', 'pickup', 'checkpoint', 'exit'];
 
   function isFiniteNumber(value) {
@@ -46,6 +46,16 @@
           !isFiniteNumber(item.destructible.maxHealth) || item.destructible.maxHealth <= 0) {
         throw new TypeError(label + '.destructible.maxHealth must be a positive number');
       }
+    }
+    if (item.kind === 'elevator') {
+      if (!item.collidable) throw new TypeError(label + ' elevator must be collidable');
+      if (!item.elevator || typeof item.elevator !== 'object' ||
+          !isFiniteNumber(item.elevator.travelY) || item.elevator.travelY <= 0 ||
+          !isFiniteNumber(item.elevator.speed) || item.elevator.speed <= 0) {
+        throw new TypeError(label + '.elevator must define positive travelY and speed');
+      }
+    } else if (item.elevator != null) {
+      throw new TypeError(label + '.elevator settings are only valid for elevator geometry');
     }
     if (item.prefabId != null) requireText(item.prefabId, label + '.prefabId');
     if (item.kind === 'decoration' && item.collidable) {
