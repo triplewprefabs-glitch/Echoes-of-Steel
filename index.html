@@ -3410,7 +3410,7 @@
         return { group: biped, refs: refs };
       }
 
-      function createAbandonedUnitModel3D(loadout) {
+      function createAbandonedUnitModel3D(loadout, campaignStage) {
         var wrapper = new B.TransformNode('abandonedMech', scene);
         var bodyKind = loadout.bodyType || 'biped';
         var built = createMechClassGroup3D({
@@ -3421,7 +3421,7 @@
           rightArmId: loadout.rightArmId,
           leftArmId: loadout.leftArmId,
           drillId: loadout.drillId,
-          stage: state.stage,
+          stage: campaignStage || 1,
           noArms: !!loadout.armsSevered
         });
         built.group.parent = wrapper;
@@ -3440,7 +3440,7 @@
           if (!loadout || !loadout.bodyType || !loadout.headId || !loadout.rightArmId) {
             throw new TypeError('Neutral mech requires a complete visual loadout');
           }
-          var wrapper = createAbandonedUnitModel3D(loadout);
+          var wrapper = createAbandonedUnitModel3D(loadout, context && context.stageNumber);
           try {
             var modelRoot = wrapper.getChildren && wrapper.getChildren()[0];
             if (modelRoot) alignMechModelToGround(modelRoot);
