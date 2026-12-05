@@ -1,0 +1,403 @@
+(function (root) {
+  'use strict';
+
+  function create(options) {
+    options = options || {};
+    var B = options.BABYLON || root.BABYLON;
+    var scene = options.scene;
+    var canvas = options.canvas || (root.document && root.document.getElementById('renderCanvas'));
+    var actorFactory = options.actorFactory;
+    var mechState = options.mechState;
+    var originalMech = options.originalMech;
+    var stageSpawn = options.spawn || { x: 0, y: 0, z: 0 };
+    if (!B || !scene) throw new TypeError('Babylon engine and campaign scene are required');
+    if (!actorFactory || typeof actorFactory.getActor !== 'function') throw new TypeError('Campaign actor factory is required');
+    if (!mechState) throw new TypeError('Campaign mech state is required');
+    if (!originalMech || !originalMech.loadout || !originalMech.mechDefinitionId) {
+      throw new TypeError('Original campaign mech definition and loadout are required');
+    }
+    if (typeof options.resolveMechStats !== 'function') {
+      throw new TypeError('resolveMechStats adapter is required for campaign movement and HP');
+    }
+
+    var keys = Object.create(null);
+    var projectiles = [];
+    var activeRig = null;
+    var enabled = false;
+    var disposed = false;
+    var controller = null;
+    var pilot = createPilot();
+    var lastInput = emptyInput();
+    var projectileId = 0;
+    scene.collisionsEnabled = true;
+
+    function emptyInput() {
+      return { x: 0, y: 0, jump: false, fireRight: false, fireLeft: false, interact: false };
+    }
+
+    function createCollider(name, position, halfWidth, halfHeight, halfDepth) {
+      var mesh = B.MeshBuilder.CreateBox(name, {
+        width: halfWidth * 2, height: halfHeight * 2, depth: halfDepth * 2
+      }, scene);
+      var material = new B.StandardMaterial(name + '-invisible', scene);
+      material.alpha = 0;
+      material.disableColorWrite = true;
+      mesh.material = material;
+      mesh.visibility = 0;
+      mesh.isVisible = false;
+      mesh.isPickable = false;
+      mesh.checkCollisions = true;
+      mesh.ellipsoid = new B.Vector3(halfWidth, halfHeight, halfDepth);
+      mesh.ellipsoidOffset = B.Vector3.Zero();
+      mesh.position.copyFrom(position);
+      return mesh;
+    }
+
+    function attachVisual(physicsRoot, visualRoot) {
+      if (!visualRoot) return;
+      var world = typeof visualRoot.getAbsolutePosition === 'function'
+        ? visualRoot.getAbsolutePosition().clone() : visualRoot.position.clone();
+      visualRoot.parent = physicsRoot;
+      visualRoot.position.set(0, 0, 0);
+      physicsRoot.position.copyFrom(world);
+    }
+
+    function makeRig(descriptor, visualRoot, isPilot) {
+      var stats = options.resolveMechStats(descriptor, { pilot: !!isPilot }) || {};
+      var halfWidth = isPilot ? 0.20 : (Number(stats.colliderHalfWidth) || 0.42);
+      var halfHeight = isPilot ? 0.48 : (Number(stats.colliderHalfHeight) || 0.92);
+      var halfDepth = Number(stats.colliderHalfDepth) || 0.34;
+      var initial = descriptor.position || stageSpawn;
+      var position = new B.Vector3(
+        Number(initial.x) || 0,
+        (Number(initial.y) || 0) + halfHeight,
+        Number(initial.z) || 0
+      );
+      var physicsRoot = createCollider('campaign-collider-' + descriptor.id, position, halfWidth, halfHeight, halfDepth);
+      if (visualRoot) attachVisual(physicsRoot, visualRoot);
+      var maxHp = Number(stats.maxHp);
+      return {
+        id: descriptor.id,
+        root: visualRoot || physicsRoot,
+        physicsRoot: physicsRoot,
+        position: physicsRoot.position,
+        loadout: descriptor.loadout || null,
+        mechDefinitionId: descriptor.mechDefinitionId || null,
+        source: descriptor.source || 'original',
+        sourceActorId: descriptor.sourceActorId || null,
+        hp: Number.isFinite(Number(descriptor.hp)) ? Number(descriptor.hp) : maxHp,
+        maxHp: maxHp,
+        moveSpeed: Number(stats.moveSpeed) || (isPilot ? 3.2 : 3.9),
+        jumpSpeed: Number(stats.jumpSpeed) || (isPilot ? 6.2 : 7.6),
+        gravity: Number(stats.gravity) || -15.5,
+        projectileProfiles: stats.projectiles || {},
+        velocityY: 0,
+        grounded: false,
+        previousJump: false,
+        facing: 1,
+        aim: { x: 1, y: 0 },
+        cooldowns: { right: 0, left: 0 },
+        visible: true,
+        dispose: function () {
+          if (visualRoot && typeof visualRoot.dispose === 'function') visualRoot.dispose(false, false);
+          if (physicsRoot && !physicsRoot.isDisposed()) physicsRoot.dispose(false, true);
+        }
+      };
+    }
+
+    function createPilot() {
+      var group = new B.TransformNode('campaign-pilot-visual', scene);
+      var body = B.MeshBuilder.CreateBox('campaign-pilot-body', { width: 0.34, height: 0.52, depth: 0.24 }, scene);
+      body.parent = group;
+      body.position.y = 0.48;
+      var head = B.MeshBuilder.CreateSphere('campaign-pilot-head', { diameter: 0.24, segments: 10 }, scene);
+      head.parent = group;
+      head.position.y = 0.88;
+      var mat = new B.StandardMaterial('campaign-pilot-material', scene);
+      mat.diffuseColor = new B.Color3(0.65, 0.72, 0.82);
+      body.material = mat;
+      head.material = mat;
+      var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
+      rig.loadout = null;
+      group.setEnabled(false);
+      rig.visible = false;
+      return rig;
+    }
+
+    function spawnMech(descriptor) {
+      var visual;
+      if (typeof options.spawnMechVisual === 'function') {
+        visual = options.spawnMechVisual(descriptor, { scene: scene });
+      } else if (root.MWCampaignVisuals && typeof root.MWCampaignVisuals.createNeutralMech === 'function') {
+        visual = root.MWCampaignVisuals.createNeutralMech(descriptor, { stageId: options.stageId || null });
+      } else {
+        throw new Error('Campaign mech visual adapter is not ready');
+      }
+      var rig = makeRig(descriptor, visual && visual.root, false);
+      rig.visualHandle = visual;
+      rig.loadout = descriptor.loadout;
+      rig.mechDefinitionId = descriptor.mechDefinitionId;
+      return rig;
+    }
+
+    function ensureRig(rig) {
+      if (!rig) return null;
+      if (rig.physicsRoot) return rig;
+      var visualRoot = rig.root || rig;
+      var descriptor = {
+        id: rig.id || 'campaign-mech',
+        position: visualRoot.position || stageSpawn,
+        loadout: rig.loadout,
+        mechDefinitionId: rig.mechDefinitionId,
+        source: rig.source,
+        sourceActorId: rig.sourceActorId,
+        hp: rig.hp
+      };
+      var wrapped = makeRig(descriptor, visualRoot, false);
+      Object.keys(rig).forEach(function (key) {
+        if (key !== 'root' && key !== 'position' && key !== 'dispose') wrapped[key] = rig[key];
+      });
+      wrapped.root = visualRoot;
+      wrapped.loadout = rig.loadout;
+      wrapped.mechDefinitionId = rig.mechDefinitionId;
+      wrapped.disposeVisual = rig.dispose;
+      return wrapped;
+    }
+
+    function transferControl(event) {
+      var from = event.from && event.from.physicsRoot ? event.from : (event.from ? ensureRig(event.from) : null);
+      var to = event.to && event.to.physicsRoot ? event.to : (event.to ? ensureRig(event.to) : null);
+      if (event.toMode === 'pilot' || !to) {
+        if (from && from.physicsRoot) pilot.physicsRoot.position.copyFrom(from.physicsRoot.position);
+        pilot.physicsRoot.position.z = 0;
+        pilot.physicsRoot.setEnabled(true);
+        pilot.root.setEnabled(true);
+        pilot.visible = true;
+        if (from && from !== pilot) from.visible = true;
+        activeRig = pilot;
+      } else {
+        if (pilot && pilot.root) pilot.root.setEnabled(false);
+        pilot.physicsRoot.setEnabled(false);
+        if (from && from !== pilot) from.visible = true;
+        to.physicsRoot.setEnabled(true);
+        to.visible = true;
+        activeRig = to;
+      }
+      if (event.to && event.to !== to) {
+        event.to.physicsRoot = to.physicsRoot;
+        event.to.position = to.position;
+        event.to.root = to.root;
+        event.to.disposePhysics = to.dispose;
+      }
+    }
+
+    function readInput() {
+      var x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
+      var y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
+      return {
+        x: x, y: y, jump: !!keys.Space,
+        fireRight: !!keys.KeyJ, fireLeft: !!keys.KeyK, interact: !!keys.KeyE
+      };
+    }
+
+    function onKeyDown(event) {
+      if (!enabled || disposed) return;
+      keys[event.code] = true;
+      if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].indexOf(event.code) >= 0) {
+        event.preventDefault();
+      }
+    }
+    function onKeyUp(event) { keys[event.code] = false; }
+
+    function interact() {
+      if (!controller) return;
+      if (controller.mode === 'mech') {
+        controller.exitMech();
+        return;
+      }
+      var nearest = null, best = 1.65;
+      var records = actorFactory.getActors();
+      records.forEach(function (actor) {
+        if (!actor || actor.campaignKind !== 'neutral-mech' || actor.pilotable !== true) return;
+        var rootMesh = actor.root;
+        if (!rootMesh || !rootMesh.getAbsolutePosition) return;
+        var p = rootMesh.getAbsolutePosition();
+        var d = Math.hypot(p.x - pilot.position.x, p.y - pilot.position.y);
+        if (d < best) { best = d; nearest = actor.campaignActorId; }
+      });
+      if (nearest) controller.enterMech(nearest);
+    }
+
+    function profileFor(rig, side) {
+      var profiles = rig.projectileProfiles || {};
+      var profile = profiles[side] || (typeof options.resolveWeaponProfile === 'function'
+        ? options.resolveWeaponProfile(rig.loadout, side, rig) : null);
+      return profile && Number.isFinite(profile.speed) && Number.isFinite(profile.damage) &&
+        Number.isFinite(profile.cooldown) ? profile : null;
+    }
+
+    function fire(rig, side) {
+      var profile = profileFor(rig, side);
+      if (!profile || rig.cooldowns[side] > 0) return;
+      rig.cooldowns[side] = Math.max(0.01, profile.cooldown);
+      var origin = rig.physicsRoot.position.clone();
+      origin.x += rig.facing * 0.52;
+      origin.y += 0.45;
+      var mesh = B.MeshBuilder.CreateSphere('campaign-shot-' + (++projectileId), {
+        diameter: Number(profile.radius) > 0 ? profile.radius * 2 : 0.12,
+        segments: 8
+      }, scene);
+      mesh.position.copyFrom(origin);
+      mesh.isPickable = false;
+      mesh.checkCollisions = false;
+      var material = new B.StandardMaterial('campaign-shot-mat-' + projectileId, scene);
+      material.emissiveColor = profile.color ? B.Color3.FromHexString(profile.color) : new B.Color3(0.25, 0.8, 1);
+      mesh.material = material;
+      var dir = rig.aim;
+      projectiles.push({
+        mesh: mesh, x: origin.x, y: origin.y,
+        vx: dir.x * profile.speed, vy: dir.y * profile.speed,
+        damage: profile.damage, life: Number(profile.life) || 2.0,
+        source: 'campaign-player', dispose: function () { mesh.dispose(); }
+      });
+    }
+
+    function updateProjectiles(dt) {
+      for (var i = projectiles.length - 1; i >= 0; i--) {
+        var p = projectiles[i];
+        var nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
+        var dx = nx - p.x, dy = ny - p.y;
+        var length = Math.hypot(dx, dy);
+        if (length > 0.0001) {
+          var ray = new B.Ray(new B.Vector3(p.x, p.y, 0), new B.Vector3(dx / length, dy / length, 0), length + 0.08);
+          var hit = scene.pickWithRay(ray, function (m) {
+            return !!m && m !== p.mesh && m.checkCollisions === true && m.metadata &&
+              !!m.metadata.campaignStageId;
+          });
+          if (hit && hit.hit && hit.pickedMesh) {
+            if (options.campaignRuntime && typeof options.campaignRuntime.handleProjectileCollision === 'function') {
+              options.campaignRuntime.handleProjectileCollision({ mesh: hit.pickedMesh, damage: p.damage, source: p.source, projectile: p });
+            } else if (typeof options.onProjectileHit === 'function') {
+              options.onProjectileHit(hit.pickedMesh, p);
+            }
+            p.dispose();
+            projectiles.splice(i, 1);
+            continue;
+          }
+        }
+        p.x = nx; p.y = ny; p.life -= dt;
+        p.mesh.position.set(nx, ny, 0);
+        if (p.life <= 0) { p.dispose(); projectiles.splice(i, 1); }
+      }
+    }
+
+    function grounded(rig) {
+      var pos = rig.physicsRoot.position;
+      var half = rig.physicsRoot.ellipsoid.y;
+      var ray = new B.Ray(new B.Vector3(pos.x, pos.y, pos.z), new B.Vector3(0, -1, 0), half + 0.12);
+      var hit = scene.pickWithRay(ray, function (m) {
+        return !!m && m !== rig.physicsRoot && m.checkCollisions === true &&
+          !(m.metadata && m.metadata.campaignKind === 'neutral-mech');
+      });
+      return !!(hit && hit.hit && hit.distance <= half + 0.10);
+    }
+
+    function stepRig(rig, dt) {
+      if (!rig || !rig.physicsRoot || !rig.physicsRoot.isEnabled()) return;
+      var input = rig.pendingInput || emptyInput();
+      var pos = rig.physicsRoot.position;
+      if (input.x) rig.facing = input.x > 0 ? 1 : -1;
+      if (Math.abs(input.x) + Math.abs(input.y) > 0.01) {
+        var ax = Math.abs(input.x) > 0.01 ? input.x : rig.facing * 0.05;
+        var len = Math.hypot(ax, input.y) || 1;
+        rig.aim = { x: ax / len, y: input.y / len };
+      }
+      var onGround = grounded(rig);
+      if (input.jump && !rig.previousJump && onGround) rig.velocityY = rig.jumpSpeed;
+      rig.previousJump = input.jump;
+      rig.velocityY += rig.gravity * dt;
+      var beforeY = pos.y;
+      rig.physicsRoot.moveWithCollisions(new B.Vector3(input.x * rig.moveSpeed * dt, rig.velocityY * dt, 0));
+      if (pos.y <= beforeY && rig.velocityY < 0 && grounded(rig)) rig.velocityY = 0;
+      rig.grounded = grounded(rig);
+      rig.cooldowns.right = Math.max(0, rig.cooldowns.right - dt);
+      rig.cooldowns.left = Math.max(0, rig.cooldowns.left - dt);
+      if (input.fireRight) fire(rig, 'right');
+      if (input.fireLeft) fire(rig, 'left');
+    }
+
+    function adapters() {
+      return {
+        spawnOriginal: function (saved) {
+          var descriptor = {
+            id: 'campaign-player-mech', mechDefinitionId: saved.mechDefinitionId,
+            loadout: saved.loadout, position: stageSpawn, source: saved.source || 'original',
+            sourceActorId: saved.sourceActorId || null, hp: saved.hp
+          };
+          var rig = spawnMech(descriptor);
+          rig.hp = Number.isFinite(saved.hp) ? saved.hp : rig.hp;
+          return rig;
+        },
+        transferControl: transferControl,
+        captureRig: function (rig) { return { hp: rig.hp, maxHp: rig.maxHp }; },
+        driveMech: function (rig, input) { rig.pendingInput = input; },
+        drivePilot: function (_pilot, input) { pilot.pendingInput = input; },
+        stepMech: stepRig,
+        stepPilot: stepRig,
+        getOriginalState: function () { return originalMech; },
+        resolveWeaponProfile: options.resolveWeaponProfile
+      };
+    }
+
+    controller = root.MWCampaignPlayerController.create({
+      mechState: mechState, originalMech: originalMech, actors: actorFactory, pilot: pilot,
+      adapters: adapters()
+    });
+
+    function update(dt) {
+      if (!enabled || disposed) return;
+      var input = readInput();
+      if (input.interact && !lastInput.interact) interact();
+      lastInput = input;
+      controller.applyInput(input);
+      controller.step(dt);
+      updateProjectiles(dt);
+    }
+    function setEnabled(value) {
+      enabled = !!value;
+      if (!enabled) {
+        Object.keys(keys).forEach(function (key) { keys[key] = false; });
+        lastInput = emptyInput();
+      }
+    }
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      enabled = false;
+      if (root.removeEventListener) {
+        root.removeEventListener('keydown', onKeyDown);
+        root.removeEventListener('keyup', onKeyUp);
+      }
+      projectiles.forEach(function (p) { p.dispose(); });
+      projectiles.length = 0;
+      if (pilot && pilot.dispose) pilot.dispose();
+    }
+
+    if (root.addEventListener) {
+      root.addEventListener('keydown', onKeyDown);
+      root.addEventListener('keyup', onKeyUp);
+    }
+    if (options.autoStart !== false) controller.initialize();
+    return Object.freeze({
+      controller: controller,
+      update: update,
+      setEnabled: setEnabled,
+      dispose: dispose,
+      get activeRig() { return activeRig; },
+      get pilot() { return pilot; },
+      get enabled() { return enabled; }
+    });
+  }
+
+  root.MWCampaignGameplay = Object.freeze({ create: create });
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
