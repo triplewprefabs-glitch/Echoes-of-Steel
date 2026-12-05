@@ -125,6 +125,7 @@
             return part && part.slot === entry[0] && part.definitionId === entry[1];
           });
           if (!id || usedIds[id]) throw new Error('Saved mech has missing, mismatched, or duplicated part instances');
+          if (!definitionFor(entry[0], entry[1])) throw new Error('Saved mech references an unknown catalog part');
           var part = restoredInventory.parts.find(function (item) { return item.instanceId === id; });
           if (index === 0 && (!part.protectedFromBet || !part.protectedFromModification)) {
             throw new Error('Initial mech parts must remain protected');
@@ -144,7 +145,7 @@
       activeSlot = snapshot.activeSlot;
       initialLoadout = clone(restoredSlots[0].loadout);
       inventory.parts.forEach(function (part) {
-        var match = /^garage-part-(\\d+)$/.exec(part.instanceId);
+        var match = /^garage-part-(\d+)$/.exec(part.instanceId);
         if (match) sequence = Math.max(sequence, Number(match[1]));
       });
     }
