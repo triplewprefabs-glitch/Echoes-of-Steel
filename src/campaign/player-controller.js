@@ -82,13 +82,15 @@
       return getSnapshot();
     }
     function enterMech(actorId) {
-      var actor = actors[actorId];
-      if (!actor || actor.pilotable !== true || !actor.mechDefinitionId) {
+      var record = actors[actorId] || (typeof actors.getActor === 'function' ? actors.getActor(actorId) : null);
+      var actor = record && record.descriptor ? record.descriptor : record;
+      if (!actor || (actor.kind && actor.kind !== 'neutral-mech') || actor.pilotable !== true || !actor.mechDefinitionId) {
         throw new Error('Campaign mech actor is not available or pilotable');
       }
-      var rig = actor.instance || actor;
-      if (!rig.loadout) rig.loadout = clone(actor.loadout);
-      if (!rig.loadout) throw new Error('Campaign mech loadout is missing');
+      var rig = (record && record.instance) || actor.instance || actor;
+      var loadout = actor.loadout || rig.loadout;
+      if (!loadout) throw new Error('Campaign mech loadout is missing');
+      rig.loadout = clone(loadout);
       rig.mechDefinitionId = actor.mechDefinitionId;
       rig.source = 'abandoned';
       rig.sourceActorId = actorId;
