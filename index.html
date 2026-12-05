@@ -6770,7 +6770,7 @@
           } else {
             input.addEventListener('input', function () {
               var raw = input.value;
-              var next = options.choices ? raw : (raw === '' && options.optional ? '' : Number(raw));
+              var next = (options.choices || options.type === 'text') ? raw : (raw === '' && options.optional ? '' : Number(raw));
               writePath(currentDraft, path, next, !!options.optional);
               dirty = true;
               setStatus('Rascunho modificado · ainda não aplicado ao cadastro.', false);
