@@ -143,3 +143,25 @@ test("a part already installed in another mech cannot be duplicated into a secon
   const partId = garage.getSnapshot().slots[1].partInstanceIds[1];
   assert.throws(() => garage.equipPart(2, partId), /already installed in another mech/);
 });
+
+test("updating an active additional mech preserves unchanged part instances", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  const initial = garage.getInitialLoadout();
+  garage.createMech(1, initial);
+  garage.selectSlot(1);
+  const before = garage.getSnapshot().slots[1];
+  const next = { ...initial, headId: context.MWCatalog.heads.find(item => item.id !== initial.headId).id };
+  const updated = garage.updateMechLoadout(1, next);
+  const after = updated.slots[1];
+  assert.equal(after.loadout.headId, next.headId);
+  for (const slot of ["body", "rightArm", "leftArm"]) {
+    const oldPart = before.partInstanceIds.map(id => updated.inventory.parts.find(part => part.instanceId === id)).find(part => part.slot === slot);
+    const newPart = after.partInstanceIds.map(id => updated.inventory.parts.find(part => part.instanceId === id)).find(part => part.slot === slot);
+    assert.equal(newPart.instanceId, oldPart.instanceId);
+  }
+  const newHead = after.partInstanceIds.map(id => updated.inventory.parts.find(part => part.instanceId === id)).find(part => part.slot === "head");
+  assert.equal(newHead.definitionId, next.headId);
+  assert.equal(newHead.rarity, "Comum");
+  assert.throws(() => garage.updateMechLoadout(0, next), /initial mech slot cannot be edited/);
+});
