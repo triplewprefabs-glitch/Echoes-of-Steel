@@ -40,7 +40,8 @@ O primeiro módulo independente está em `src/loadout/loadouts.js` e é disponib
 Funções implementadas:
 
 - Criar instâncias de peças com `instanceId`, slot, definição, modelo, raridade, atributos e pintura.
-- Criar inventário, adicionar peças sem duplicar IDs e remover uma instância específica.
+- Criar inventário, adicionar peças sem duplicar IDs e remover uma instância específica, respeitando bloqueios de modificação.
+- Verificar centralmente se uma peça pode entrar em uma aposta com `canBetPart()`; peças protegidas são recusadas.
 - Validar loadouts completos.
 - Validar compatibilidade de slots antes de equipar.
 - Aplicar várias peças em uma operação atômica ao trocar o chassi, evitando estados intermediários inválidos.
@@ -78,6 +79,8 @@ O módulo `src/loadout/garage.js` cria a estrutura inicial da garagem sem depend
 - Escolhe cabeça e braço direito aleatórios do catálogo.
 - Para chassis terrestres, escolhe um braço esquerdo; para o aéreo, escolhe uma broca e não cria braço esquerdo.
 - Registra as peças iniciais como instâncias independentes de raridade **Comum**.
+- Marca todas as peças originais do mech inicial com `protectedFromBet` e `protectedFromModification`.
+- O slot 1 (índice interno 0) fica bloqueado: não pode ser editado, e nenhuma peça original dele pode ser removida ou usada em apostas.
 - Reserva sete posições: a primeira contém o mech inicial e as outras seis começam vazias.
 - Devolve snapshots clonados para impedir que chamadas externas alterem acidentalmente os dados internos.
 
@@ -91,4 +94,4 @@ O protótipo continua abrindo diretamente no **Modo Treino**. A pista, os seleto
 
 Os testes unitários ficam em `tests/domain/` e cobrem compatibilidade, identidade de peças, inventário, remoção, duplicação de IDs, troca atômica de chassis, geração do mech inicial e reserva dos sete espaços. Os testes de navegador também verificam que o Modo Treino permanece disponível.
 
-A garagem ainda não está conectada à seleção visual dos sete mechs nem ao reconstrutor 3D. Também não há persistência local/online, raridade balanceada ou interface visual do inventário. Essa separação é intencional: primeiro validamos as regras sem risco de quebrar física, armas ou modelos.
+A garagem ainda não está conectada à seleção visual dos sete mechs nem ao reconstrutor 3D. Também não há persistência local/online, raridade balanceada ou interface visual do inventário. A proteção contra apostas já está no domínio local; a validação autoritativa no servidor multiplayer ainda deverá ser implementada quando o backend de apostas existir. Essa separação é intencional: primeiro validamos as regras sem risco de quebrar física, armas ou modelos.
