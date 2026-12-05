@@ -76,3 +76,23 @@ test("campaign mech state migrates v1 records and preserves vitals", async () =>
   const restored=ctx.MWCampaignMechState.create({storage:store}).begin();
   assert.equal(restored.hp,40); assert.equal(restored.maxHp,100);
 });
+
+test("campaign stage continuation restores pilot mode when the previous stage ended on foot", async () => {
+  const ctx=await load(), store=storage();
+  const original={mechDefinitionId:"starter",loadout};
+  const firstState=ctx.MWCampaignMechState.create({storage:store,originalMech:original});
+  const first=ctx.MWCampaignPlayerController.create({mechState:firstState,originalMech:original,adapters:{
+    spawnOriginal(def){return {id:"original",...def,hp:75,maxHp:100};},
+    transferControl(){}
+  }});
+  first.initialize();
+  first.exitMech();
+  assert.equal(firstState.get().playerMode,"pilot");
+  const nextState=ctx.MWCampaignMechState.create({storage:store});
+  const next=ctx.MWCampaignPlayerController.create({mechState:nextState,adapters:{
+    transferControl(){}
+  }});
+  assert.equal(next.initialize().mode,"pilot");
+  assert.equal(next.getSnapshot().isPiloting,false);
+  assert.equal(nextState.get().mechDefinitionId,"starter");
+});
