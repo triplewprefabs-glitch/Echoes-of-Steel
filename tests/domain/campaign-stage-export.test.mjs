@@ -80,7 +80,6 @@ test("stage exporter rejects invalid stage bounds and invalid geometry via scene
   const exporter = await loadExporter();
   assert.throws(() => exporter.createStage({...baseOptions(), boundsDepth: 0}), /Stage depth/);
   const options = baseOptions();
-  options.selections[0].collidable = false;
-  options.selections[0].kind = "platform";
-  assert.throws(() => exporter.createStage(options), /collidable must be boolean/);
+  options.selections[0].worldDepth = 0;
+  assert.throws(() => exporter.createStage(options), /positive width, height and depth/);
 });
