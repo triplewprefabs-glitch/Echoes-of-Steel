@@ -122,3 +122,15 @@ O módulo `src/loadout/storage.js` grava o snapshot da garagem em `localStorage`
 Na inicialização, `src/loadout/garage.js` valida a estrutura, os loadouts, a correspondência entre peças e slots, a unicidade das instâncias e a proteção do slot inicial antes de aceitar o snapshot. Dados corrompidos ou incompatíveis não são aplicados parcialmente; o jogo inicia uma garagem nova para manter o Modo Treino acessível.
 
 A persistência é local ao navegador/dispositivo e não substitui armazenamento de servidor. Limpar os dados do site ou trocar de navegador/dispositivo remove o acesso a essa cópia local. A transferência de apostas online continuará dependendo de backend autoritativo.
+
+
+## Backup portátil da garagem
+
+A seção de garagem do Hangar oferece **Exportar backup** e **Importar backup**:
+- Exportar gera `metal-warriors-garage-backup.json` com slots, inventário e slot ativo.
+- Importar aceita somente o formato/versionamento reconhecido e primeiro constrói uma garagem temporária.
+- A garagem atual só é substituída depois que o módulo de domínio valida slots, loadouts, catálogo, IDs e proteção do mech inicial.
+- Arquivos inválidos ou incompatíveis são recusados sem apagar a garagem que já está carregada.
+- Depois da importação, o estado passa a ser salvo também no armazenamento local do navegador.
+
+O arquivo JSON é uma cópia portátil dos dados locais, não uma sincronização online. Não use backups de origem desconhecida como fonte confiável; a validação estrutural e de compatibilidade é aplicada antes de aceitar os dados.
