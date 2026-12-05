@@ -393,6 +393,13 @@
       spawnY = field('Entrada Y (pixels)', input('number', '')); spawnY.min = '0'; spawnY.step = 'any';
       exitX = field('Saída X (pixels)', input('number', '')); exitX.min = '0'; exitX.step = 'any';
       exitY = field('Saída Y (pixels)', input('number', '')); exitY.min = '0'; exitY.step = 'any';
+      actorKind = field('Tipo de ator', el('select'));
+      ['enemy', 'neutral-mech', 'pickup', 'checkpoint', 'exit'].forEach(function (value) {
+        var option = el('option', value); option.value = value; actorKind.appendChild(option);
+      });
+      actorKind.style.cssText = 'width:100%;background:#020617;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:8px;';
+      actorDefinition = field('ID da definição (inimigo/mech/recompensa)', input('text', ''));
+      actorZ = field('Camada Z do ator', input('number', '0')); actorZ.step = 'any';
       card.appendChild(controls);
 
       var statusRow = styled(el('div'), 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;');
@@ -408,11 +415,32 @@
         if (markerMode) {
           var px = Math.max(0, Math.min(activeImage.width, point.x));
           var py = Math.max(0, Math.min(activeImage.height, point.y));
-          if (markerMode === 'spawn') { spawnX.value = String(Math.round(px)); spawnY.value = String(Math.round(py)); }
-          else { exitX.value = String(Math.round(px)); exitY.value = String(Math.round(py)); }
-          var label = markerMode === 'spawn' ? 'Entrada' : 'Saída';
+          if (markerMode === 'spawn') {
+            spawnX.value = String(Math.round(px)); spawnY.value = String(Math.round(py));
+          } else if (markerMode === 'exit') {
+            exitX.value = String(Math.round(px)); exitY.value = String(Math.round(py));
+          } else if (markerMode === 'actor') {
+            var kindValue = actorKind.value;
+            var definition = actorDefinition.value.trim();
+            if ((kindValue === 'enemy' || kindValue === 'neutral-mech' || kindValue === 'pickup') && !definition) {
+              setStatus('Informe o ID da definição do inimigo, mech ou recompensa antes de posicionar.', true);
+              return;
+            }
+            var descriptor = {
+              id: 'stage-' + String(currentIndex).padStart(2, '0') + '-actor-' + String(actors.length + 1).padStart(2, '0'),
+              kind: kindValue,
+              pixel: { x: Math.round(px), y: Math.round(py) },
+              z: Number(actorZ.value || 0)
+            };
+            if (kindValue === 'enemy') descriptor.enemyDefinitionId = definition;
+            if (kindValue === 'neutral-mech') { descriptor.mechDefinitionId = definition; descriptor.pilotable = true; }
+            if (kindValue === 'pickup') descriptor.rewardId = definition;
+            actors.push(descriptor);
+            refreshActorList();
+          }
+          var label = markerMode === 'spawn' ? 'Entrada' : markerMode === 'exit' ? 'Saída' : 'Ator';
           markerMode = null; updateOutput(); saveDraft(); draw();
-          setStatus(label + ' marcada em X ' + Math.round(px) + ', Y ' + Math.round(py) + ' pixels.');
+          setStatus(label + ' marcado em X ' + Math.round(px) + ', Y ' + Math.round(py) + ' pixels.);
           return;
         }
         canvas.setPointerCapture(event.pointerId); dragStart = point; dragEnd = dragStart; draw();
@@ -434,6 +462,8 @@
       imageWrap.appendChild(canvas); workspace.appendChild(imageWrap);
       var side = styled(el('div'), 'min-width:0;'); side.appendChild(el('strong', 'Regiões marcadas'));
       listNode = styled(el('div'), 'margin:6px 0 12px;max-height:180px;overflow:auto;'); side.appendChild(listNode);
+      side.appendChild(el('strong', 'Atores posicionados'));
+      actorListNode = styled(el('div'), 'margin:6px 0 12px;max-height:180px;overflow:auto;'); side.appendChild(actorListNode);
       var actions = styled(el('div'), 'display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;');
       var undo = el('button', 'Desfazer última'); undo.className = 'btn'; undo.type = 'button';
       undo.addEventListener('click', function () { selections.pop(); refreshList(); draw(); updateOutput(); saveDraft(); });
@@ -447,7 +477,13 @@
       markExit.addEventListener('click', function () {
         markerMode = 'exit'; setStatus('Clique na imagem para posicionar a saída da fase.');
       });
-      actions.appendChild(undo); actions.appendChild(clear); actions.appendChild(markSpawn); actions.appendChild(markExit); side.appendChild(actions);
+      var markActor = el('button', 'Posicionar ator no mapa'); markActor.className = 'btn'; markActor.type = 'button';
+      markActor.addEventListener('click', function () {
+        markerMode = 'actor';
+        setStatus('Clique na referência para posicionar: ' + actorKind.value + '.');
+      });
+      actions.appendChild(undo); actions.appendChild(clear); actions.appendChild(markSpawn);
+      actions.appendChild(markExit); actions.appendChild(markActor); side.appendChild(actions);
       side.appendChild(el('strong', 'JSON completo da fase'));
       output = styled(el('textarea'), 'width:100%;min-height:240px;box-sizing:border-box;background:#020617;color:#a7f3d0;border:1px solid #475569;border-radius:6px;padding:8px;font:11px monospace;');
       output.readOnly = true; output.value = '[]'; side.appendChild(output);
@@ -466,10 +502,10 @@
       panel.appendChild(card); doc.body.appendChild(panel);
       stageSelect.addEventListener('change', function () { loadReference(Number(stageSelect.value)); });
       [worldWidth, worldHeight, worldDepth, layerDepth, kind, materialId, collidable, destructible, health,
-        stageId, stageTitle, stageDepth, spawnX, spawnY, exitX, exitY].forEach(function (node) {
+        stageId, stageTitle, stageDepth, spawnX, spawnY, exitX, exitY, actorKind, actorDefinition, actorZ].forEach(function (node) {
         node.addEventListener('change', function () { updateOutput(); saveDraft(); });
       });
-      refreshList(); loadReference(1); return panel;
+      refreshList(); refreshActorList(); loadReference(1); return panel;
     }
     return Object.freeze({ open: open, close: close, get selections() { return selections.slice(); } });
   }
