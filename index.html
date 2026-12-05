@@ -471,6 +471,7 @@
   <script type="module" src="./src/audio/audio.js"></script>
 
 <script type="module" src="./src/campaign/cinematics.js"></script>
+<script type="module" src="./src/ui/notifications.js"></script>
 
   <script>
     (function loadBabylonWithFastFallback() {
@@ -738,12 +739,7 @@
       var ROCKET_FIST_VARIANTS = ['broca', 'esfera', 'garra_foguete', 'martelo'];
 
       function toast(msg) {
-        var el = document.getElementById('toast-banner');
-        if (!el) return;
-        el.textContent = msg;
-        el.classList.remove('hidden');
-        clearTimeout(toast._t);
-        toast._t = setTimeout(function () { el.classList.add('hidden'); }, 1800);
+        if (window.MWUI) window.MWUI.toast(msg);
       }
 
       function playSynth(type) { if (window.MWAudio) window.MWAudio.playSynth(type); }
