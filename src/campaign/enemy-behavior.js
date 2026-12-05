@@ -61,7 +61,7 @@
       }
       transition('attack', target);
       if (cooldown <= 0) {
-        var result = typeof combat.attackTarget === 'function'
+        var result = config.weaponSide && typeof combat.attackTarget === 'function'
           ? combat.attackTarget(target.actorId, config)
           : combat.damageTarget(target.actorId, config.damage);
         cooldown = config.attackCooldown;
