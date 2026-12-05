@@ -35,7 +35,7 @@
       return isFiniteNumber(item.size[key]) && item.size[key] > 0;
     })) throw new TypeError(label + '.size must contain positive width, height and depth');
     if (typeof item.collidable !== 'boolean') throw new TypeError(label + '.collidable must be boolean');
-    if (item.materialId != null) requireText(item.materialId, label + '.materialId');
+    if (item.rotation != null) {\n      validateTransform(item.rotation, label + '.rotation');\n    }\n    if (item.materialId != null) requireText(item.materialId, label + '.materialId');
     if (item.destructible != null) {
       if (!item.collidable) throw new TypeError(label + ' destructible geometry must be collidable');
       if (item.kind === 'decoration') throw new TypeError(label + ' decoration cannot be destructible');
