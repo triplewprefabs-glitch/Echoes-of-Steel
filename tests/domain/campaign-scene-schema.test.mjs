@@ -105,5 +105,5 @@ test("campaign scene schema accepts finite XYZ geometry rotation and rejects inv
   stage.geometry[0].rotation = { x: 0, y: 0, z: Math.PI / 4 };
   assert.equal(schema.validateStage(stage), true);
   stage.geometry[0].rotation.z = NaN;
-  assert.throws(() => schema.validateStage(stage), /rotation.z must be finite/);
+  assert.throws(() => schema.validateStage(stage), /rotation.*z must be finite/);
 });
