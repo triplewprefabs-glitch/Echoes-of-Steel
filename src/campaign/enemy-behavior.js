@@ -61,7 +61,9 @@
       }
       transition('attack', target);
       if (cooldown <= 0) {
-        var result = combat.damageTarget(target.actorId, config.damage);
+        var result = typeof combat.attackTarget === 'function'
+          ? combat.attackTarget(target.actorId, config)
+          : combat.damageTarget(target.actorId, config.damage);
         cooldown = config.attackCooldown;
         if (typeof callbacks.onAttack === 'function') {
           callbacks.onAttack({ targetId: target.actorId, damage: config.damage, result: result });
