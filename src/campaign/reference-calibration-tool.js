@@ -259,7 +259,6 @@
       if (required.some(function (node) { return !node || node.value.trim() === ''; })) {
         throw new Error('Informe profundidade do cenário e coordenadas em pixels da entrada e da saída');
       }
-      var reference = catalog.get(currentIndex);
       return root.MWCampaignStageExport.createStage({
         id: stageId.value,
         title: stageTitle.value,
@@ -296,7 +295,7 @@
     }
     function loadReference(index) {
       if (activeImage) saveDraft();
-      currentIndex = index; selections = []; activeImage = null; dragStart = null; dragEnd = null;
+      currentIndex = index; selections = []; activeImage = null; dragStart = null; dragEnd = null; markerMode = null;
       context.clearRect(0, 0, canvas.width, canvas.height); refreshList(); output.value = '[]';
       setStatus('Carregando imagem de referência ' + index + '…');
       catalog.load(index).then(function (loaded) {
