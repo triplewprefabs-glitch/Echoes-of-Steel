@@ -42,4 +42,11 @@ test("enemy registry rejects incomplete stats, invalid weapons and impossible at
   assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
     behavior: { detectionRange: 2, attackRange: 3, attackCooldown: 1, damage: 1, chaseSpeed: 1 }
   })), /cannot exceed/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: { detectionRange: 12, attackRange: 2, attackCooldown: 1, damage: 1, chaseSpeed: 1, weaponSide: "left" }
+  })), /registered weapon profile/);
+  const ranged = ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: { detectionRange: 12, attackRange: 2, attackCooldown: 1, damage: 1, chaseSpeed: 1, weaponSide: "right" }
+  }));
+  assert.equal(ranged.behavior.weaponSide, "right");
 });
