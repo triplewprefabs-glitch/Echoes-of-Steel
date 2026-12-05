@@ -53,6 +53,17 @@
       if (behavior.attackRange > behavior.detectionRange) {
         throw new RangeError('Enemy behavior.attackRange cannot exceed detectionRange');
       }
+      ['preferredRange', 'retreatRange', 'burstInterval'].forEach(function (key) {
+        if (behavior[key] != null && (!Number.isFinite(behavior[key]) || behavior[key] < 0)) {
+          throw new TypeError('Enemy behavior.' + key + ' must be finite and non-negative');
+        }
+      });
+      if (behavior.burstCount != null && (!Number.isInteger(behavior.burstCount) || behavior.burstCount < 1 || behavior.burstCount > 12)) {
+        throw new RangeError('Enemy behavior.burstCount must be an integer between 1 and 12');
+      }
+      if (behavior.preferredRange != null && behavior.preferredRange < behavior.attackRange) {
+        throw new RangeError('Enemy behavior.preferredRange cannot be lower than attackRange');
+      }
       if (behavior.weaponSide != null && behavior.weaponSide !== 'right' && behavior.weaponSide !== 'left') {
         throw new TypeError('Enemy behavior.weaponSide must be right or left');
       }
