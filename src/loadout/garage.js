@@ -38,7 +38,9 @@
         model: clone(definition),
         rarity: 'Comum',
         attributes: {},
-        paint: null
+        paint: null,
+        protectedFromBet: true,
+        protectedFromModification: true
       });
       inventory = domain.addPart(inventory, instance);
       return instance;
@@ -67,6 +69,8 @@
 
     var initialMech = Object.freeze({
       slotIndex: 0,
+      locked: true,
+      protectedFromBet: true,
       loadout: clone(loadout),
       partInstanceIds: parts.map(function (part) { return part.instanceId; })
     });
