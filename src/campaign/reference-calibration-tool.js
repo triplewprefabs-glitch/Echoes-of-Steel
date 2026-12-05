@@ -17,7 +17,7 @@
 
   function createRegionSelection(rect, settings) {
     if (!rect || !settings) throw new TypeError('Region rectangle and settings are required');
-    var kinds = ['platform', 'wall', 'ceiling', 'structure', 'hazard'];
+    var kinds = ['platform', 'wall', 'ceiling', 'structure', 'hazard', 'elevator'];
     var kind = settings.kind || 'platform';
     var worldDepth = Number(settings.worldDepth);
     var depth = Number(settings.depth == null ? 0 : settings.depth);
@@ -38,6 +38,15 @@
       var maxHealth = Number(settings.maxHealth);
       if (!Number.isFinite(maxHealth) || maxHealth <= 0) throw new RangeError('Destructible health must be positive and finite');
       result.destructible = { maxHealth: maxHealth };
+    }
+    if (kind === 'elevator') {
+      var travelY = Number(settings.travelY);
+      var speed = Number(settings.speed);
+      if (!Number.isFinite(travelY) || travelY <= 0 || !Number.isFinite(speed) || speed <= 0) {
+        throw new RangeError('Elevator travelY and speed must be positive and finite');
+      }
+      result.elevator = { travelY: travelY, speed: speed };
+      result.collidable = true;
     }
     return result;
   }
