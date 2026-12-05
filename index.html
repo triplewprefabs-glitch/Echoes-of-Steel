@@ -320,7 +320,7 @@
     <div class="top-bar">
       <div class="panel bar-group interactive">
         <span id="team-dot" style="width:10px;height:10px;border-radius:50%;background:#dc2626;display:inline-block;"></span>
-        <strong style="font-size:13px;">MODO TREINO · Pista 2.5D/3D</strong>
+        <strong id="hud-mode-label" style="font-size:13px;">MODO TREINO · Pista 2.5D/3D</strong>
         <span class="badge">Fase <b id="hud-stage">1</b></span>
         <span class="badge" id="hud-unit-label">Mech Bípede (Aliado)</span>
         <span class="badge" id="hud-render-mode" style="color:#93c5fd;">Iniciando...</span>
@@ -336,6 +336,7 @@
       <div class="panel bar-group interactive">
         <button id="btn-toggle-hangar" class="btn btn-primary">Hangar & Peças</button>
         <button id="btn-campaign-menu" class="btn">Campanha</button>
+        <button id="btn-campaign-exit" class="btn btn-amber" style="display:none;">Sair da campanha</button>
         <button id="btn-next-stage" class="btn btn-success">+ Avançar Fase</button>
         <button id="btn-eject-pilot" class="btn btn-amber">Ejetar / Entrar (E)</button>
         <button id="btn-cam-mode" class="btn">Câmera: 2.5D</button>
@@ -712,8 +713,14 @@
             return { node: node, enabled: enabled, visible: node.isVisible };
           }),
           cameraPosition: camera && camera.position ? camera.position.clone() : null,
-          cameraTarget: camera && typeof camera.getTarget === 'function' ? camera.getTarget().clone() : null
+          cameraTarget: camera && typeof camera.getTarget === 'function' ? camera.getTarget().clone() : null,
+          hudPointerEvents: document.getElementById('hud-overlay') ? document.getElementById('hud-overlay').style.pointerEvents : '',
+          hudOpacity: document.getElementById('hud-overlay') ? document.getElementById('hud-overlay').style.opacity : ''
         };
+        var trainingHud = document.getElementById('hud-overlay');
+        var campaignExitButton = document.getElementById('btn-campaign-exit');
+        if (trainingHud) { trainingHud.style.pointerEvents = 'none'; trainingHud.style.opacity = '0.72'; }
+        if (campaignExitButton) { campaignExitButton.style.display = 'inline-block'; campaignExitButton.style.pointerEvents = 'auto'; }
         campaignTrainingSnapshot.nodes.forEach(function (entry) {
           if (entry.node && typeof entry.node.setEnabled === 'function') entry.node.setEnabled(false);
           else if (entry.node) entry.node.isVisible = false;
@@ -731,6 +738,15 @@
         if (camera && campaignTrainingSnapshot.cameraTarget && typeof camera.setTarget === 'function') {
           camera.setTarget(campaignTrainingSnapshot.cameraTarget);
         }
+        var trainingHud = document.getElementById('hud-overlay');
+        var campaignExitButton = document.getElementById('btn-campaign-exit');
+        if (trainingHud) {
+          trainingHud.style.pointerEvents = campaignTrainingSnapshot.hudPointerEvents;
+          trainingHud.style.opacity = campaignTrainingSnapshot.hudOpacity;
+        }
+        if (campaignExitButton) { campaignExitButton.style.display = 'none'; campaignExitButton.style.pointerEvents = ''; }
+        var modeLabel = document.getElementById('hud-mode-label');
+        if (modeLabel) modeLabel.textContent = 'MODO TREINO · Pista 2.5D/3D';
         campaignTrainingSnapshot = null;
       }
 
@@ -804,6 +820,8 @@
             }
           },
           onStageStarted: function (stage) {
+            var modeLabel = document.getElementById('hud-mode-label');
+            if (modeLabel) modeLabel.textContent = 'CAMPANHA · 2.5D';
             var hudStage = document.getElementById('hud-stage');
             if (hudStage) hudStage.textContent = String(stage.referenceImage);
             toast('Campanha: ' + stage.title);
@@ -6725,6 +6743,11 @@
 
         var campaignButton = document.getElementById('btn-campaign-menu');
         if (campaignButton) campaignButton.addEventListener('click', window.MWOpenCampaignMenu);
+        var campaignExitButton = document.getElementById('btn-campaign-exit');
+        if (campaignExitButton) campaignExitButton.addEventListener('click', function () {
+          try { window.MWExitCampaign(); }
+          catch (error) { toast('Não foi possível sair da campanha: ' + error.message); }
+        });
 
         var hangarPanel = document.getElementById('hangar-panel');
         var btnHangar = document.getElementById('btn-toggle-hangar');
