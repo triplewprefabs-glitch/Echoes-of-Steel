@@ -81,3 +81,32 @@ test("enemy behavior accepts preferred attack range and bounded burst patterns",
       burstCount: 13 }
   })), /burstCount/);
 });
+
+
+test("enemy editor drafts are isolated until saved and can update a stable registered id", async () => {
+  const ctx = await loadRegistry();
+  const registry = ctx.MWCampaignEnemyRegistry;
+  const draft = registry.createDraft();
+  assert.deepEqual(JSON.parse(JSON.stringify(draft)), {
+    id: "", name: "", visualId: "", stats: {}, weapons: {}, behavior: {}
+  });
+  assert.equal(registry.list().length, 0);
+  assert.throws(() => registry.saveDraft(draft), /id/);
+  assert.equal(registry.list().length, 0);
+
+  const source = definition();
+  const editable = registry.createDraft(source);
+  editable.stats.maxHp = 180;
+  assert.equal(source.stats.maxHp, 120);
+  const saved = registry.saveDraft(editable);
+  assert.equal(saved.stats.maxHp, 180);
+  assert.equal(registry.resolve("test-scout").stats.maxHp, 180);
+
+  const revision = registry.createDraft(saved);
+  revision.stats.moveSpeed = 4.25;
+  const updated = registry.saveDraft(revision, "test-scout");
+  assert.equal(updated.stats.moveSpeed, 4.25);
+  assert.equal(registry.list().length, 1);
+  assert.throws(() => registry.saveDraft({ ...revision, id: "renamed-scout" }, "test-scout"), /id cannot be changed/);
+  assert.equal(registry.resolve("test-scout").id, "test-scout");
+});
