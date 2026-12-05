@@ -59,6 +59,7 @@
       if (rect.materialId != null) item.materialId = rect.materialId;
       if (rect.prefabId != null) item.prefabId = rect.prefabId;
       if (rect.destructible != null) item.destructible = JSON.parse(JSON.stringify(rect.destructible));
+      if (rect.elevator != null) item.elevator = JSON.parse(JSON.stringify(rect.elevator));
       if (rect.rotation != null) item.rotation = {
         x: rect.rotation.x || 0,
         y: rect.rotation.y || 0,
