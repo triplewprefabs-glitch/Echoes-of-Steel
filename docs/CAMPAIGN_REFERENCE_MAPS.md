@@ -33,7 +33,7 @@ Mapas de *Metal Warriors* para SNES disponibilizados pelo VGMaps. Criador indica
 ## Pendências para a implementação
 
 1. Obter e versionar cópias locais das referências em resolução original, respeitando os termos e créditos da fonte.
-2. Fazer leitura visual detalhada de cada mapa e produzir um documento de blocagem por fase.
+2. Leitura visual inicial e plano de blocagem das 12 fases: concluídos em [CAMPAIGN_BLOCKOUT_PLAN.md](./CAMPAIGN_BLOCKOUT_PLAN.md).
 3. Criar as definições oficiais de cenário no schema da campanha, incluindo dimensões, colisões, profundidade, destrutibilidade e pontos de spawn/saída.
 4. Validar cada cenário com o gameplay lateral 2.5D e com o Modo Treino preservado e independente.
 
