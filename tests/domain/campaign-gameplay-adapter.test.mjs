@@ -256,3 +256,55 @@ test("campaign gameplay requires explicit mech statistics and never reads traini
   const ctx=await load();
   assert.throws(()=>ctx.MWCampaignGameplay.create({BABYLON:B,scene:{},actorFactory:{getActor(){}},mechState:{},originalMech:{mechDefinitionId:"s",loadout:{}}}),/resolveMechStats/);
 });
+
+
+test("enemy combat selects the active pilot as a target and applies damage",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  gameplay.controller.exitMech();
+  gameplay.pilot.physicsRoot.position.set(1,1,0);
+  actors.enemy1.instance.root.position.set(2,1,0);
+  const combat=actors.enemy1.instance.campaignCombat;
+  const target=combat.findTarget(5);
+  assert.equal(target.actorId,gameplay.playerTargetId);
+  assert.equal(target.hp,100);
+  const result=combat.damageTarget(gameplay.playerTargetId,30);
+  assert.equal(result.applied,30);
+  assert.equal(result.health,70);
+  assert.equal(gameplay.pilot.hp,70);
+  gameplay.dispose();
+});
+
+test("enemy combat targets the piloted abandoned mech only once",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  gameplay.controller.enterMech("wreck");
+  actors.enemy1.instance.root.position.set(5,1,0);
+  const target=actors.enemy1.instance.campaignCombat.findTarget(5);
+  assert.equal(target.actorId,gameplay.playerTargetId);
+  assert.equal(target.hp,100);
+  const result=actors.enemy1.instance.campaignCombat.damageTarget(gameplay.playerTargetId,20);
+  assert.equal(result.applied,20);
+  assert.equal(actors.wreck.instance.hp,80);
+  assert.equal(actors.wreck.descriptor.hp,80);
+  gameplay.dispose();
+});
+
+test("enemy projectiles can hit and damage the pilot collider",async()=>{
+  const ctx=await load(),{gameplay,actors,scene}=setup(ctx);
+  gameplay.controller.exitMech();
+  gameplay.pilot.physicsRoot.position.set(4,1,0);
+  const enemy=actors.enemy1;
+  enemy.enemyDefinition={weapons:{right:{speed:10,damage:17,cooldown:0.4}}};
+  enemy.instance.campaignEnemyDefinition=enemy.enemyDefinition;
+  enemy.instance.campaignWeaponCallbacks={getMuzzlePosition(){return {x:2,y:1,z:0};}};
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:6,attackRange:3,attackCooldown:0.1,damage:1,chaseSpeed:2,weaponSide:"right"
+  },{moveToward(){}});
+  behavior.update(0.1);
+  assert.equal(behavior.getSnapshot().targetId,gameplay.playerTargetId);
+  scene.pickWithRay=()=>({hit:false});
+  gameplay.setEnabled(true);
+  gameplay.update(0.3);
+  assert.equal(gameplay.pilot.hp,83);
+  behavior.dispose();
+  gameplay.dispose();
+});
