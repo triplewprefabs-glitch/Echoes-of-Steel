@@ -15,6 +15,10 @@
     function createActor(descriptor, context) {
       var instance;
       if (descriptor.kind === 'neutral-mech') {
+        var resolvedLoadout = descriptor.loadout || (typeof options.resolveMechLoadout === 'function'
+          ? options.resolveMechLoadout(descriptor.mechDefinitionId, descriptor) : null);
+        if (!resolvedLoadout) throw new Error('Neutral mech loadout could not be resolved');
+        descriptor = Object.assign({}, descriptor, { loadout: clone(resolvedLoadout) });
         instance = spawnMech(descriptor, context, { neutral: true, pilotable: true });
       } else if (descriptor.kind === 'enemy') {
         if (typeof spawnEnemy !== 'function') throw new Error('spawnEnemy adapter is required for campaign enemies');
