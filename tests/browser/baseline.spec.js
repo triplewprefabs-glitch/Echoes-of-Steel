@@ -236,3 +236,31 @@ test("loadout domain API is available before game startup", async ({ page }) => 
   expect(result.slots).toEqual(["body", "head", "rightArm", "leftArm", "drill"]);
   expect(result.initialMechSlots).toBe(7);
 });
+
+test("selecting an additional garage mech activates its chassis in the training scene", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/index.html");
+  await expect(page.locator("#hud-render-mode")).toContainText(
+    /Babylon\\.js 3D|Canvas 2D Fallback/,
+    { timeout: 30_000 }
+  );
+  await page.locator('[data-quick-class="flyer"]').click();
+  await page.locator("#btn-toggle-hangar").click();
+  const garage = page.locator("#garage-slots");
+  await garage.getByRole("button", { name: "Criar com montagem atual" }).first().click();
+  await garage.getByRole("button", { name: "Selecionar" }).click();
+  await expect(page.locator("#hud-unit-label")).toContainText("Mech Aéreo");
+  await expect(page.locator("#sel-body")).toHaveValue("flyer");
+  await expect(page.locator("#box-drill")).not.toHaveClass(/hidden/);
+  await expect(page.locator("#box-left-arm")).toHaveClass(/hidden/);
+  const result = await page.evaluate(() => ({
+    activeSlot: window.MWGarageSession.getSnapshot().activeSlot,
+    loadout: window.MWGarageSession.getSnapshot().slots[1].loadout
+  }));
+  expect(result.activeSlot).toBe(1);
+  expect(result.loadout.bodyType).toBe("flyer");
+  expect(result.loadout.leftArmId).toBeNull();
+  expect(result.loadout.drillId).toBeTruthy();
+  expect(errors).toEqual([]);
+});
