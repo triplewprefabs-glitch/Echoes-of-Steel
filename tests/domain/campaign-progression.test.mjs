@@ -31,7 +31,7 @@ function memoryStorage() {
 test("campaign progression unlocks stages sequentially and emits cinematic lifecycle events", async () => {
   const { api, events } = await createProgression();
   let snapshot = api.getSnapshot();
-  assert.deepEqual(snapshot.stages.map(stage => stage.status), ["available", "locked", "locked"]);
+  assert.deepEqual(Array.from(snapshot.stages, stage => stage.status), ["available", "locked", "locked"]);
   assert.equal(snapshot.currentStageId, "stage-01");
   snapshot = api.start();
   assert.equal(snapshot.started, true);
@@ -55,7 +55,7 @@ test("campaign progression persists progress and restores only validated matchin
   first.api.completeStage("a");
   const restored = await createProgression(["a", "b"], storage);
   assert.equal(restored.api.getSnapshot().currentStageId, "b");
-  assert.deepEqual(restored.api.getSnapshot().completed, ["a"]);
+  assert.deepEqual(Array.from(restored.api.getSnapshot().completed), ["a"]);
   const mismatched = await createProgression(["a", "c"], storage);
   assert.deepEqual(mismatched.api.getSnapshot().completed, []);
 });
@@ -72,6 +72,6 @@ test("campaign progression reset returns all configured stages to locked except 
   api.completeStage("one");
   const reset = api.reset();
   assert.equal(reset.started, false);
-  assert.deepEqual(reset.completed, []);
-  assert.deepEqual(reset.stages.map(stage => stage.status), ["available", "locked"]);
+  assert.deepEqual(Array.from(reset.completed), []);
+  assert.deepEqual(Array.from(reset.stages, stage => stage.status), ["available", "locked"]);
 });
