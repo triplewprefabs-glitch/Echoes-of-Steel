@@ -61,5 +61,78 @@
     container.dataset.initialSlotLocked = String(snapshot.slots[0].locked === true);
     container.dataset.activeSlot = String(snapshot.activeSlot);
   }
-  root.MWGarageUI = Object.freeze({ render: render });
+
+  function renderInventory(container, garage, handlers) {
+    if (!container || !garage) return;
+    handlers = handlers || {};
+    var snapshot = garage.getSnapshot();
+    var activeSlot = snapshot.activeSlot;
+    var activeMech = snapshot.slots[activeSlot];
+    var installedAt = Object.create(null);
+    snapshot.slots.forEach(function (mech, index) {
+      if (!mech) return;
+      mech.partInstanceIds.forEach(function (id) { installedAt[id] = index; });
+    });
+    var slotLabels = {
+      body: 'Corpo / chassi',
+      head: 'Cabeça',
+      rightArm: 'Braço direito',
+      leftArm: 'Braço esquerdo',
+      drill: 'Broca'
+    };
+    var bodyLabels = { biped: 'Mech bípede', spider: 'Mech aranha', tank: 'Mech tanque', flyer: 'Mech aéreo' };
+    container.textContent = '';
+    container.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr);gap:6px;';
+    var summary = document.createElement('div');
+    summary.style.cssText = 'font-size:10px;color:#cbd5e1;margin-bottom:3px;';
+    summary.textContent = snapshot.inventory.parts.length + ' instâncias · Slot ativo: ' + (activeSlot + 1) +
+      (activeSlot === 0 ? ' (protegido)' : ' (' + (bodyLabels[activeMech.loadout.bodyType] || activeMech.loadout.bodyType) + ')');
+    container.appendChild(summary);
+    if (!snapshot.inventory.parts.length) {
+      var empty = document.createElement('p');
+      empty.textContent = 'Nenhuma peça no inventário.';
+      container.appendChild(empty);
+      return;
+    }
+    snapshot.inventory.parts.forEach(function (part) {
+      var row = document.createElement('div');
+      row.dataset.instanceId = part.instanceId;
+      row.dataset.partSlot = part.slot;
+      row.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px;border:1px solid rgba(148,163,184,.2);border-radius:7px;background:rgba(15,23,42,.5);';
+      var info = document.createElement('div');
+      info.style.cssText = 'min-width:0;';
+      var title = document.createElement('div');
+      title.style.cssText = 'font-size:10px;font-weight:700;color:#e2e8f0;';
+      var modelName = part.model && part.model.name ? part.model.name :
+        (part.slot === 'body' ? (bodyLabels[part.definitionId] || part.definitionId) : part.definitionId);
+      title.textContent = (slotLabels[part.slot] || part.slot) + ' · ' + modelName;
+      var detail = document.createElement('div');
+      detail.style.cssText = 'margin-top:3px;font-size:9px;color:#94a3b8;line-height:1.4;';
+      var installed = Object.prototype.hasOwnProperty.call(installedAt, part.instanceId);
+      var status = part.protectedFromModification || part.protectedFromBet ? '🔒 Peça do mech inicial · protegida' :
+        installed ? 'Instalada no slot ' + (installedAt[part.instanceId] + 1) : 'Disponível · ' + part.rarity;
+      detail.textContent = status + ' · ' + part.rarity;
+      info.appendChild(title);
+      info.appendChild(detail);
+      row.appendChild(info);
+      var action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'btn';
+      action.style.cssText = 'padding:4px 7px;font-size:9px;white-space:nowrap;';
+      var compatible = activeMech && root.MWLoadouts &&
+        root.MWLoadouts.canEquipPart(activeMech.loadout, part).valid;
+      var canEquip = activeSlot > 0 && !part.protectedFromModification && !part.protectedFromBet &&
+        !installed && part.slot !== 'body' && compatible;
+      action.textContent = part.slot === 'body' ? 'Chassi' : (installed ? 'Instalada' : (canEquip ? 'Equipar' : 'Indisponível'));
+      action.disabled = !canEquip;
+      if (canEquip) action.addEventListener('click', function () {
+        if (typeof handlers.onEquip === 'function') handlers.onEquip(part.instanceId);
+      });
+      row.appendChild(action);
+      container.appendChild(row);
+    });
+    container.dataset.partCount = String(snapshot.inventory.parts.length);
+    container.dataset.activeSlot = String(activeSlot);
+  }
+\n  root.MWGarageUI = Object.freeze({ render: render, renderInventory: renderInventory });
 })(typeof window !== 'undefined' ? window : this);
