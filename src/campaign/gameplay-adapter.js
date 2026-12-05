@@ -23,6 +23,7 @@
     var keys = Object.create(null);
     var projectiles = [];
     var activeRig = null;
+    var originalRig = null;
     var enabled = false;
     var disposed = false;
     var controller = null;
@@ -184,10 +185,14 @@
         activeRig = to;
       }
       if (event.to && event.to !== to) {
-        event.to.physicsRoot = to.physicsRoot;
-        event.to.position = to.position;
-        event.to.root = to.root;
+        Object.keys(to).forEach(function (key) { event.to[key] = to[key]; });
         event.to.disposePhysics = to.dispose;
+        var originalDispose = event.to.dispose;
+        event.to.dispose = function () {
+          if (typeof originalDispose === 'function') originalDispose.call(event.to);
+          else if (to.root && typeof to.root.dispose === 'function') to.root.dispose(false, false);
+          if (to.physicsRoot && !to.physicsRoot.isDisposed()) to.physicsRoot.dispose(false, true);
+        };
       }
     }
 
@@ -226,6 +231,7 @@
         if (d < best) { best = d; nearest = actor.campaignActorId; }
       });
       if (nearest) controller.enterMech(nearest);
+      else controller.switchToOriginal();
     }
 
     function profileFor(rig, side) {
@@ -329,13 +335,16 @@
     function adapters() {
       return {
         spawnOriginal: function (saved) {
+          if (saved.mechDefinitionId === originalMech.mechDefinitionId && originalRig) return originalRig;
           var descriptor = {
-            id: 'campaign-player-mech', mechDefinitionId: saved.mechDefinitionId,
+            id: saved.source === 'abandoned' ? 'campaign-restored-abandoned-mech' : 'campaign-player-mech',
+            mechDefinitionId: saved.mechDefinitionId,
             loadout: saved.loadout, position: stageSpawn, source: saved.source || 'original',
             sourceActorId: saved.sourceActorId || null, hp: saved.hp
           };
           var rig = spawnMech(descriptor);
           rig.hp = Number.isFinite(saved.hp) ? saved.hp : rig.hp;
+          if (saved.mechDefinitionId === originalMech.mechDefinitionId && saved.source !== 'abandoned') originalRig = rig;
           return rig;
         },
         transferControl: transferControl,
