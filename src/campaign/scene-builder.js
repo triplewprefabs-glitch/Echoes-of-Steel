@@ -30,7 +30,12 @@
           }, scene);
           mesh.position.x = item.position.x;
           mesh.position.y = item.position.y;
-          mesh.position.z = item.position.z;\n          if (item.rotation) {\n            mesh.rotation.x = item.rotation.x;\n            mesh.rotation.y = item.rotation.y;\n            mesh.rotation.z = item.rotation.z;\n          }
+          mesh.position.z = item.position.z;
+          if (item.rotation) {
+            mesh.rotation.x = item.rotation.x;
+            mesh.rotation.y = item.rotation.y;
+            mesh.rotation.z = item.rotation.z;
+          }
           mesh.parent = container;
           meshes.push(mesh);
           mesh.isPickable = item.kind !== 'decoration';
