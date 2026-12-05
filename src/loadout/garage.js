@@ -214,6 +214,19 @@
           nextIds.push(existing.instanceId);
           return;
         }
+        // Reaproveita uma instância livre já pertencente ao jogador antes de
+        // criar uma nova; nunca toma peças protegidas ou instaladas em outro mech.
+        var reusable = inventory.parts.find(function (part) {
+          if (part.slot !== slot || part.definitionId !== definitionId ||
+              part.protectedFromBet || part.protectedFromModification) return false;
+          return !slots.some(function (other, index) {
+            return index !== slotIndex && other && other.partInstanceIds.indexOf(part.instanceId) >= 0;
+          });
+        });
+        if (reusable) {
+          nextIds.push(reusable.instanceId);
+          return;
+        }
         var definition = definitionFor(slot, definitionId);
         if (!definition) throw new Error('Unknown ' + slot + ' definition: ' + definitionId);
         nextIds.push(createPart(slot, definition, false).instanceId);
