@@ -519,6 +519,34 @@
             projectiles.splice(i, 1);
             continue;
           }
+          // Directed enemy shots also test their intended actor's collider. This
+          // covers runtimes whose ray picker omits actor meshes, without allowing
+          // the fallback to pass through a collision that the scene did report.
+          if (p.targetActorId && (!hit || !hit.hit)) {
+            var targetRecord = actorFactory.getActor(p.targetActorId);
+            var targetRig = targetRecord && targetRecord.instance;
+            var targetPosition = actorPosition(targetRig);
+            var targetCollider = targetRig && targetRig.physicsRoot;
+            if (targetPosition && targetCollider && targetCollider.ellipsoid) {
+              var rx = Math.max(0.01, Number(targetCollider.ellipsoid.x) || 0.42);
+              var ry = Math.max(0.01, Number(targetCollider.ellipsoid.y) || 0.92);
+              var segmentX = nx - p.x, segmentY = ny - p.y;
+              var segmentLengthSq = segmentX * segmentX + segmentY * segmentY;
+              var t = segmentLengthSq > 0
+                ? Math.max(0, Math.min(1, ((targetPosition.x - p.x) * segmentX +
+                    (targetPosition.y - p.y) * segmentY) / segmentLengthSq)) : 0;
+              var nearestX = p.x + segmentX * t;
+              var nearestY = p.y + segmentY * t;
+              var normalizedX = (nearestX - targetPosition.x) / rx;
+              var normalizedY = (nearestY - targetPosition.y) / ry;
+              if (normalizedX * normalizedX + normalizedY * normalizedY <= 1) {
+                damageActor(p.targetActorId, p.damage, p.source);
+                p.dispose();
+                projectiles.splice(i, 1);
+                continue;
+              }
+            }
+          }
         }
         p.x = nx; p.y = ny; p.life -= dt;
         p.mesh.position.set(nx, ny, 0);
