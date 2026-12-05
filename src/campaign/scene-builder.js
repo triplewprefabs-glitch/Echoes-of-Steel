@@ -16,6 +16,7 @@
       var container = new BABYLON.TransformNode('campaign-stage-' + stage.id, scene);
       if (parent) container.parent = parent;
       var meshes = [];
+      var destructibles = [];
       var actors = stage.actors.map(function (actor) {
         return JSON.parse(JSON.stringify(actor));
       });
@@ -43,6 +44,16 @@
           };
           var material = item.materialId ? resolveMaterial(item.materialId, item, scene) : null;
           if (material) mesh.material = material;
+          if (item.destructible) {
+            mesh.metadata.destructible = true;
+            var destructible = root.MWCampaignDestruction.create({
+              id: item.id,
+              maxHealth: item.destructible.maxHealth,
+              mesh: mesh,
+              onDestroyed: options.onStructureDestroyed
+            });
+            destructibles.push(destructible);
+          }
           meshes.push(mesh);
         });
       } catch (error) {
@@ -56,6 +67,7 @@
         root: container,
         meshes: meshes,
         actors: actors,
+        destructibles: destructibles,
         spawn: JSON.parse(JSON.stringify(stage.spawn)),
         exit: JSON.parse(JSON.stringify(stage.exit)),
         dispose: function () {
