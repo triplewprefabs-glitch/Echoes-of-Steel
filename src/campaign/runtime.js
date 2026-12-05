@@ -80,6 +80,11 @@
       });
     }
 
+    function update(deltaTime) {
+      if (!active) return [];
+      return typeof active.built.update === 'function' ? active.built.update(deltaTime) : [];
+    }
+
     function handleProjectileCollision(hit) {
       if (!active) return { handled: false, blocked: false, reason: 'no-active-stage' };
       var result = active.impact.resolveProjectileHit(hit);
@@ -99,6 +104,7 @@
 
     return Object.freeze({
       load: load,
+      update: update,
       handleProjectileCollision: handleProjectileCollision,
       dispose: dispose,
       get active() { return !!active; },
