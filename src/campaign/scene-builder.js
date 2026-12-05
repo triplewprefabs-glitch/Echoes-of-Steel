@@ -17,6 +17,7 @@
       if (parent) container.parent = parent;
       var meshes = [];
       var destructibles = [];
+      var elevators = [];
       var actors = stage.actors.map(function (actor) {
         return JSON.parse(JSON.stringify(actor));
       });
@@ -50,6 +51,20 @@
           };
           var material = item.materialId ? resolveMaterial(item.materialId, item, scene) : null;
           if (material) mesh.material = material;
+          if (item.kind === 'elevator') {
+            mesh.metadata.elevator = true;
+            elevators.push({
+              id: item.id,
+              mesh: mesh,
+              startY: item.position.y,
+              travelY: item.elevator.travelY,
+              speed: item.elevator.speed,
+              direction: 1,
+              halfWidth: item.size.width / 2,
+              halfDepth: item.size.depth / 2,
+              halfHeight: item.size.height / 2
+            });
+          }
           if (item.destructible) {
             mesh.metadata.destructible = true;
             var destructible = root.MWCampaignDestruction.create({
@@ -73,6 +88,35 @@
         meshes: meshes,
         actors: actors,
         destructibles: destructibles,
+        elevators: elevators,
+        update: function (deltaTime) {
+          var dt = Number(deltaTime);
+          if (!Number.isFinite(dt) || dt <= 0) return [];
+          dt = Math.min(dt, 0.25);
+          return elevators.map(function (elevator) {
+            var previousY = elevator.mesh.position.y;
+            var nextY = previousY + elevator.direction * elevator.speed * dt;
+            var upperY = elevator.startY + elevator.travelY;
+            if (nextY >= upperY) {
+              nextY = upperY;
+              elevator.direction = -1;
+            } else if (nextY <= elevator.startY) {
+              nextY = elevator.startY;
+              elevator.direction = 1;
+            }
+            elevator.mesh.position.y = nextY;
+            return {
+              id: elevator.id,
+              mesh: elevator.mesh,
+              previousY: previousY,
+              currentY: nextY,
+              deltaY: nextY - previousY,
+              halfWidth: elevator.halfWidth,
+              halfDepth: elevator.halfDepth,
+              halfHeight: elevator.halfHeight
+            };
+          });
+        },
         spawn: JSON.parse(JSON.stringify(stage.spawn)),
         exit: JSON.parse(JSON.stringify(stage.exit)),
         dispose: function () {
