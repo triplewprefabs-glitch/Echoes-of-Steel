@@ -5,7 +5,7 @@
     options = options || {};
     var B = options.BABYLON || root.BABYLON;
     var scene = options.scene;
-    var canvas = options.canvas || (root.document && root.document.getElementById('renderCanvas'));
+    var sessionRigs = [];
     var actorFactory = options.actorFactory;
     var mechState = options.mechState;
     var originalMech = options.originalMech;
@@ -139,6 +139,7 @@
       }
       var rig = makeRig(descriptor, visual && visual.root, false);
       rig.visualHandle = visual;
+      sessionRigs.push(rig);
       rig.loadout = descriptor.loadout;
       rig.mechDefinitionId = descriptor.mechDefinitionId;
       return rig;
@@ -397,8 +398,11 @@
         root.removeEventListener('keydown', onKeyDown);
         root.removeEventListener('keyup', onKeyUp);
       }
+      controller.saveForNextStage();
       projectiles.forEach(function (p) { p.dispose(); });
       projectiles.length = 0;
+      sessionRigs.forEach(function (rig) { if (rig && typeof rig.dispose === 'function') rig.dispose(); });
+      sessionRigs.length = 0;
       if (pilot && pilot.dispose) pilot.dispose();
     }
 
@@ -411,6 +415,7 @@
       controller: controller,
       update: update,
       setEnabled: setEnabled,
+      saveForNextStage: function () { return controller.saveForNextStage(); },
       dispose: dispose,
       get activeRig() { return activeRig; },
       get pilot() { return pilot; },
