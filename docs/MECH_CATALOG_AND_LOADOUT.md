@@ -86,7 +86,7 @@ O módulo `src/loadout/garage.js` cria a estrutura inicial da garagem sem depend
 
 A aleatoriedade pode ser injetada para que os testes sejam reproduzíveis.
 
-A interface do hangar em `src/loadout/garage-ui.js` agora mostra os sete espaços e permite criar um mech nos slots 2–7 usando a montagem atualmente selecionada nos controles legados, além de selecionar um mech existente como ativo na garagem. Cada criação gera novas instâncias independentes de peças comuns, sem reutilizar as instâncias protegidas do mech inicial. O slot 1 permanece bloqueado e suas peças não podem ser editadas, equipadas em outros mechs ou apostadas. Os seis espaços começam vazios.\n\n**Limite desta etapa:** a seleção altera o slot ativo dentro do domínio da garagem, mas ainda não troca o modelo 3D que está em jogo. A integração com `buildProceduralUnit()` será feita separadamente, depois de validar o fluxo de montagem e inventário.\n\n**Importante:** esta garagem é a fundação de domínio e ainda não substitui o mech atualmente controlado no protótipo. A seleção efetiva de mechs, a instalação das peças da garagem no modelo 3D e a persistência entre sessões ainda serão integradas em etapas próprias.
+A interface do hangar em `src/loadout/garage-ui.js` mostra os sete espaços, permite criar mechs nos slots 2–7 e ativar um deles no cenário 3D. O inventário visual lista as instâncias de peças, raridade, estado instalado/disponível e slot de instalação. Peças livres compatíveis podem ser equipadas em um mech adicional; o modelo 3D e os seletores são atualizados após a validação. O chassi é alterado pelos controles de classe porque sua troca exige também uma peça dependente compatível. O slot 1 permanece bloqueado e suas peças não podem ser editadas, equipadas em outros mechs ou apostadas.
 
 O protótipo continua abrindo diretamente no **Modo Treino**. A pista, os seletores de classe, o hangar, o avanço manual de fase, o spawn de alvos e os controles de diagnóstico permanecem disponíveis para testar mudanças sem depender de campanha ou multiplayer. O modo treino não será removido quando a campanha for adicionada.
 
@@ -95,3 +95,15 @@ O protótipo continua abrindo diretamente no **Modo Treino**. A pista, os seleto
 Os testes unitários ficam em `tests/domain/` e cobrem compatibilidade, identidade de peças, inventário, remoção, duplicação de IDs, troca atômica de chassis, geração do mech inicial e reserva dos sete espaços. Os testes de navegador também verificam que o Modo Treino permanece disponível.
 
 A garagem ainda não está conectada à seleção visual dos sete mechs nem ao reconstrutor 3D. Também não há persistência local/online, raridade balanceada ou interface visual do inventário. A proteção contra apostas já está no domínio local; a validação autoritativa no servidor multiplayer ainda deverá ser implementada quando o backend de apostas existir. Essa separação é intencional: primeiro validamos as regras sem risco de quebrar física, armas ou modelos.
+
+
+## Inventário visual e montagem por instância
+
+O painel `INVENTÁRIO DE PEÇAS` apresenta cada instância com seu tipo, nome, raridade e situação:
+- Peças do mech inicial aparecem marcadas como protegidas e nunca recebem ação de equipar.
+- Peças instaladas identificam em qual slot de mech estão sendo usadas.
+- Peças livres podem ser equipadas no mech adicional ativo se forem compatíveis e não estiverem instaladas em outro mech.
+- Após equipar, o loadout, os seletores do hangar e o modelo 3D são sincronizados; instâncias inalteradas são preservadas.
+- O corpo/chassi aparece no inventário para identificação, mas sua troca é feita pelo seletor de classe, pois precisa ocorrer junto com braço esquerdo ou broca compatível.
+
+O inventário continua em memória durante a sessão. Não há ainda persistência entre sessões nem peças recebidas de campanha/apostas.
