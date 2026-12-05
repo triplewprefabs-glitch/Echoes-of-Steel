@@ -563,6 +563,7 @@
   <script src="./src/campaign/scene-schema.js"></script>
   <script src="./src/campaign/reference-layout.js"></script>
   <script src="./src/campaign/reference-catalog.js"></script>
+  <script src="./src/campaign/reference-calibration-tool.js"></script>
   <script src="./src/campaign/stage-registry.js"></script>
   <script src="./src/campaign/destruction.js"></script>
   <script src="./src/campaign/scene-builder.js"></script>
@@ -893,6 +894,16 @@
           })
         };
       };
+      window.MWOpenCampaignCalibrationTool = function () {
+        if (!window.MWCampaignCalibrationTool) throw new Error('A ferramenta de calibração da campanha não foi carregada.');
+        if (!window.mwCampaignCalibrationTool) {
+          window.mwCampaignCalibrationTool = window.MWCampaignCalibrationTool.create({
+            catalog: window.MWCampaignReferenceCatalog,
+            layout: window.MWCampaignReferenceLayout
+          });
+        }
+        return window.mwCampaignCalibrationTool.open();
+      };
       window.MWOpenCampaignMenu = function () {
         var panel = document.getElementById('mw-campaign-menu');
         if (!panel) {
@@ -917,6 +928,15 @@
         }
         var body = document.getElementById('mw-campaign-stage-list');
         body.textContent = '';
+        var calibrationButton = document.createElement('button');
+        calibrationButton.className = 'btn btn-primary';
+        calibrationButton.textContent = 'Ferramenta de calibração dos mapas';
+        calibrationButton.style.margin = '0 0 12px';
+        calibrationButton.addEventListener('click', function () {
+          try { window.MWOpenCampaignCalibrationTool(); }
+          catch (error) { toast('Não foi possível abrir a calibração: ' + error.message); }
+        });
+        body.appendChild(calibrationButton);
         var snapshot = window.MWGetCampaignSnapshot();
         if (!snapshot.stages.length) {
           var empty = document.createElement('p');
