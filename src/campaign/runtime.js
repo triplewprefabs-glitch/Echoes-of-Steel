@@ -50,6 +50,8 @@
             scene: scene,
             parent: built.root,
             stageId: built.stageId,
+            stageNumber: stage.referenceImage,
+            stage: stage,
             generation: generation
           });
           if (!instance || typeof instance !== 'object') {
