@@ -1,0 +1,75 @@
+(function (root) {
+  'use strict';
+
+  var definitions = root.MWCampaignEnemyDefinitions || [];
+  var byId = Object.create(null);
+
+  function clone(value) {
+    return value == null ? value : JSON.parse(JSON.stringify(value));
+  }
+  function positive(value, label) {
+    if (!Number.isFinite(value) || value <= 0) throw new TypeError(label + ' must be a positive finite number');
+  }
+  function optionalPositive(value, label) {
+    if (value != null) positive(value, label);
+  }
+  function validate(definition) {
+    if (!definition || typeof definition !== 'object') throw new TypeError('Enemy definition is required');
+    ['id', 'name', 'visualId'].forEach(function (key) {
+      if (typeof definition[key] !== 'string' || !definition[key].trim()) {
+        throw new TypeError('Enemy definition.' + key + ' must be a non-empty string');
+      }
+    });
+    var stats = definition.stats;
+    if (!stats || typeof stats !== 'object') throw new TypeError('Enemy definition.stats is required');
+    positive(stats.maxHp, 'Enemy stats.maxHp');
+    positive(stats.moveSpeed, 'Enemy stats.moveSpeed');
+    ['gravity', 'colliderHalfWidth', 'colliderHalfHeight', 'colliderHalfDepth'].forEach(function (key) {
+      optionalPositive(stats[key], 'Enemy stats.' + key);
+    });
+    if (stats.gravity != null && stats.gravity < 0) throw new RangeError('Enemy stats.gravity must be non-negative in magnitude');
+    var weapons = definition.weapons || {};
+    ['right', 'left'].forEach(function (side) {
+      if (weapons[side] == null) return;
+      var weapon = weapons[side];
+      positive(weapon.speed, 'Enemy weapons.' + side + '.speed');
+      positive(weapon.damage, 'Enemy weapons.' + side + '.damage');
+      positive(weapon.cooldown, 'Enemy weapons.' + side + '.cooldown');
+    });
+    if (definition.behavior != null) {
+      var behavior = definition.behavior;
+      ['detectionRange', 'attackRange', 'attackCooldown', 'damage', 'chaseSpeed'].forEach(function (key) {
+        positive(behavior[key], 'Enemy behavior.' + key);
+      });
+      if (behavior.attackRange > behavior.detectionRange) {
+        throw new RangeError('Enemy behavior.attackRange cannot exceed detectionRange');
+      }
+    }
+    return clone(definition);
+  }
+  function register(definition) {
+    var normalized = validate(definition);
+    if (byId[normalized.id]) throw new Error('Campaign enemy definition already registered: ' + normalized.id);
+    byId[normalized.id] = normalized;
+    definitions.push(normalized);
+    return clone(normalized);
+  }
+  function resolve(id) {
+    var definition = byId[id] || definitions.find(function (item) { return item && item.id === id; });
+    if (!definition) throw new Error('Unknown campaign enemy definition: ' + id);
+    return clone(definition);
+  }
+  function list() { return definitions.map(clone); }
+
+  definitions.forEach(function (definition) {
+    if (definition && definition.id) byId[definition.id] = validate(definition);
+  });
+  root.MWCampaignEnemyDefinitions = definitions;
+  root.MWCampaignEnemyRegistry = Object.freeze({
+    register: register,
+    resolve: resolve,
+    list: list,
+    validate: validate
+  });
+  root.MWRegisterCampaignEnemyDefinition = register;
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
