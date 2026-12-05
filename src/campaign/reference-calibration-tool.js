@@ -110,7 +110,7 @@
     var panel = null, activeImage = null, selections = [], canvas = null, context = null;
     var dragStart = null, dragEnd = null, status = null, listNode = null, actorListNode = null, output = null;
     var worldWidth = null, worldHeight = null, layerDepth = null, worldDepth = null, kind = null, materialId = null;
-    var collidable = null, destructible = null, health = null, currentIndex = 1;
+    var collidable = null, destructible = null, health = null, elevatorTravelY = null, elevatorSpeed = null, currentIndex = 1;
     var stageId = null, stageTitle = null, stageDepth = null;
     var spawnX = null, spawnY = null, exitX = null, exitY = null, markerMode = null;
     var actors = [], actorKind = null, actorDefinition = null, actorZ = null, actorPilotable = null;
@@ -181,6 +181,8 @@
         collidable: collidable.checked,
         destructible: destructible.checked,
         health: health.value,
+        elevatorTravelY: elevatorTravelY ? elevatorTravelY.value : '4',
+        elevatorSpeed: elevatorSpeed ? elevatorSpeed.value : '1.5',
         stageId: stageId ? stageId.value : '',
         stageTitle: stageTitle ? stageTitle.value : '',
         stageDepth: stageDepth ? stageDepth.value : '',
@@ -217,6 +219,8 @@
       collidable.checked = draft.collidable !== false;
       destructible.checked = draft.destructible === true;
       health.value = draft.health == null ? '100' : draft.health;
+      if (elevatorTravelY) elevatorTravelY.value = draft.elevatorTravelY == null ? '4' : draft.elevatorTravelY;
+      if (elevatorSpeed) elevatorSpeed.value = draft.elevatorSpeed == null ? '1.5' : draft.elevatorSpeed;
       if (stageId) stageId.value = draft.stageId || ('campaign-stage-' + String(stageIndex).padStart(2, '0'));
       if (stageTitle) stageTitle.value = draft.stageTitle || catalog.get(stageIndex).title;
       if (stageDepth) stageDepth.value = draft.stageDepth == null ? '' : draft.stageDepth;
@@ -391,7 +395,7 @@
       worldDepth = field('Espessura 3D da peça', input('number', '1')); worldDepth.min = '0.001'; worldDepth.step = 'any';
       layerDepth = field('Posição Z da camada', input('number', '0')); layerDepth.step = 'any';
       kind = field('Tipo de geometria', el('select'));
-      ['platform', 'wall', 'ceiling', 'structure', 'hazard'].forEach(function (value) {
+      ['platform', 'wall', 'ceiling', 'structure', 'hazard', 'elevator'].forEach(function (value) {
         var option = el('option', value); option.value = value; kind.appendChild(option);
       });
       kind.style.cssText = 'width:100%;background:#020617;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:8px;';
@@ -399,6 +403,8 @@
       collidable = field('Bloqueia passagem', input('checkbox')); collidable.checked = true;
       destructible = field('Destrutível', input('checkbox')); destructible.checked = false;
       health = field('Vida da estrutura', input('number', '100')); health.min = '1'; health.step = 'any';
+      elevatorTravelY = field('Curso do elevador (m)', input('number', '4')); elevatorTravelY.min = '0.001'; elevatorTravelY.step = 'any';
+      elevatorSpeed = field('Velocidade do elevador (m/s)', input('number', '1.5')); elevatorSpeed.min = '0.001'; elevatorSpeed.step = 'any';
       stageId = field('ID da fase', input('text', 'campaign-stage-01'));
       stageTitle = field('Título da fase', input('text', catalog.get(1).title));
       stageDepth = field('Profundidade total do cenário', input('number', '')); stageDepth.min = '0.001'; stageDepth.step = 'any';
@@ -472,7 +478,8 @@
           selected = createRegionSelection(selected, {
             kind: kind.value, materialId: materialId.value, collidable: collidable.checked,
             worldDepth: worldDepth.value, depth: layerDepth.value,
-            destructible: destructible.checked, maxHealth: health.value
+            destructible: destructible.checked, maxHealth: health.value,
+            travelY: elevatorTravelY.value, speed: elevatorSpeed.value
           });
           selections.push(selected); refreshList(); updateOutput(); saveDraft();
         } catch (error) { setStatus(error.message, true); }
@@ -522,7 +529,7 @@
       side.appendChild(copy); workspace.appendChild(side); card.appendChild(workspace);
       panel.appendChild(card); doc.body.appendChild(panel);
       stageSelect.addEventListener('change', function () { loadReference(Number(stageSelect.value)); });
-      [worldWidth, worldHeight, worldDepth, layerDepth, kind, materialId, collidable, destructible, health,
+      [worldWidth, worldHeight, worldDepth, layerDepth, kind, materialId, collidable, destructible, health, elevatorTravelY, elevatorSpeed,
         stageId, stageTitle, stageDepth, spawnX, spawnY, exitX, exitY, actorKind, actorDefinition, actorZ].forEach(function (node) {
         node.addEventListener('change', function () { updateOutput(); saveDraft(); });
       });
