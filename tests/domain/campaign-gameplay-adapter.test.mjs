@@ -431,6 +431,8 @@ test("enemy targeting and directed projectiles account for depth and hit the 3D 
   const ctx=await load(),{gameplay,actors,scene}=setup(ctx);
   gameplay.controller.exitMech();
   gameplay.pilot.physicsRoot.position.set(4,1,3);
+  gameplay.pilot.grounded=true;
+  gameplay.pilot.velocityY=0;
   actors.wreck.instance.root.position.set(30,1,0);
   const enemy=actors.enemy1;
   enemy.instance.root.position.set(2,1,0);
@@ -476,7 +478,9 @@ test("flying ranged behavior holds preferred distance, offsets altitude, and fir
   });
   behavior.update(0.1);
   assert.equal(behavior.getSnapshot().state,"chase");
-  assert.deepEqual(moves[0],{x:10,y:3,z:4});
+  assert.equal(moves[0].x,10);
+  assert.equal(moves[0].y,3);
+  assert.equal(moves[0].z,4);
   distance=7;
   behavior.update(0.1);
   assert.equal(behavior.getSnapshot().state,"attack");
