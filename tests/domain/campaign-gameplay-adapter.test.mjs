@@ -425,3 +425,32 @@ test("flying campaign enemy pursues in 3D without gravity and respects altitude 
   behavior.dispose();
   gameplay.dispose();
 });
+
+
+test("enemy targeting and directed projectiles account for depth and hit the 3D target collider", async () => {
+  const ctx=await load(),{gameplay,actors,scene}=setup(ctx);
+  gameplay.controller.exitMech();
+  gameplay.pilot.physicsRoot.position.set(4,1,3);
+  const enemy=actors.enemy1;
+  enemy.instance.root.position.set(2,1,0);
+  enemy.enemyDefinition={weapons:{right:{speed:20,damage:17,cooldown:0.4}}};
+  enemy.instance.campaignEnemyDefinition=enemy.enemyDefinition;
+  enemy.instance.campaignWeaponCallbacks={
+    getMuzzlePosition(){return {x:2,y:1,z:0};}
+  };
+  const combat=enemy.instance.campaignCombat;
+  const target=combat.findTarget(5);
+  assert.equal(target.actorId,gameplay.playerTargetId);
+  assert.ok(Math.abs(target.distance-Math.sqrt(13))<0.0001);
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:5,attackRange:5,attackCooldown:0.1,damage:1,chaseSpeed:2,weaponSide:"right"
+  });
+  behavior.update(0.1);
+  assert.equal(behavior.getSnapshot().state,"attack");
+  scene.pickWithRay=()=>({hit:false});
+  gameplay.setEnabled(true);
+  gameplay.update(0.25);
+  assert.equal(gameplay.pilot.hp,83);
+  behavior.dispose();
+  gameplay.dispose();
+});
