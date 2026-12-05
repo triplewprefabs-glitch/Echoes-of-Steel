@@ -310,3 +310,22 @@ test("enemy projectiles can hit and damage the pilot collider",async()=>{
   behavior.dispose();
   gameplay.dispose();
 });
+
+
+test("campaign enemy uses collision-aware ground movement when no custom mover is supplied",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  actors.wreck.instance.root.position.set(4,1,0);
+  const enemy=actors.enemy1.instance;
+  const physics=new FakeMesh("enemy-physics");
+  physics.position.set(2,1,0);
+  enemy.physicsRoot=physics;
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:6,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
+  });
+  behavior.update(.25);
+  assert.equal(behavior.getSnapshot().state,"chase");
+  assert.ok(Math.abs(physics.position.x-2.5)<0.001);
+  assert.equal(enemy.facing,1);
+  behavior.dispose();
+  gameplay.dispose();
+});
