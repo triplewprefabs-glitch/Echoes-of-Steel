@@ -407,6 +407,7 @@ test("flying campaign enemy pursues in 3D without gravity and respects altitude 
   physics.position.set(2,2,0);
   enemy.physicsRoot=physics;
   enemy.root.position.set(2,2,0);
+  gameplay.activeRig.physicsRoot.position.set(0,3,0);
   scene.pickWithRay=()=>({hit:false});
   const behavior=gameplay.createEnemyBehavior("enemy1",{
     detectionRange:10,attackRange:0.5,attackCooldown:1,damage:5,chaseSpeed:4
