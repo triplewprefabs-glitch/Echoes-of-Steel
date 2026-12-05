@@ -335,6 +335,7 @@
 
       <div class="panel bar-group interactive">
         <button id="btn-toggle-hangar" class="btn btn-primary">Hangar & Peças</button>
+        <button id="btn-campaign-menu" class="btn">Campanha</button>
         <button id="btn-next-stage" class="btn btn-success">+ Avançar Fase</button>
         <button id="btn-eject-pilot" class="btn btn-amber">Ejetar / Entrar (E)</button>
         <button id="btn-cam-mode" class="btn">Câmera: 2.5D</button>
@@ -594,6 +595,10 @@
       var CLASS_ORDER = ['biped', 'spider', 'tank', 'flyer', 'pilot'];
 
       var CATALOG = window.MWCatalog;;
+      var campaignStageRegistry = window.MWCampaignStageRegistry.create();
+      var campaignDirector = null;
+      var campaignTrainingSnapshot = null;
+
 
       var state = {
         stage: 1,
@@ -698,17 +703,193 @@
         });
         return window.MWCampaignProgressSession.getSnapshot();
       };
-      window.MWStartCampaign = function () {
-        if (!window.MWCampaignProgressSession) {
-          throw new Error('Configure os identificadores das fases antes de iniciar a campanha.');
+      function suspendTrainingWorld() {
+        if (!scene || campaignTrainingSnapshot) return;
+        var nodes = (scene.meshes || []).concat(scene.transformNodes || []);
+        campaignTrainingSnapshot = {
+          nodes: nodes.map(function (node) {
+            var enabled = typeof node.isEnabled === 'function' ? node.isEnabled() : true;
+            return { node: node, enabled: enabled, visible: node.isVisible };
+          }),
+          cameraPosition: camera && camera.position ? camera.position.clone() : null,
+          cameraTarget: camera && typeof camera.getTarget === 'function' ? camera.getTarget().clone() : null
+        };
+        campaignTrainingSnapshot.nodes.forEach(function (entry) {
+          if (entry.node && typeof entry.node.setEnabled === 'function') entry.node.setEnabled(false);
+          else if (entry.node) entry.node.isVisible = false;
+        });
+      }
+      function restoreTrainingWorld() {
+        if (!campaignTrainingSnapshot) return;
+        campaignTrainingSnapshot.nodes.forEach(function (entry) {
+          var node = entry.node;
+          if (!node || (typeof node.isDisposed === 'function' && node.isDisposed())) return;
+          if (typeof node.setEnabled === 'function') node.setEnabled(entry.enabled);
+          if (entry.visible !== undefined) node.isVisible = entry.visible;
+        });
+        if (camera && campaignTrainingSnapshot.cameraPosition) camera.position.copyFrom(campaignTrainingSnapshot.cameraPosition);
+        if (camera && campaignTrainingSnapshot.cameraTarget && typeof camera.setTarget === 'function') {
+          camera.setTarget(campaignTrainingSnapshot.cameraTarget);
         }
-        return window.MWCampaignProgressSession.start();
+        campaignTrainingSnapshot = null;
+      }
+
+      window.MWCampaignStageCatalog = campaignStageRegistry;
+      window.MWRegisterCampaignStage = function (stage) {
+        if (campaignDirector) throw new Error('Exit or reset the campaign director before registering more maps');
+        return campaignStageRegistry.register(stage);
       };
-      window.MWCompleteCampaignStage = function (stageId) {
-        if (!window.MWCampaignProgressSession) {
-          throw new Error('A progressão da campanha ainda não foi configurada.');
+      window.MWConfigureCampaignDirector = function (adapters) {
+        adapters = adapters || {};
+        if (!B || !scene || !camera) throw new Error('Initialize Babylon.js before configuring campaign gameplay');
+        if (!campaignStageRegistry.size) throw new Error('Register at least one official campaign map first');
+        if (typeof adapters.resolveMechStats !== 'function') {
+          throw new TypeError('Campaign adapters must provide resolveMechStats');
         }
-        return window.MWCampaignProgressSession.completeStage(stageId);
+        if (campaignDirector) campaignDirector.dispose();
+        var campaignStorage = null;
+        try { campaignStorage = window.localStorage; } catch (storageError) {}
+        var progression = window.MWCampaignProgression.create({
+          stageIds: campaignStageRegistry.ids(),
+          storage: campaignStorage
+        });
+        window.MWCampaignProgressSession = progression;
+        campaignDirector = window.MWCampaignDirector.create({
+          registry: campaignStageRegistry,
+          progression: progression,
+          createSession: function (stage, context) {
+            var initial = garage.getSnapshot().slots[0];
+            if (!initial || !initial.loadout) throw new Error('Protected initial mech is unavailable');
+            suspendTrainingWorld();
+            try {
+              var originalMech = {
+                mechDefinitionId: 'garage-initial-mech',
+                loadout: JSON.parse(JSON.stringify(initial.loadout))
+              };
+              var activeSession = window.MWCampaignSession.create({
+                BABYLON: B,
+                scene: scene,
+                camera: camera,
+                stage: stage,
+                originalMech: originalMech,
+                progression: context.progression,
+                resolveMechStats: adapters.resolveMechStats,
+                resolveWeaponProfile: adapters.resolveWeaponProfile,
+                resolveMechLoadout: adapters.resolveMechLoadout,
+                spawnEnemy: adapters.spawnEnemy,
+                spawnOther: adapters.spawnOther,
+                resolveMaterial: adapters.resolveMaterial,
+                spawnMechVisual: adapters.spawnMechVisual,
+                animateRig: adapters.animateRig,
+                onProjectileHit: adapters.onProjectileHit,
+                onImpact: adapters.onImpact,
+                onStructureDestroyed: adapters.onStructureDestroyed,
+                transferControl: adapters.transferControl,
+                autoStart: true,
+                enabled: true
+              });
+              return {
+                stageId: stage.id,
+                update: activeSession.update,
+                saveForNextStage: activeSession.saveForNextStage,
+                completeStage: activeSession.completeStage,
+                dispose: function () {
+                  try { activeSession.dispose(); }
+                  finally { restoreTrainingWorld(); }
+                }
+              };
+            } catch (error) {
+              restoreTrainingWorld();
+              throw error;
+            }
+          },
+          onStageStarted: function (stage) {
+            var hudStage = document.getElementById('hud-stage');
+            if (hudStage) hudStage.textContent = String(stage.referenceImage);
+            toast('Campanha: ' + stage.title);
+          },
+          onCampaignCompleted: function () {
+            toast('Campanha concluída!');
+          },
+          onReset: restoreTrainingWorld
+        });
+        window.MWCampaignDirectorSession = campaignDirector;
+        return campaignDirector.getSnapshot();
+      };
+      window.MWStartCampaign = function () {
+        if (!campaignDirector) throw new Error('Configure os mapas e adaptadores da campanha primeiro.');
+        var progress = campaignDirector.getSnapshot().progress;
+        return progress.started ? campaignDirector.continueCampaign() : campaignDirector.start();
+      };
+      window.MWContinueCampaign = function () {
+        if (!campaignDirector) throw new Error('O diretor da campanha ainda não foi configurado.');
+        return campaignDirector.continueCampaign();
+      };
+      window.MWCompleteActiveCampaignStage = function () {
+        if (!campaignDirector) throw new Error('O diretor da campanha ainda não foi configurado.');
+        return campaignDirector.completeCurrent();
+      };
+      window.MWExitCampaign = function () {
+        if (!campaignDirector) return null;
+        var result = campaignDirector.exit();
+        restoreTrainingWorld();
+        return result;
+      };
+      window.MWGetCampaignSnapshot = function () {
+        return campaignDirector ? campaignDirector.getSnapshot() : {
+          active: false, activeStageId: null, stages: campaignStageRegistry.list().map(function (stage) {
+            return { id: stage.id, title: stage.title, status: 'unconfigured' };
+          })
+        };
+      };
+      window.MWOpenCampaignMenu = function () {
+        var panel = document.getElementById('mw-campaign-menu');
+        if (!panel) {
+          panel = document.createElement('div');
+          panel.id = 'mw-campaign-menu';
+          panel.style.cssText = 'position:fixed;z-index:10050;inset:0;background:rgba(2,6,23,.88);display:flex;align-items:center;justify-content:center;padding:20px;';
+          var card = document.createElement('div');
+          card.style.cssText = 'width:min(620px,96vw);max-height:85vh;overflow:auto;background:#0f172a;border:1px solid #475569;border-radius:14px;padding:18px;color:#e2e8f0;box-shadow:0 20px 70px #0009;';
+          var header = document.createElement('div');
+          header.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;';
+          var title = document.createElement('strong');
+          title.textContent = 'CAMPANHA · 12 FASES';
+          var close = document.createElement('button');
+          close.className = 'btn';
+          close.textContent = 'Fechar';
+          close.addEventListener('click', function () { panel.remove(); });
+          header.appendChild(title); header.appendChild(close);
+          var body = document.createElement('div');
+          body.id = 'mw-campaign-stage-list';
+          card.appendChild(header); card.appendChild(body); panel.appendChild(card);
+          document.body.appendChild(panel);
+        }
+        var body = document.getElementById('mw-campaign-stage-list');
+        body.textContent = '';
+        var snapshot = window.MWGetCampaignSnapshot();
+        if (!snapshot.stages.length) {
+          var empty = document.createElement('p');
+          empty.textContent = 'Os mapas oficiais ainda não foram cadastrados. As 12 imagens de referência serão associadas às fases quando os dados dos cenários estiverem prontos.';
+          body.appendChild(empty);
+        } else {
+          snapshot.stages.forEach(function (item, index) {
+            var row = document.createElement('div');
+            row.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #334155;';
+            var label = document.createElement('span');
+            label.textContent = (index + 1) + '. ' + item.title + ' · ' + item.status;
+            var action = document.createElement('button');
+            action.className = 'btn btn-primary';
+            action.textContent = item.status === 'available' ? 'Iniciar' :
+              (item.status === 'completed' ? 'Concluída' : (item.status === 'locked' ? 'Bloqueada' : 'Configurar'));
+            action.disabled = item.status !== 'available' || !campaignDirector;
+            action.addEventListener('click', function () {
+              try { window.MWStartCampaign(); panel.remove(); }
+              catch (error) { toast('Não foi possível iniciar: ' + error.message); }
+            });
+            row.appendChild(label); row.appendChild(action); body.appendChild(row);
+          });
+        }
+        return panel;
       };
       if (Array.isArray(window.MW_CAMPAIGN_STAGE_IDS) && window.MW_CAMPAIGN_STAGE_IDS.length) {
         window.MWConfigureCampaignProgression(window.MW_CAMPAIGN_STAGE_IDS);
@@ -6296,10 +6477,14 @@
             var dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
             lastTime = now;
 
-            updateShieldAndStealth(dt);
-            updatePlayerPhysics(dt);
-            updateWeaponsAndCombat(dt);
-            updateCameraFollow(dt);
+            if (campaignDirector && campaignDirector.session) {
+              campaignDirector.update(dt);
+            } else {
+              updateShieldAndStealth(dt);
+              updatePlayerPhysics(dt);
+              updateWeaponsAndCombat(dt);
+              updateCameraFollow(dt);
+            }
             scene.render();
           });
 
@@ -6537,6 +6722,9 @@
             }
           });
         }
+
+        var campaignButton = document.getElementById('btn-campaign-menu');
+        if (campaignButton) campaignButton.addEventListener('click', window.MWOpenCampaignMenu);
 
         var hangarPanel = document.getElementById('hangar-panel');
         var btnHangar = document.getElementById('btn-toggle-hangar');
