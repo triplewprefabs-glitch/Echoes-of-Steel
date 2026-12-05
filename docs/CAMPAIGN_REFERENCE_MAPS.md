@@ -64,6 +64,10 @@ Cada seleção registra coordenadas e dimensões em pixels da imagem original. A
 
 A ferramenta não presume a escala de nenhuma fase: os campos de dimensões do mundo começam vazios e precisam ser definidos após medição. A imagem remota é exibida em canvas, mas não há leitura de pixels nem exportação de textura; o resultado é geometria independente.
 
+### Exportação da fase completa
+
+Além da geometria isolada, a ferramenta agora gera um objeto de fase compatível com `MWCampaignSceneSchema`. Para liberar essa exportação, preencha a profundidade total do cenário e as coordenadas X/Y, em pixels da imagem original, do ponto de entrada e do ponto de saída. O conversor usa as mesmas dimensões e escala da geometria, inverte corretamente o eixo Y da imagem para o eixo vertical do mundo e valida se os dois pontos estão dentro da referência. O JSON resultante contém versão, ID, título, índice da referência, limites do cenário, entrada, saída, geometria e uma lista de atores inicialmente vazia. Nenhum valor de spawn/saída é presumido; esses pontos precisam ser medidos na referência antes da exportação.
+
 ### Propriedades independentes por região
 
 Cada retângulo marcado captura os valores atuais dos controles no momento do arraste: tipo de geometria, material, bloqueio de passagem, espessura 3D, posição Z e, quando aplicável, vida/destrutibilidade. Assim, uma mesma fase pode combinar pisos, paredes, tetos, plataformas e estruturas destrutíveis com configurações distintas. Alterar os controles afeta apenas as próximas regiões; para mudar uma região já criada, remova-a e marque-a novamente com os novos valores. Os parâmetros específicos de cada região também são preservados no rascunho local.
