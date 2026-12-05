@@ -764,7 +764,9 @@
       window.MWConfigureCampaignDirector = function (adapters) {
         adapters = adapters || {};
         if (!B || !scene || !camera) throw new Error('Initialize Babylon.js before configuring campaign gameplay');
-        if (!campaignStageRegistry.size) throw new Error('Register at least one official campaign map first');
+        if (campaignStageRegistry.size !== 12) {
+          throw new Error('Register all 12 official campaign maps (one per reference image) before configuring progression');
+        }
         if (typeof adapters.resolveMechStats !== 'function') {
           throw new TypeError('Campaign adapters must provide resolveMechStats');
         }
