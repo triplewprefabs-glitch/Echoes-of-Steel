@@ -88,4 +88,5 @@ test("scene builder disposes partial geometry if material resolution fails", asy
   });
   assert.throws(() => builder.build(stage()), /material missing/);
   assert.equal(BABYLON.created[0].disposed, true);
+  assert.equal(BABYLON.created[1].disposed, false);
 });
