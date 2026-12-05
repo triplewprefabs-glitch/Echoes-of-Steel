@@ -118,3 +118,6 @@ O módulo `src/campaign/player-controller.js` implementa uma máquina de estados
 O estado exclusivo `metal-warriors.campaign-mech` agora usa versão 2, migra registros da versão 1 e guarda HP/maxHP sem tocar na garagem ou no inventário. A troca de controle tenta reverter para o rig anterior se o adaptador falhar.
 
 **Limite importante:** o controlador é uma camada de domínio pronta para receber os adaptadores reais; ainda não foi conectado ao teclado, física, animações, armas ou loop de renderização do jogo. A ponte visual de mechs abandonados já existente não implementa esses comportamentos. Por isso, não se deve considerar a pilotagem funcional no navegador até a próxima integração com os sistemas reais da campanha. O Modo Treino permanece intocado.
+
+
+A fábrica de atores expõe também `getActor(id)`, permitindo ao controlador de jogador consultar o descritor e a instância visual do mesmo ator sem duplicar registros. O controlador aceita essa fábrica como registro de atores. Essa conexão fecha a interface de domínio; os adaptadores de controle ainda precisam ser implementados contra a física e os sistemas de combate reais da campanha.
