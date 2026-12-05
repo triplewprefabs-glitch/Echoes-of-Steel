@@ -83,3 +83,30 @@ test("stage exporter rejects invalid stage bounds and invalid geometry via scene
   options.selections[0].worldDepth = 0;
   assert.throws(() => exporter.createStage(options), /rect.worldDepth must be positive/);
 });
+
+test("stage exporter converts placed enemy, neutral mech and pickup markers from pixels", async () => {
+  const exporter = await loadExporter();
+  const options = baseOptions();
+  options.actors = [
+    { kind: "enemy", pixel: { x: 100, y: 100 }, z: -1, enemyDefinitionId: "enemy-grunt" },
+    { kind: "neutral-mech", pixel: { x: 400, y: 250 }, z: 0, mechDefinitionId: "mech-abandoned", pilotable: true },
+    { kind: "pickup", pixel: { x: 800, y: 400 }, z: 1, rewardId: "campaign-hidden-part" }
+  ];
+  const stage = exporter.createStage(options);
+  assert.deepEqual(JSON.parse(JSON.stringify(stage.actors.map(actor => actor.position))), [
+    { x: 10, y: 40, z: -1 },
+    { x: 40, y: 25, z: 0 },
+    { x: 80, y: 10, z: 1 }
+  ]);
+  assert.equal(stage.actors[0].enemyDefinitionId, "enemy-grunt");
+  assert.equal(stage.actors[1].pilotable, true);
+  assert.equal(stage.actors[2].rewardId, "campaign-hidden-part");
+  assert.equal("pixel" in stage.actors[0], false);
+});
+
+test("stage exporter rejects actor markers outside the reference image", async () => {
+  const exporter = await loadExporter();
+  const options = baseOptions();
+  options.actors = [{ kind: "enemy", pixel: { x: 1001, y: 20 }, enemyDefinitionId: "enemy-grunt" }];
+  assert.throws(() => exporter.createStage(options), /Actor 1 pixel coordinates must stay inside/);
+});
