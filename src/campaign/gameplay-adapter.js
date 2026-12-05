@@ -60,6 +60,11 @@
       mesh.ellipsoid = new B.Vector3(halfWidth, halfHeight, halfDepth);
       mesh.ellipsoidOffset = B.Vector3.Zero();
       mesh.position.copyFrom(position);
+      mesh.metadata = {
+        campaignActorId: name.indexOf('campaign-collider-') === 0 ? name.slice('campaign-collider-'.length) : null,
+        campaignStageId: options.stageId || null,
+        campaignKind: 'neutral-mech'
+      };
       return mesh;
     }
 
@@ -153,6 +158,14 @@
       }
       try {
         var rig = makeRig(descriptor, visual && visual.root, false);
+        rig.physicsRoot.metadata = {
+          campaignActorId: descriptor.id,
+          campaignStageId: options.stageId || null,
+          campaignKind: 'neutral-mech'
+        };
+        if (visual && visual.root) {
+          visual.root.metadata = Object.assign({}, visual.root.metadata || {}, rig.physicsRoot.metadata);
+        }
         rig.visualHandle = visual;
         sessionRigs.push(rig);
         rig.loadout = descriptor.loadout;
@@ -260,6 +273,44 @@
       else controller.switchToOriginal();
     }
 
+    function damageActor(actorId, amount, source) {
+      var record = actorFactory.getActor(actorId);
+      if (!record || !record.instance || !record.descriptor || record.descriptor.kind !== 'neutral-mech') {
+        return { handled: false, ignored: true, reason: 'unknown-neutral-mech' };
+      }
+      var rig = record.instance;
+      var damage = Number(amount);
+      if (!Number.isFinite(damage) || damage <= 0) {
+        return { handled: true, ignored: true, reason: 'invalid-damage', actorId: actorId };
+      }
+      if (record.descriptor.destroyed === true || rig.destroyed === true || !(Number(rig.hp) > 0)) {
+        return { handled: true, ignored: true, destroyed: true, health: 0, actorId: actorId };
+      }
+      var before = Number(rig.hp);
+      var health = Math.max(0, before - damage);
+      rig.hp = health;
+      record.descriptor.hp = health;
+      record.descriptor.maxHp = Number.isFinite(rig.maxHp) ? rig.maxHp : record.descriptor.maxHp;
+      if (typeof options.onActorDamaged === 'function') {
+        options.onActorDamaged({ actorId: actorId, actor: rig, damage: before - health, health: health, source: source || null });
+      }
+      var destroyed = health <= 0;
+      if (destroyed) {
+        rig.destroyed = true;
+        rig.pilotable = false;
+        record.descriptor.destroyed = true;
+        record.descriptor.pilotable = false;
+        if (rig.physicsRoot && typeof rig.physicsRoot.setEnabled === 'function') rig.physicsRoot.setEnabled(false);
+        if (rig.root && typeof rig.root.setEnabled === 'function') rig.root.setEnabled(false);
+        rig.visible = false;
+        if (controller && controller.mode === 'mech' && controller.activeRig === rig) controller.exitMech();
+        if (typeof options.onActorDestroyed === 'function') {
+          options.onActorDestroyed({ actorId: actorId, actor: rig, source: source || null });
+        }
+      }
+      return { handled: true, ignored: false, actorId: actorId, applied: before - health, health: health, destroyed: destroyed };
+    }
+
     function profileFor(rig, side) {
       var profiles = rig.projectileProfiles || {};
       var profile = profiles[side] || (typeof options.resolveWeaponProfile === 'function'
@@ -310,7 +361,12 @@
           });
           if (hit && hit.hit && hit.pickedMesh) {
             var handled = false;
-            if (options.campaignRuntime && typeof options.campaignRuntime.handleProjectileCollision === 'function') {
+            var hitMeta = hit.pickedMesh.metadata || {};
+            if (hitMeta.campaignActorId && hitMeta.campaignKind === 'neutral-mech') {
+              var actorDamage = damageActor(hitMeta.campaignActorId, p.damage, p.source);
+              handled = !!actorDamage.handled;
+            }
+            if (!handled && options.campaignRuntime && typeof options.campaignRuntime.handleProjectileCollision === 'function') {
               var impact = options.campaignRuntime.handleProjectileCollision({ mesh: hit.pickedMesh, damage: p.damage, source: p.source, projectile: p });
               handled = !!(impact && impact.handled);
             }
@@ -469,6 +525,7 @@
       update: update,
       setEnabled: setEnabled,
       saveForNextStage: function () { return controller.saveForNextStage(); },
+      damageActor: damageActor,
       dispose: dispose,
       get activeRig() { return activeRig; },
       get pilot() { return pilot; },
