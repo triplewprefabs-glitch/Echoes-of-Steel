@@ -56,3 +56,40 @@ test("calibration draft store rejects malformed or unsafe region data",async()=>
   assert.equal(store.save({version:1,stageIndex:1,selections:[{x:0,y:0,width:0,height:2}]}),false);
   assert.equal(store.load(1),null);
 });
+
+test("each calibration region captures its own geometry and destruction settings",async()=>{
+  const tool=await loadTool();
+  const platform=tool.createRegionSelection(
+    {x:0,y:10,width:100,height:20},
+    {kind:"platform",worldDepth:"8",depth:"0",collidable:true,materialId:"steel-floor",destructible:false}
+  );
+  const wall=tool.createRegionSelection(
+    {x:120,y:0,width:20,height:90},
+    {kind:"structure",worldDepth:"12",depth:"-2",collidable:true,materialId:"reinforced-wall",
+      destructible:true,maxHealth:"250"}
+  );
+  assert.deepEqual({...platform},{
+    x:0,y:10,width:100,height:20,kind:"platform",materialId:"steel-floor",
+    collidable:true,worldDepth:8,depth:0
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(wall)),{
+    x:120,y:0,width:20,height:90,kind:"structure",materialId:"reinforced-wall",
+    collidable:true,worldDepth:12,depth:-2,destructible:{maxHealth:250}
+  });
+  assert.equal(platform.kind,"platform");
+  assert.equal(wall.kind,"structure");
+  assert.equal(wall.destructible.maxHealth,250);
+});
+
+test("per-region calibration rejects invalid thickness, layer and destructive collision",async()=>{
+  const tool=await loadTool();
+  const rect={x:0,y:0,width:10,height:10};
+  assert.throws(()=>tool.createRegionSelection(rect,{worldDepth:0}),/thickness/);
+  assert.throws(()=>tool.createRegionSelection(rect,{worldDepth:1,depth:"NaN"}),/layer Z/);
+  assert.throws(()=>tool.createRegionSelection(rect,{
+    worldDepth:1,depth:0,collidable:false,destructible:true,maxHealth:10
+  }),/block passage/);
+  assert.throws(()=>tool.createRegionSelection(rect,{
+    worldDepth:1,depth:0,collidable:true,destructible:true,maxHealth:0
+  }),/health/);
+});
