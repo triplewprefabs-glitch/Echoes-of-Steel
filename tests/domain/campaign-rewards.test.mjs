@@ -32,10 +32,14 @@ test("campaign reward rarity table supports all five configured tiers and weight
   assert.equal(legendary.roll("map-legendary").rarity, "Lendária");
 });
 
-test("campaign reward generator respects an active flyer chassis when choosing compatible arm or drill rewards", async () => {
-  const rewards = await createRewards(() => 0.7);
-  const reward = rewards.roll("flyer-map", { bodyType: "flyer" });
-  assert.notEqual(reward.slot, "leftArm");
+test("campaign rewards are random across all part slots regardless of active mech compatibility", async () => {
+  const leftArmRewards = await createRewards(() => 0.7);
+  const leftArm = leftArmRewards.roll("flyer-map-left-arm", { bodyType: "flyer" });
+  assert.equal(leftArm.slot, "leftArm");
+
+  const drillRewards = await createRewards(() => 0.9);
+  const drill = drillRewards.roll("biped-map-drill", { bodyType: "biped" });
+  assert.equal(drill.slot, "drill");
 });
 
 test("campaign reward generator requires a stable map identifier", async () => {
