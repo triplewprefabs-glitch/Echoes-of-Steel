@@ -32,7 +32,9 @@
       model: cloneData(data.model == null ? null : data.model),
       rarity: data.rarity,
       attributes: cloneData(data.attributes == null ? {} : data.attributes),
-      paint: cloneData(data.paint == null ? null : data.paint)
+      paint: cloneData(data.paint == null ? null : data.paint),
+      protectedFromBet: data.protectedFromBet === true,
+      protectedFromModification: data.protectedFromModification === true
     });
   }
 
@@ -51,10 +53,22 @@
     return { parts: inventory.parts.concat([normalized]) };
   }
 
+  function canBetPart(part) {
+    if (!part || !isNonEmptyString(part.instanceId)) return { valid: false, reason: 'Invalid part' };
+    if (part.protectedFromBet === true || part.protectedFromModification === true) {
+      return { valid: false, reason: 'This part belongs to the protected initial mech and cannot be wagered' };
+    }
+    return { valid: true, reason: '' };
+  }
+
   function removePart(inventory, instanceId) {
     if (!inventory || !Array.isArray(inventory.parts)) throw new TypeError('Invalid inventory');
-    var found = inventory.parts.some(function (part) { return part.instanceId === instanceId; });
-    return { inventory: { parts: inventory.parts.filter(function (part) { return part.instanceId !== instanceId; }) }, removed: found };
+    var target = inventory.parts.find(function (part) { return part.instanceId === instanceId; });
+    if (target && target.protectedFromModification === true) {
+      return { inventory: inventory, removed: false, reason: 'This part belongs to a locked mech slot' };
+    }
+    var found = !!target;
+    return { inventory: { parts: inventory.parts.filter(function (part) { return part.instanceId !== instanceId; }) }, removed: found, reason: '' };
   }
 
   function validateLoadout(loadout) {
@@ -121,6 +135,7 @@
     createInventory: createInventory,
     addPart: addPart,
     removePart: removePart,
+    canBetPart: canBetPart,
     validateLoadout: validateLoadout,
     canEquipPart: canEquipPart,
     equipPart: equipPart,
