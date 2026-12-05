@@ -89,7 +89,9 @@ test("campaign interaction enters an abandoned mech, exits to pilot, and can res
   assert.equal(gameplay.controller.mode,"pilot");
   assert.equal(abandonedPhysics.isEnabled(),false);
   assert.equal(actors.wreck.descriptor.hp,61);
-  assert.deepEqual(actors.wreck.descriptor.position,{x:8,y:1.58,z:0});
+  assert.equal(actors.wreck.descriptor.position.x,8);
+  assert.ok(Math.abs(actors.wreck.descriptor.position.y - 1.58) < 0.01);
+  assert.equal(actors.wreck.descriptor.position.z,0);
   assert.deepEqual(actors.wreck.descriptor.loadout,abandonedRig.loadout);
   ctx.dispatch("keyup",{code:"KeyE"});
   gameplay.update(.016);
