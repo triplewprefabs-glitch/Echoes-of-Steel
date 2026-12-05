@@ -43,7 +43,7 @@ test("inventory prevents duplicate IDs and removes only the requested instance",
   assert.throws(() => MW.addPart(inventory, part("a", "head", "visor_tatico")), /Duplicate part instanceId/);
   const result = MW.removePart(inventory, "a");
   assert.equal(result.removed, true);
-  assert.deepEqual(result.inventory.parts.map(item => item.instanceId), ["b"]);
+  assert.deepEqual(Array.from(result.inventory.parts, item => item.instanceId), ["b"]);
 });
 
 test("enforces slot compatibility", () => {
@@ -55,7 +55,7 @@ test("enforces slot compatibility", () => {
 test("creates exactly seven mech slots with the validated initial mech", () => {
   const slots = MW.createMechSlots(validBiped);
   assert.equal(slots.length, 7);
-  assert.deepEqual(slots.slice(1), [null, null, null, null, null, null]);
+  assert.deepEqual(Array.from(slots.slice(1)), [null, null, null, null, null, null]);
   assert.throws(() => MW.createMechSlots({ ...validFlyer, drillId: null }), /Invalid initial mech/);
 });
 
