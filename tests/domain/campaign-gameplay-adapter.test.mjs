@@ -1,0 +1,88 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+class Vector3 {
+  constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}
+  set(x,y,z){this.x=x;this.y=y;this.z=z;return this;}
+  copyFrom(v){this.x=v.x;this.y=v.y;this.z=v.z;return this;}
+  clone(){return new Vector3(this.x,this.y,this.z);}
+  static Zero(){return new Vector3();}
+}
+class FakeNode {
+  constructor(name){this.name=name;this.position=new Vector3();this.scaling=new Vector3(1,1,1);this.enabled=true;this.children=[];}
+  setEnabled(v){this.enabled=v;}
+  isEnabled(){return this.enabled;}
+  getAbsolutePosition(){return this.position.clone();}
+  dispose(){this.disposed=true;}
+}
+class FakeMesh extends FakeNode {
+  constructor(name){super(name);this.checkCollisions=false;this.ellipsoid=new Vector3(.4,.9,.3);}
+  moveWithCollisions(v){this.position.x+=v.x;this.position.y+=v.y;this.position.z+=v.z;}
+  isDisposed(){return !!this.disposed;}
+}
+const B={
+  Vector3,
+  MeshBuilder:{CreateBox:(n)=>new FakeMesh(n),CreateSphere:(n)=>new FakeMesh(n)},
+  TransformNode:FakeNode,
+  StandardMaterial:class {constructor(name){this.name=name;}},
+  Color3:class {constructor(r,g,b){this.r=r;this.g=g;this.b=b;} static FromHexString(){return new this(0,1,1);}},
+  Ray:class {constructor(origin,direction,length){Object.assign(this,{origin,direction,length});}}
+};
+async function load() {
+  const listeners={};
+  const context={Object,Array,JSON,Error,TypeError,Number,String,Math,Map,Set,BABYLON:B,
+    addEventListener:(n,fn)=>{(listeners[n]||(listeners[n]=[])).push(fn);},
+    removeEventListener:(n,fn)=>{listeners[n]=(listeners[n]||[]).filter(x=>x!==fn);},
+    dispatch:(n,e)=>{(listeners[n]||[]).forEach(fn=>fn(e));}, listeners};
+  context.window=context;
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/player-controller.js",import.meta.url),"utf8"),context);
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/gameplay-adapter.js",import.meta.url),"utf8"),context);
+  return context;
+}
+function setup(ctx) {
+  const scene={collisionsEnabled:false,pickWithRay:()=>({hit:false})};
+  const state={value:null,begin(){return this.value||this.set({mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"},source:"original"});},
+    get(){return this.value&&JSON.parse(JSON.stringify(this.value));},set(v){this.value={version:2,...v};return this.get();}};
+  const visualRoot=new FakeNode("mech-visual");
+  const actors={wreck:{descriptor:{id:"wreck",kind:"neutral-mech",pilotable:true,mechDefinitionId:"abandoned",loadout:{bodyType:"spider",headId:"h2",rightArmId:"r2",leftArmId:"l2"}},instance:{
+    root:new FakeNode("wreck-visual"),position:new Vector3(4,1,0),dispose(){this.disposed=true;},campaignActorId:"wreck",campaignKind:"neutral-mech",pilotable:true
+  }}};
+  const actorFactory={getActor:id=>actors[id]||null,getActors:()=>[actors.wreck.instance]};
+  ctx.MWCampaignVisuals={createNeutralMech(){return {root:visualRoot,position:visualRoot.position,dispose(){visualRoot.dispose();}};}};
+  const gameplay=ctx.MWCampaignGameplay.create({BABYLON:B,scene,actorFactory,mechState:state,
+    originalMech:{mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"}},
+    resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:{right:{speed:12,damage:8,cooldown:.2}}})
+  });
+  return {gameplay,scene,state,actors};
+}
+test("campaign gameplay creates a separate player rig and moves it from campaign-only input",async()=>{
+  const ctx=await load(),{gameplay}=setup(ctx);
+  const before=gameplay.controller.activeRig.physicsRoot.position.x;
+  ctx.dispatch("keydown",{code:"ArrowRight",preventDefault(){}});
+  gameplay.setEnabled(true); gameplay.update(.1);
+  assert.ok(gameplay.controller.activeRig.physicsRoot.position.x>before);
+  assert.equal(gameplay.controller.activeRig.hp,100);
+  gameplay.dispose();
+});
+test("campaign interaction enters an abandoned mech, exits to pilot, and can restore original",async()=>{
+  const ctx=await load(),{gameplay}=setup(ctx);
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(gameplay.controller.getSnapshot().source,"abandoned");
+  ctx.dispatch("keyup",{code:"KeyE"});
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(gameplay.controller.mode,"pilot");
+  ctx.dispatch("keyup",{code:"KeyE"});
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(gameplay.controller.getSnapshot().mechDefinitionId,"starter");
+  gameplay.dispose();
+});
+test("campaign gameplay requires explicit mech statistics and never reads training globals",async()=>{
+  const ctx=await load();
+  assert.throws(()=>ctx.MWCampaignGameplay.create({BABYLON:B,scene:{},actorFactory:{getActor(){}},mechState:{},originalMech:{mechDefinitionId:"s",loadout:{}}}),/resolveMechStats/);
+});
