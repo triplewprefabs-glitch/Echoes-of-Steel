@@ -387,6 +387,8 @@
           var position = physics && physics.position;
           record.descriptor.loadout = JSON.parse(JSON.stringify(rig.loadout || saved.loadout));
           record.descriptor.mechDefinitionId = rig.mechDefinitionId;
+          record.descriptor.source = 'abandoned';
+          record.descriptor.sourceActorId = rig.sourceActorId;
           record.descriptor.hp = Number.isFinite(rig.hp) ? rig.hp : saved.hp;
           record.descriptor.maxHp = Number.isFinite(rig.maxHp) ? rig.maxHp : saved.maxHp;
           if (position) {
