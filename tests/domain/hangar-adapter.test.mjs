@@ -9,6 +9,7 @@ async function loadScript(path, context) {
 }
 
 const context = { Object, JSON, TypeError, Error, Array };
+context.window = context;
 await loadScript("../../src/loadout/loadouts.js", context);
 await loadScript("../../src/catalog/catalog.js", context);
 await loadScript("../../src/loadout/hangar-adapter.js", context);
