@@ -160,7 +160,7 @@ test("enemy combat adapter selects the nearest living abandoned mech and routes 
   assert.equal(target.hp,100);
   assert.equal(combat.findTarget(1),null);
   actors.wreck.descriptor.destroyed=true;
-  assert.equal(combat.findTarget(5),null);
+  assert.equal(combat.findTarget(5).actorId,gameplay.playerTargetId);
   actors.wreck.descriptor.destroyed=false;
   const result=combat.damageTarget("wreck",25);
   assert.equal(result.applied,25);
@@ -197,6 +197,7 @@ test("enemy behavior patrols, chases, attacks and respects its cooldown",async()
   assert.equal(actors.wreck.instance.hp,70);
   actors.wreck.instance.hp=0;
   actors.wreck.descriptor.destroyed=true;
+  gameplay.activeRig.hp=0;
   behavior.update(.1);
   assert.equal(behavior.getSnapshot().state,"patrol");
   assert.equal(patrols,1);
@@ -292,6 +293,7 @@ test("enemy projectiles can hit and damage the pilot collider",async()=>{
   const ctx=await load(),{gameplay,actors,scene}=setup(ctx);
   gameplay.controller.exitMech();
   gameplay.pilot.physicsRoot.position.set(4,1,0);
+  gameplay.pilot.velocityY=3;
   const enemy=actors.enemy1;
   enemy.enemyDefinition={weapons:{right:{speed:10,damage:17,cooldown:0.4}}};
   enemy.instance.campaignEnemyDefinition=enemy.enemyDefinition;
