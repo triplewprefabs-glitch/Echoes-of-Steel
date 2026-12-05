@@ -207,7 +207,7 @@ test("campaign elevator carries a grounded mech upward",async()=>{
   const campaignRuntime={update(){return [{
     mesh:{position:{x:0,z:0}},previousY:0,currentY:0.2,deltaY:0.2,
     halfWidth:3,halfDepth:2,halfHeight:0.2
-  }]};
+  }]}};
   const {gameplay}=setup(ctx,campaignRuntime);
   gameplay.setEnabled(true);
   const rig=gameplay.activeRig;
