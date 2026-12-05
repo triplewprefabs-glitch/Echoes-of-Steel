@@ -123,7 +123,8 @@
     removePart: removePart,
     validateLoadout: validateLoadout,
     canEquipPart: canEquipPart,
-    equipPart: equipPart,\n    equipParts: equipParts,
+    equipPart: equipPart,
+    equipParts: equipParts,
     createMechSlots: createMechSlots
   });
 });
