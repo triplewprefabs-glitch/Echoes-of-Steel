@@ -27,8 +27,8 @@
       return get(copy.id);
     }
     function get(id) { return stages.get(id) || null; }
-    function list() { return Array.from(stages.values()); }
-    function ids() { return Array.from(stages.keys()); }
+    function list() { return Array.from(stages.values()).sort(function (a, b) { return a.referenceImage - b.referenceImage; }); }
+    function ids() { return list().map(function (stage) { return stage.id; }); }
     function has(id) { return stages.has(id); }
 
     return Object.freeze({
