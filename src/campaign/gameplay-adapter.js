@@ -30,6 +30,15 @@
     var pilot = createPilot();
     var lastInput = emptyInput();
     var projectileId = 0;
+    var cameraOffset = null;
+    if (options.camera && options.camera.position && typeof options.camera.getTarget === 'function') {
+      var initialTarget = options.camera.getTarget();
+      cameraOffset = new B.Vector3(
+        options.camera.position.x - initialTarget.x,
+        options.camera.position.y - initialTarget.y,
+        options.camera.position.z - initialTarget.z
+      );
+    }
     scene.collisionsEnabled = true;
 
     function emptyInput() {
@@ -389,7 +398,11 @@
       controller.step(dt);
       updateProjectiles(dt);
       if (activeRig && options.camera && typeof options.camera.setTarget === 'function') {
-        options.camera.setTarget(new B.Vector3(activeRig.physicsRoot.position.x, activeRig.physicsRoot.position.y + 0.5, 0));
+        var target = new B.Vector3(activeRig.physicsRoot.position.x, activeRig.physicsRoot.position.y + 0.5, 0);
+        options.camera.setTarget(target);
+        if (cameraOffset && options.camera.position) {
+          options.camera.position.copyFrom(target.add(cameraOffset));
+        }
       }
       if (activeRig && typeof options.animateRig === 'function') options.animateRig(activeRig, lastInput, dt);
     }
