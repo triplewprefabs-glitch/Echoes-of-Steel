@@ -201,6 +201,14 @@ test("enemy behavior patrols, chases, attacks and respects its cooldown",async()
   behavior.dispose();
   gameplay.dispose();
 });
+test("campaign tank mech has jumping disabled",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  actors.wreck.descriptor.loadout.bodyType="tank";
+  gameplay.controller.enterMech("wreck");
+  assert.equal(gameplay.controller.activeRig.canJump,false);
+  assert.equal(gameplay.controller.activeRig.jumpSpeed,0);
+  gameplay.dispose();
+});
 test("campaign gameplay requires explicit mech statistics and never reads training globals",async()=>{
   const ctx=await load();
   assert.throws(()=>ctx.MWCampaignGameplay.create({BABYLON:B,scene:{},actorFactory:{getActor(){}},mechState:{},originalMech:{mechDefinitionId:"s",loadout:{}}}),/resolveMechStats/);
