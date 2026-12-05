@@ -360,7 +360,7 @@ test("grounded campaign enemy stops before an unsupported ledge",async()=>{
   const enemy=actors.enemy1.instance;
   scene.pickWithRay=(ray)=>{
     if(ray.direction.y>=0) return {hit:false};
-    if(ray.origin.x<1.5) return {hit:false};
+    if(ray.origin.x<1.6) return {hit:false};
     return {hit:true,distance:.2};
   };
   const behavior=gameplay.createEnemyBehavior("enemy1",{
