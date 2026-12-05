@@ -29,8 +29,10 @@ async function loadBuilder() {
   const context = { Object, Array, JSON, Error, TypeError };
   context.window = context;
   const schema = await readFile(new URL("../../src/campaign/scene-schema.js", import.meta.url), "utf8");
+  const destruction = await readFile(new URL("../../src/campaign/destruction.js", import.meta.url), "utf8");
   const builder = await readFile(new URL("../../src/campaign/scene-builder.js", import.meta.url), "utf8");
   vm.runInNewContext(schema, context);
+  vm.runInNewContext(destruction, context);
   vm.runInNewContext(builder, context);
   return context.MWCampaignSceneBuilder;
 }
@@ -45,6 +47,11 @@ function stage() {
       { id: "floor", kind: "platform", position: { x: 10, y: 0, z: 0 }, size: { width: 20, height: 1, depth: 8 }, collidable: true, materialId: "metal" },
       { id: "pipe", kind: "decoration", position: { x: 5, y: 3, z: 2 }, size: { width: 3, height: 0.3, depth: 0.3 }, collidable: false }
     ],
+    geometry: [
+      { id: "floor", kind: "platform", position: { x: 10, y: 0, z: 0 }, size: { width: 20, height: 1, depth: 8 }, collidable: true, materialId: "metal" },
+      { id: "pipe", kind: "decoration", position: { x: 5, y: 3, z: 2 }, size: { width: 3, height: 0.3, depth: 0.3 }, collidable: false },
+      { id: "door", kind: "structure", position: { x: 12, y: 2, z: 0 }, size: { width: 1, height: 4, depth: 3 }, collidable: true, destructible: { maxHealth: 50 } }
+    ],
     actors: [{ id: "mech-neutral", kind: "neutral-mech", position: { x: 8, y: 1, z: 0 }, mechDefinitionId: "abandoned-biped", pilotable: true }]
   };
 }
@@ -55,7 +62,7 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   const materials = { metal: { name: "metal-material" } };
   const builder = Builder.create({ BABYLON, scene: {}, resolveMaterial: id => materials[id] });
   const built = builder.build(stage());
-  assert.equal(BABYLON.created.length, 2);
+  assert.equal(BABYLON.created.length, 3);
   assert.equal(BABYLON.created[0].options.width, 20);
   assert.equal(BABYLON.created[0].options.height, 1);
   assert.equal(BABYLON.created[0].options.depth, 8);
@@ -66,6 +73,11 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   assert.equal(BABYLON.created[1].checkCollisions, false);
   assert.equal(BABYLON.created[0].material, materials.metal);
   assert.equal(built.actors[0].pilotable, true);
+  assert.equal(built.destructibles.length, 1);
+  assert.equal(BABYLON.created[2].checkCollisions, true);
+  built.destructibles[0].applyDamage(50);
+  assert.equal(BABYLON.created[2].checkCollisions, false);
+  assert.equal(BABYLON.created[2].isVisible, false);
   assert.equal(built.spawn.x, 1);
   assert.equal(built.spawn.y, 1);
   assert.equal(built.spawn.z, 0);
