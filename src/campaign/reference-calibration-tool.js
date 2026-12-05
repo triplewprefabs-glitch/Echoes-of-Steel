@@ -23,7 +23,7 @@
     if (!doc || !catalog || !layout) throw new Error('Document, reference catalog and layout calibration are required');
     var panel = null, activeImage = null, selections = [], canvas = null, context = null;
     var dragStart = null, dragEnd = null, status = null, listNode = null, output = null;
-    var worldWidth = null, worldHeight = null, depth = null, kind = null, materialId = null;
+    var worldWidth = null, worldHeight = null, layerDepth = null, worldDepth = null, kind = null, materialId = null;
     var collidable = null, destructible = null, health = null, currentIndex = 1;
 
     function el(tag, text) { var node = doc.createElement(tag); if (text != null) node.textContent = text; return node; }
@@ -70,21 +70,22 @@
       if (!activeImage) throw new Error('Carregue uma referência antes de exportar');
       if (!dimensionsReady()) throw new Error('Informe largura e altura do cenário em unidades de mundo');
       var width = Number(worldWidth.value), height = Number(worldHeight.value);
-      var pieceDepth = Number(depth.value);
+      var pieceDepth = Number(worldDepth.value), layerZ = Number(layerDepth.value);
       if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
         throw new RangeError('World width and height must be positive finite numbers');
       }
-      if (!Number.isFinite(pieceDepth) || pieceDepth < 0) throw new RangeError('Piece depth must be a finite non-negative number');
+      if (!Number.isFinite(pieceDepth) || pieceDepth <= 0) throw new RangeError('3D piece thickness must be a positive finite number');
+      if (!Number.isFinite(layerZ)) throw new RangeError('Layer Z must be a finite number');
       if (destructible.checked && !collidable.checked) throw new Error('Destructible structures must block passage');
       if (destructible.checked && (!Number.isFinite(Number(health.value)) || Number(health.value) <= 0)) {
         throw new RangeError('Destructible health must be a positive finite number');
       }
       var calibration = layout.createCalibration({ imageWidth: activeImage.width, imageHeight: activeImage.height,
-        worldWidth: width, worldHeight: height, depth: pieceDepth });
+        worldWidth: width, worldHeight: height, depth: layerZ });
       return calibration.geometry(selections.map(function (rect, index) {
         var item = { id: 'stage-' + String(currentIndex).padStart(2, '0') + '-region-' + String(index + 1).padStart(2, '0'),
           x: rect.x, y: rect.y, width: rect.width, height: rect.height,
-          worldDepth: Number(depth.value) > 0 ? Number(depth.value) : 1,
+          worldDepth: pieceDepth,
           kind: kind.value, collidable: collidable.checked };
         if (materialId.value.trim()) item.materialId = materialId.value.trim();
         if (destructible.checked) item.destructible = { maxHealth: Number(health.value) };
@@ -143,7 +144,8 @@
       field('Mapa de referência', stageSelect);
       worldWidth = field('Largura do cenário (mundo)', input('number', '')); worldWidth.min = '0.001'; worldWidth.step = 'any'; worldWidth.placeholder = 'Definir após medir';
       worldHeight = field('Altura do cenário (mundo)', input('number', '')); worldHeight.min = '0.001'; worldHeight.step = 'any'; worldHeight.placeholder = 'Definir após medir';
-      depth = field('Profundidade da peça', input('number', '1')); depth.min = '0.001'; depth.step = 'any';
+      worldDepth = field('Espessura 3D da peça', input('number', '1')); worldDepth.min = '0.001'; worldDepth.step = 'any';
+      layerDepth = field('Posição Z da camada', input('number', '0')); layerDepth.step = 'any';
       kind = field('Tipo de geometria', el('select'));
       ['platform', 'wall', 'ceiling', 'structure', 'hazard'].forEach(function (value) {
         var option = el('option', value); option.value = value; kind.appendChild(option);
