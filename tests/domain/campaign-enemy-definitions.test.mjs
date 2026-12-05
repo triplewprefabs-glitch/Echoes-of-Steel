@@ -64,3 +64,20 @@ test("enemy registry accepts explicit flying movement and validates altitude bou
     stats: { maxHp: 50, moveSpeed: 2, movementType: "flying", minAltitude: 8, maxAltitude: 2 }
   })), /minAltitude/);
 });
+
+test("enemy behavior accepts preferred attack range and bounded burst patterns", () => {
+  const ctx = loadRegistry();
+  const valid = ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: { detectionRange: 20, attackRange: 4, attackCooldown: 1, damage: 5, chaseSpeed: 3,
+      preferredRange: 7, retreatRange: 2, verticalOffset: 1, burstCount: 3, burstInterval: 0.15 }
+  }));
+  assert.equal(valid.behavior.preferredRange, 7);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: { detectionRange: 20, attackRange: 4, attackCooldown: 1, damage: 5, chaseSpeed: 3,
+      preferredRange: 2 }
+  })), /preferredRange/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: { detectionRange: 20, attackRange: 4, attackCooldown: 1, damage: 5, chaseSpeed: 3,
+      burstCount: 13 }
+  })), /burstCount/);
+});
