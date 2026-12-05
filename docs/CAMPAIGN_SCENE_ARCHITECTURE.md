@@ -68,3 +68,10 @@ O módulo `src/campaign/destruction.js` controla vida, dano e reparo de uma estr
 O módulo `src/campaign/damage-router.js` recebe o mesh atingido pelo sistema de colisão do projétil e só encaminha dano quando os metadados identificam simultaneamente a fase ativa e uma estrutura marcada como destrutível. O dano é aplicado ao controlador correspondente ao ID exato da estrutura.
 
 Impactos sem metadados de campanha, em meshes indestrutíveis, pertencentes a outra fase ou em uma fase já encerrada são ignorados. Isso mantém o Modo Treino fora do caminho de dano da campanha. O módulo não cria projéteis nem detecta colisões sozinho: o runtime de combate da campanha deverá chamar `applyImpact({ mesh, damage, source })` somente depois de confirmar o impacto físico.
+
+
+## Adaptador de impacto de projéteis da campanha
+
+O módulo `src/campaign/projectile-impact.js` recebe o mesh que o motor de colisão identificou como atingido. Se for geometria sólida da fase ativa, marca o projétil como bloqueado. Se também for destrutível, encaminha o dano ao `MWCampaignDamageRouter`. Paredes sólidas indestrutíveis bloqueiam o projétil sem receber dano. Objetos de treino, objetos de outra fase e geometrias não sólidas não são tratados por esse adaptador.
+
+O módulo é uma fronteira de integração: o sistema de projéteis precisa chamar `resolveProjectileHit({ mesh, damage, source, projectile })` após detectar o contato e encerrar/ricochetear o projétil conforme o resultado. Ele não cria projéteis nem faz raycast automaticamente; a integração ao loop de combate da campanha ainda depende do runtime que instancia os atores e armas.
