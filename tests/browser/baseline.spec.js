@@ -424,3 +424,42 @@ test("garage export button downloads a portable JSON backup", async ({ page }) =
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toBe("metal-warriors-garage-backup.json");
 });
+
+
+test("campaign hidden-part reward enters the persistent inventory only once per map", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/index.html");
+  await page.waitForFunction(() =>
+    !!window.MWCollectHiddenCampaignReward && !!window.MWCampaignRewardSession && !!window.MWGarageSession
+  );
+  const collected = await page.evaluate(() => {
+    const result = window.MWCollectHiddenCampaignReward("campaign-browser-map-01");
+    return {
+      rarity: result.part.rarity,
+      slot: result.part.slot,
+      id: result.part.instanceId,
+      claims: result.snapshot.campaignRewards.claimedMapIds.slice(),
+      protected: result.part.protectedFromBet || result.part.protectedFromModification
+    };
+  });
+  expect(["Comum", "Incomum", "Rara", "Épica", "Lendária"]).toContain(collected.rarity);
+  expect(["body", "head", "rightArm", "leftArm", "drill"]).toContain(collected.slot);
+  expect(collected.protected).toBe(false);
+  expect(collected.claims).toContain("campaign-browser-map-01");
+  await page.reload();
+  await page.waitForFunction(() => !!window.MWGarageSession);
+  const restored = await page.evaluate(() => window.MWGarageSession.getSnapshot());
+  expect(restored.campaignRewards.claimedMapIds).toContain("campaign-browser-map-01");
+  expect(restored.inventory.parts.some(part => part.instanceId === "'+collected.id+'")).toBe(true);
+  const duplicate = await page.evaluate(() => {
+    try {
+      window.MWCollectHiddenCampaignReward("campaign-browser-map-01");
+      return false;
+    } catch (error) {
+      return /já foi coletada|already been collected/i.test(error.message);
+    }
+  });
+  expect(duplicate).toBe(true);
+  expect(errors).toEqual([]);
+});
