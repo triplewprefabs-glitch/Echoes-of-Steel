@@ -1,0 +1,198 @@
+(function (root) {
+  'use strict';
+
+  function pixelRectFromDrag(start, end, imageWidth, imageHeight) {
+    if (!start || !end) throw new TypeError('Drag start and end are required');
+    [start.x, start.y, end.x, end.y, imageWidth, imageHeight].forEach(function (value) {
+      if (typeof value !== 'number' || !Number.isFinite(value)) throw new TypeError('Drag coordinates and image dimensions must be finite');
+    });
+    if (imageWidth <= 0 || imageHeight <= 0) throw new RangeError('Image dimensions must be positive');
+    var left = Math.max(0, Math.min(imageWidth, Math.min(start.x, end.x)));
+    var top = Math.max(0, Math.min(imageHeight, Math.min(start.y, end.y)));
+    var right = Math.max(0, Math.min(imageWidth, Math.max(start.x, end.x)));
+    var bottom = Math.max(0, Math.min(imageHeight, Math.max(start.y, end.y)));
+    if (right - left < 1 || bottom - top < 1) throw new RangeError('Select an area at least one pixel wide and high');
+    return { x: left, y: top, width: right - left, height: bottom - top };
+  }
+
+  function create(options) {
+    options = options || {};
+    var doc = options.document || root.document;
+    var catalog = options.catalog || root.MWCampaignReferenceCatalog;
+    var layout = options.layout || root.MWCampaignReferenceLayout;
+    if (!doc || !catalog || !layout) throw new Error('Document, reference catalog and layout calibration are required');
+    var panel = null, activeImage = null, selections = [], canvas = null, context = null;
+    var dragStart = null, dragEnd = null, status = null, listNode = null, output = null;
+    var worldWidth = null, worldHeight = null, depth = null, kind = null, materialId = null;
+    var collidable = null, destructible = null, health = null, currentIndex = 1;
+
+    function el(tag, text) { var node = doc.createElement(tag); if (text != null) node.textContent = text; return node; }
+    function styled(node, css) { node.style.cssText = css; return node; }
+    function setStatus(message, error) { status.textContent = message; status.style.color = error ? '#fca5a5' : '#cbd5e1'; }
+    function dimensionsReady() { return Number(worldWidth.value) > 0 && Number(worldHeight.value) > 0; }
+    function imagePoint(event) {
+      var bounds = canvas.getBoundingClientRect();
+      return { x: (event.clientX - bounds.left) * activeImage.width / bounds.width,
+        y: (event.clientY - bounds.top) * activeImage.height / bounds.height };
+    }
+    function draw() {
+      if (!activeImage || !canvas || !context) return;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(activeImage.image, 0, 0, canvas.width, canvas.height);
+      selections.forEach(function (rect, index) {
+        context.save(); context.strokeStyle = '#22d3ee'; context.lineWidth = Math.max(2, canvas.width / 1200);
+        context.fillStyle = 'rgba(34,211,238,.16)'; context.fillRect(rect.x, rect.y, rect.width, rect.height);
+        context.strokeRect(rect.x, rect.y, rect.width, rect.height);
+        context.fillStyle = '#083344'; context.fillRect(rect.x, rect.y, Math.max(24, canvas.width / 45), Math.max(20, canvas.height / 25));
+        context.fillStyle = '#ecfeff'; context.font = 'bold ' + Math.max(12, canvas.width / 90) + 'px sans-serif';
+        context.fillText(String(index + 1), rect.x + 5, rect.y + Math.max(15, canvas.height / 55)); context.restore();
+      });
+      if (dragStart && dragEnd) {
+        context.save(); context.strokeStyle = '#facc15'; context.lineWidth = Math.max(2, canvas.width / 1200);
+        context.setLineDash([8, 5]);
+        context.strokeRect(Math.min(dragStart.x, dragEnd.x), Math.min(dragStart.y, dragEnd.y),
+          Math.abs(dragEnd.x - dragStart.x), Math.abs(dragEnd.y - dragStart.y)); context.restore();
+      }
+    }
+    function refreshList() {
+      listNode.textContent = '';
+      if (!selections.length) { listNode.appendChild(el('p', 'Nenhuma região marcada ainda.')); return; }
+      selections.forEach(function (rect, index) {
+        var row = styled(el('div'), 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #334155;');
+        row.appendChild(el('span', (index + 1) + '. x:' + Math.round(rect.x) + ' y:' + Math.round(rect.y) +
+          ' · ' + Math.round(rect.width) + '×' + Math.round(rect.height) + ' px'));
+        var remove = el('button', 'Remover'); remove.type = 'button'; remove.className = 'btn';
+        remove.addEventListener('click', function () { selections.splice(index, 1); refreshList(); draw(); updateOutput(); });
+        row.appendChild(remove); listNode.appendChild(row);
+      });
+    }
+    function buildGeometry() {
+      if (!activeImage) throw new Error('Carregue uma referência antes de exportar');
+      if (!dimensionsReady()) throw new Error('Informe largura e altura do cenário em unidades de mundo');
+      var calibration = layout.createCalibration({ imageWidth: activeImage.width, imageHeight: activeImage.height,
+        worldWidth: Number(worldWidth.value), worldHeight: Number(worldHeight.value), depth: Number(depth.value) || 0 });
+      return calibration.geometry(selections.map(function (rect, index) {
+        var item = { id: 'stage-' + String(currentIndex).padStart(2, '0') + '-region-' + String(index + 1).padStart(2, '0'),
+          x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+          worldDepth: Number(depth.value) > 0 ? Number(depth.value) : 1,
+          kind: kind.value, collidable: collidable.checked };
+        if (materialId.value.trim()) item.materialId = materialId.value.trim();
+        if (destructible.checked) item.destructible = { maxHealth: Number(health.value) };
+        return item;
+      }));
+    }
+    function updateOutput() {
+      if (!selections.length) { output.value = '[]'; return; }
+      if (!dimensionsReady()) {
+        output.value = JSON.stringify(selections.map(function (rect, index) {
+          return { id: 'region-' + (index + 1), pixelRect: rect };
+        }), null, 2); return;
+      }
+      try { output.value = JSON.stringify(buildGeometry(), null, 2); } catch (error) { output.value = error.message; }
+    }
+    function loadReference(index) {
+      currentIndex = index; selections = []; activeImage = null; dragStart = null; dragEnd = null;
+      context.clearRect(0, 0, canvas.width, canvas.height); refreshList(); updateOutput();
+      setStatus('Carregando imagem de referência ' + index + '…');
+      catalog.load(index).then(function (loaded) {
+        if (currentIndex !== index) return;
+        activeImage = loaded; canvas.width = loaded.width; canvas.height = loaded.height;
+        canvas.style.width = '100%'; canvas.style.height = 'auto'; draw();
+        setStatus(loaded.reference.title + ' · ' + loaded.width + ' × ' + loaded.height + ' px · ' + loaded.reference.credit + ' / VGMaps');
+      }).catch(function (error) { if (currentIndex === index) setStatus(error.message + '. Verifique a conexão com VGMaps.', true); });
+    }
+    function close() { if (panel && panel.parentNode) panel.parentNode.removeChild(panel); }
+
+    function open() {
+      if (panel && panel.parentNode) return panel;
+      panel = styled(el('div'), 'position:fixed;z-index:10060;inset:0;background:rgba(2,6,23,.94);display:flex;align-items:center;justify-content:center;padding:12px;');
+      panel.id = 'mw-campaign-calibration-tool';
+      var card = styled(el('div'), 'width:min(1180px,98vw);height:min(94vh,980px);overflow:auto;background:#0f172a;border:1px solid #475569;border-radius:14px;padding:16px;color:#e2e8f0;box-shadow:0 20px 70px #000b;');
+      var header = styled(el('div'), 'display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;');
+      header.appendChild(el('strong', 'CALIBRAÇÃO VISUAL · REFERÊNCIAS DA CAMPANHA'));
+      var closeButton = el('button', 'Fechar'); closeButton.className = 'btn'; closeButton.type = 'button';
+      closeButton.addEventListener('click', close); header.appendChild(closeButton); card.appendChild(header);
+      card.appendChild(styled(el('p', 'Selecione uma fase e arraste sobre a imagem para marcar pisos, paredes, plataformas ou estruturas. As coordenadas são medidas em pixels da imagem original. A imagem é apenas referência; a geometria exportada será 3D.'), 'color:#cbd5e1;line-height:1.45;'));
+
+      var controls = styled(el('div'), 'display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:10px 0;');
+      function field(labelText, inputNode) {
+        var wrap = styled(el('label'), 'display:flex;flex-direction:column;gap:4px;font-size:12px;color:#cbd5e1;');
+        wrap.appendChild(el('span', labelText)); wrap.appendChild(inputNode); controls.appendChild(wrap); return inputNode;
+      }
+      function input(type, value) {
+        var node = el('input'); node.type = type; if (value != null) node.value = value;
+        node.style.cssText = 'width:100%;box-sizing:border-box;background:#020617;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:8px;';
+        node.addEventListener('input', updateOutput); node.addEventListener('change', updateOutput); return node;
+      }
+      var stageSelect = el('select');
+      stageSelect.style.cssText = 'width:100%;background:#020617;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:8px;';
+      catalog.list().forEach(function (entry) {
+        var option = el('option', String(entry.index).padStart(2, '0') + ' · ' + entry.title);
+        option.value = String(entry.index); stageSelect.appendChild(option);
+      });
+      field('Mapa de referência', stageSelect);
+      worldWidth = field('Largura do cenário (mundo)', input('number', '')); worldWidth.min = '0.001'; worldWidth.step = 'any'; worldWidth.placeholder = 'Definir após medir';
+      worldHeight = field('Altura do cenário (mundo)', input('number', '')); worldHeight.min = '0.001'; worldHeight.step = 'any'; worldHeight.placeholder = 'Definir após medir';
+      depth = field('Profundidade da peça', input('number', '1')); depth.min = '0.001'; depth.step = 'any';
+      kind = field('Tipo de geometria', el('select'));
+      ['platform', 'wall', 'ceiling', 'structure', 'hazard'].forEach(function (value) {
+        var option = el('option', value); option.value = value; kind.appendChild(option);
+      });
+      kind.style.cssText = 'width:100%;background:#020617;color:#e2e8f0;border:1px solid #475569;border-radius:6px;padding:8px;';
+      materialId = field('Material (ID opcional)', input('text', ''));
+      collidable = field('Bloqueia passagem', input('checkbox')); collidable.checked = true;
+      destructible = field('Destrutível', input('checkbox')); destructible.checked = false;
+      health = field('Vida da estrutura', input('number', '100')); health.min = '1'; health.step = 'any';
+      card.appendChild(controls);
+
+      var statusRow = styled(el('div'), 'display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;');
+      status = styled(el('p', 'Escolha uma fase para carregar a imagem.'), 'font-size:13px;color:#cbd5e1;');
+      statusRow.appendChild(status); card.appendChild(statusRow);
+      var workspace = styled(el('div'), 'display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:12px;align-items:start;');
+      var imageWrap = styled(el('div'), 'overflow:auto;background:#020617;border:1px solid #334155;border-radius:8px;padding:8px;');
+      canvas = el('canvas'); canvas.style.cssText = 'display:block;max-width:100%;height:auto;cursor:crosshair;touch-action:none;';
+      context = canvas.getContext('2d');
+      canvas.addEventListener('pointerdown', function (event) {
+        if (!activeImage) return; canvas.setPointerCapture(event.pointerId); dragStart = imagePoint(event); dragEnd = dragStart; draw();
+      });
+      canvas.addEventListener('pointermove', function (event) { if (dragStart) { dragEnd = imagePoint(event); draw(); } });
+      canvas.addEventListener('pointerup', function (event) {
+        if (!dragStart || !activeImage) return; dragEnd = imagePoint(event);
+        try { selections.push(pixelRectFromDrag(dragStart, dragEnd, activeImage.width, activeImage.height)); refreshList(); updateOutput(); }
+        catch (error) { setStatus(error.message, true); }
+        dragStart = null; dragEnd = null; draw();
+      });
+      imageWrap.appendChild(canvas); workspace.appendChild(imageWrap);
+      var side = styled(el('div'), 'min-width:0;'); side.appendChild(el('strong', 'Regiões marcadas'));
+      listNode = styled(el('div'), 'margin:6px 0 12px;max-height:180px;overflow:auto;'); side.appendChild(listNode);
+      var actions = styled(el('div'), 'display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;');
+      var undo = el('button', 'Desfazer última'); undo.className = 'btn'; undo.type = 'button';
+      undo.addEventListener('click', function () { selections.pop(); refreshList(); draw(); updateOutput(); });
+      var clear = el('button', 'Limpar'); clear.className = 'btn'; clear.type = 'button';
+      clear.addEventListener('click', function () { selections = []; refreshList(); draw(); updateOutput(); });
+      actions.appendChild(undo); actions.appendChild(clear); side.appendChild(actions);
+      side.appendChild(el('strong', 'Geometria JSON'));
+      output = styled(el('textarea'), 'width:100%;min-height:240px;box-sizing:border-box;background:#020617;color:#a7f3d0;border:1px solid #475569;border-radius:6px;padding:8px;font:11px monospace;');
+      output.readOnly = true; output.value = '[]'; side.appendChild(output);
+      var copy = el('button', 'Copiar JSON'); copy.className = 'btn btn-primary'; copy.type = 'button';
+      copy.addEventListener('click', function () {
+        if (!dimensionsReady()) { setStatus('Informe a largura e a altura do cenário para converter pixels em mundo.', true); return; }
+        try {
+          var json = JSON.stringify(buildGeometry(), null, 2);
+          if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
+            root.navigator.clipboard.writeText(json).then(function () { setStatus('Geometria copiada.'); })
+              .catch(function () { output.value = json; output.focus(); output.select(); setStatus('Selecione e copie o JSON exibido.'); });
+          } else { output.value = json; output.focus(); output.select(); setStatus('Selecione e copie o JSON exibido.'); }
+        } catch (error) { setStatus(error.message, true); }
+      });
+      side.appendChild(copy); workspace.appendChild(side); card.appendChild(workspace);
+      panel.appendChild(card); doc.body.appendChild(panel);
+      stageSelect.addEventListener('change', function () { loadReference(Number(stageSelect.value)); });
+      worldWidth.addEventListener('input', updateOutput); worldHeight.addEventListener('input', updateOutput);
+      refreshList(); loadReference(1); return panel;
+    }
+    return Object.freeze({ open: open, close: close, get selections() { return selections.slice(); } });
+  }
+
+  root.MWCampaignCalibrationTool = Object.freeze({ create: create, pixelRectFromDrag: pixelRectFromDrag });
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
