@@ -46,10 +46,17 @@ function setup(ctx) {
   const state={value:null,begin(){return this.value||this.set({mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"},source:"original"});},
     get(){return this.value&&JSON.parse(JSON.stringify(this.value));},set(v){this.value={version:2,...v};return this.get();}};
   const visualRoot=new FakeNode("mech-visual");
-  const actors={wreck:{descriptor:{id:"wreck",kind:"neutral-mech",pilotable:true,mechDefinitionId:"abandoned",loadout:{bodyType:"spider",headId:"h2",rightArmId:"r2",leftArmId:"l2"}},instance:{
-    root:new FakeNode("wreck-visual"),position:new Vector3(4,1,0),dispose(){this.disposed=true;},campaignActorId:"wreck",campaignKind:"neutral-mech",pilotable:true
-  }}};
-  const actorFactory={getActor:id=>actors[id]||null,getActors:()=>[actors.wreck.instance]};
+  const actors={
+    wreck:{descriptor:{id:"wreck",kind:"neutral-mech",pilotable:true,mechDefinitionId:"abandoned",loadout:{bodyType:"spider",headId:"h2",rightArmId:"r2",leftArmId:"l2"}},instance:{
+      root:new FakeNode("wreck-visual"),position:new Vector3(4,1,0),hp:100,maxHp:100,dispose(){this.disposed=true;},campaignActorId:"wreck",campaignKind:"neutral-mech",pilotable:true
+    }},
+    enemy1:{descriptor:{id:"enemy1",kind:"enemy"},kind:"enemy",instance:{
+      root:new FakeNode("enemy-visual"),campaignActorId:"enemy1",campaignKind:"enemy"
+    }}
+  };
+  actors.wreck.instance.root.position.set(4,1,0);
+  actors.enemy1.instance.root.position.set(2,1,0);
+  const actorFactory={getActor:id=>actors[id]||null,getActors:()=>Object.keys(actors).map(id=>actors[id].instance)};
   ctx.MWCampaignVisuals={createNeutralMech(){return {root:visualRoot,position:visualRoot.position,dispose(){visualRoot.dispose();}};}};
   const gameplay=ctx.MWCampaignGameplay.create({BABYLON:B,scene,actorFactory,mechState:state,
     originalMech:{mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"}},
@@ -133,6 +140,24 @@ test("abandoned mechs receive independent damage and become unavailable when des
   const repeated=gameplay.damageActor("wreck",20,"enemy-projectile");
   assert.equal(repeated.ignored,true);
   assert.equal(record.descriptor.hp,0);
+  gameplay.dispose();
+});
+test("enemy combat adapter selects the nearest living abandoned mech and routes damage",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  const combat=actors.enemy1.instance.campaignCombat;
+  assert.ok(combat);
+  const target=combat.findTarget(5);
+  assert.equal(target.actorId,"wreck");
+  assert.equal(target.distance,2);
+  assert.equal(target.hp,100);
+  assert.equal(combat.findTarget(1),null);
+  actors.wreck.descriptor.destroyed=true;
+  assert.equal(combat.findTarget(5),null);
+  actors.wreck.descriptor.destroyed=false;
+  const result=combat.damageTarget("wreck",25);
+  assert.equal(result.applied,25);
+  assert.equal(result.health,75);
+  assert.equal(actors.wreck.instance.hp,75);
   gameplay.dispose();
 });
 test("campaign gameplay requires explicit mech statistics and never reads training globals",async()=>{
