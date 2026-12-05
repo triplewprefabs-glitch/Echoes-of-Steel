@@ -85,8 +85,6 @@ test("campaign interaction enters an abandoned mech, exits to pilot, and can res
   assert.equal(gameplay.controller.mode,"pilot");
   ctx.dispatch("keyup",{code:"KeyE"});
   ctx.dispatch("keyup",{code:"KeyE"});
-  const wreckRoot=actors.wreck.instance.root;
-  wreckRoot.position.x=8;
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
   assert.equal(gameplay.controller.getSnapshot().mechDefinitionId,"starter");
