@@ -24,6 +24,15 @@
     if (!stats || typeof stats !== 'object') throw new TypeError('Enemy definition.stats is required');
     positive(stats.maxHp, 'Enemy stats.maxHp');
     positive(stats.moveSpeed, 'Enemy stats.moveSpeed');
+    if (stats.movementType != null && stats.movementType !== 'terrestrial' && stats.movementType !== 'flying') {
+      throw new TypeError('Enemy stats.movementType must be terrestrial or flying');
+    }
+    ['minAltitude', 'maxAltitude'].forEach(function (key) {
+      if (stats[key] != null && !Number.isFinite(stats[key])) throw new TypeError('Enemy stats.' + key + ' must be finite');
+    });
+    if (stats.minAltitude != null && stats.maxAltitude != null && stats.minAltitude >= stats.maxAltitude) {
+      throw new RangeError('Enemy stats.minAltitude must be lower than maxAltitude');
+    }
     ['gravity', 'colliderHalfWidth', 'colliderHalfHeight', 'colliderHalfDepth'].forEach(function (key) {
       optionalPositive(stats[key], 'Enemy stats.' + key);
     });
