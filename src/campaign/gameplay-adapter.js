@@ -71,6 +71,8 @@
       var halfHeight = isPilot ? 0.48 : (Number(stats.colliderHalfHeight) || 0.92);
       var halfDepth = Number(stats.colliderHalfDepth) || 0.34;
       var initial = descriptor.position || stageSpawn;
+      var maxHp = Number(stats.maxHp);
+      if (!Number.isFinite(maxHp) || maxHp <= 0) throw new TypeError('Campaign mech stats must provide a positive maxHp');
       var position = new B.Vector3(
         Number(initial.x) || 0,
         (Number(initial.y) || 0) + halfHeight,
@@ -78,8 +80,6 @@
       );
       var physicsRoot = createCollider('campaign-collider-' + descriptor.id, position, halfWidth, halfHeight, halfDepth);
       if (visualRoot) attachVisual(physicsRoot, visualRoot, halfHeight, isPilot);
-      var maxHp = Number(stats.maxHp);
-      if (!Number.isFinite(maxHp) || maxHp <= 0) throw new TypeError('Campaign mech stats must provide a positive maxHp');
       return {
         id: descriptor.id,
         root: visualRoot || physicsRoot,
@@ -121,11 +121,16 @@
       mat.diffuseColor = new B.Color3(0.65, 0.72, 0.82);
       body.material = mat;
       head.material = mat;
-      var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
-      rig.loadout = null;
-      group.setEnabled(false);
-      rig.visible = false;
-      return rig;
+      try {
+        var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
+        rig.loadout = null;
+        group.setEnabled(false);
+        rig.visible = false;
+        return rig;
+      } catch (error) {
+        group.dispose(false, true);
+        throw error;
+      }
     }
 
     function spawnMech(descriptor) {
@@ -137,12 +142,17 @@
       } else {
         throw new Error('Campaign mech visual adapter is not ready');
       }
-      var rig = makeRig(descriptor, visual && visual.root, false);
-      rig.visualHandle = visual;
-      sessionRigs.push(rig);
-      rig.loadout = descriptor.loadout;
-      rig.mechDefinitionId = descriptor.mechDefinitionId;
-      return rig;
+      try {
+        var rig = makeRig(descriptor, visual && visual.root, false);
+        rig.visualHandle = visual;
+        sessionRigs.push(rig);
+        rig.loadout = descriptor.loadout;
+        rig.mechDefinitionId = descriptor.mechDefinitionId;
+        return rig;
+      } catch (error) {
+        if (visual && typeof visual.dispose === 'function') visual.dispose();
+        throw error;
+      }
     }
 
     function ensureRig(rig) {
@@ -399,18 +409,24 @@
         root.removeEventListener('keyup', onKeyUp);
       }
       controller.saveForNextStage();
+      var saveError = null;
+      try { controller.saveForNextStage(); } catch (error) { saveError = error; }
       projectiles.forEach(function (p) { p.dispose(); });
       projectiles.length = 0;
       sessionRigs.forEach(function (rig) { if (rig && typeof rig.dispose === 'function') rig.dispose(); });
       sessionRigs.length = 0;
       if (pilot && pilot.dispose) pilot.dispose();
+      if (saveError) throw saveError;
     }
 
     if (root.addEventListener) {
       root.addEventListener('keydown', onKeyDown);
       root.addEventListener('keyup', onKeyUp);
     }
-    if (options.autoStart !== false) controller.initialize();
+    if (options.autoStart !== false) {
+      try { controller.initialize(); }
+      catch (error) { dispose(); throw error; }
+    }
     return Object.freeze({
       controller: controller,
       update: update,
