@@ -102,3 +102,19 @@ O HTML de desenvolvimento já continha `createAbandonedUnitModel3D(loadout)`, qu
 A ponte exige um loadout visual completo no descritor (tipo de corpo, cabeça e braço direito; demais peças conforme a classe), cria o modelo na cena Babylon.js atual, aplica o alinhamento geométrico ao solo e o posiciona sob a raiz da fase. O descarte libera a hierarquia criada. A fábrica pode agora instanciar somente mechs neutros sem exigir que um adaptador de inimigos já esteja pronto.
 
 **Limite desta integração:** isso conecta a geometria visual real, mas não transforma automaticamente o ator em personagem controlável. Transferência de input, movimento, colisões de personagem, HP, animações, armas e IA ainda precisam de adaptadores específicos. O Modo Treino permanece inalterado em seu fluxo de jogo e a ponte não é chamada automaticamente durante o treino.
+
+
+## Controlador exclusivo do jogador na campanha
+
+O módulo `src/campaign/player-controller.js` implementa uma máquina de estados separada do Modo Treino. Ele recebe o piloto, os mechs de campanha e adaptadores explícitos para criar o mech original, transferir controle, dirigir o piloto ou mech e avançar cada rig no tempo.
+
+- `initialize()` restaura o estado da campanha e cria o mech inicial da sessão.
+- `enterMech(actorId)` valida se o ator está disponível e é pilotável antes de transferir controle.
+- `exitMech()` salva o estado do mech e devolve o controle ao piloto.
+- `switchToOriginal()` permite retornar ao mech original por meio do adaptador de definição original.
+- `applyInput(input)` e `step(dt)` encaminham comandos apenas ao rig ativo.
+- `saveForNextStage()` grava a configuração e os pontos de vida do mech pilotado para a próxima fase.
+
+O estado exclusivo `metal-warriors.campaign-mech` agora usa versão 2, migra registros da versão 1 e guarda HP/maxHP sem tocar na garagem ou no inventário. A troca de controle tenta reverter para o rig anterior se o adaptador falhar.
+
+**Limite importante:** o controlador é uma camada de domínio pronta para receber os adaptadores reais; ainda não foi conectado ao teclado, física, animações, armas ou loop de renderização do jogo. A ponte visual de mechs abandonados já existente não implementa esses comportamentos. Por isso, não se deve considerar a pilotagem funcional no navegador até a próxima integração com os sistemas reais da campanha. O Modo Treino permanece intocado.
