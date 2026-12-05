@@ -391,7 +391,15 @@
             <span style="font-size:9px;color:#94a3b8;">PRÉVIA DE SLOTS</span>
           </div>
           <div id="garage-slots" aria-label="Sete espaços da garagem"></div>
-          <p style="font-size:9px;color:#94a3b8;line-height:1.4;margin:7px 0 0;">O slot inicial é permanente e protegido. Os seis espaços restantes serão usados na próxima etapa de montagem.</p>
+          <p style="font-size:9px;color:#94a3b8;line-height:1.4;margin:7px 0 0;">O slot inicial é permanente e protegido. Os seis espaços restantes podem receber montagens independentes.</p>
+        </section>
+        <section style="padding:8px;margin-bottom:9px;border:1px solid rgba(56,189,248,.25);border-radius:9px;background:rgba(2,6,23,.45);">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:7px;">
+            <strong style="font-size:11px;color:#bae6fd;">INVENTÁRIO DE PEÇAS</strong>
+            <span style="font-size:9px;color:#94a3b8;">INSTALADAS E DISPONÍVEIS</span>
+          </div>
+          <div id="garage-inventory" aria-label="Inventário de peças da garagem"></div>
+          <p style="font-size:9px;color:#94a3b8;line-height:1.4;margin:7px 0 0;">Peças iniciais são protegidas. Para equipar, selecione primeiro um mech adicional. O chassi é trocado junto com sua peça compatível pelos controles de classe.</p>
         </section>
         <div>
           <label class="field-label">Equipe (Aliado=Vermelho, Inimigo=Azul, Neutro=Cinza)</label>
@@ -707,6 +715,32 @@
               renderGarage();
             } catch (err) {
               toast('Não foi possível ativar o mech: ' + err.message);
+            }
+          }
+        });
+        window.MWGarageUI.renderInventory(document.getElementById("garage-inventory"), garage, {
+          onEquip: function (instanceId) {
+            try {
+              var activeSlot = garage.getSnapshot().activeSlot;
+              var updated = garage.equipPart(activeSlot, instanceId);
+              var loadout = updated.slots[activeSlot].loadout;
+              state.bodyType = loadout.bodyType;
+              state.headId = loadout.headId;
+              state.rightArmId = loadout.rightArmId;
+              state.leftArmId = loadout.leftArmId;
+              state.drillId = loadout.drillId;
+              hangarAdapter = window.MWHangarAdapter.create({ catalog: CATALOG, initialLoadout: loadout });
+              var selBody = document.getElementById('sel-body');
+              if (selBody) selBody.value = state.bodyType;
+              populateCatalogSelectors();
+              document.querySelectorAll('.quick-class-btn').forEach(function (btn) {
+                btn.classList.toggle('btn-primary', btn.dataset.quickClass === state.bodyType);
+              });
+              buildProceduralUnit(false);
+              toast('Peça equipada e modelo atualizado.');
+              renderGarage();
+            } catch (err) {
+              toast('Não foi possível equipar a peça: ' + err.message);
             }
           }
         });
@@ -6205,6 +6239,7 @@
             b.classList.toggle('btn-primary', b.dataset.quickClass === cls);
           });
           buildProceduralUnit(false);
+          renderGarage();
           toast('Classe: ' + cls);
         }
 
@@ -6233,6 +6268,7 @@
             try {
               syncStateFromHangarAdapter(hangarAdapter.equip('head', selHead.value));
               buildProceduralUnit(false);
+              renderGarage();
             } catch (err) {
               selHead.value = state.headId;
               toast('Peça incompatível: ' + err.message);
@@ -6246,6 +6282,7 @@
             try {
               syncStateFromHangarAdapter(hangarAdapter.equip('rightArm', selRight.value));
               buildProceduralUnit(false);
+              renderGarage();
             } catch (err) {
               selRight.value = state.rightArmId;
               toast('Peça incompatível: ' + err.message);
@@ -6260,6 +6297,7 @@
               syncStateFromHangarAdapter(hangarAdapter.equip('leftArm', selLeft.value));
               buildProceduralUnit(false);
               updateHudLabels();
+              renderGarage();
             } catch (err) {
               selLeft.value = state.leftArmId || '';
               toast('Peça incompatível: ' + err.message);
@@ -6274,6 +6312,7 @@
               syncStateFromHangarAdapter(hangarAdapter.equip('drill', selDrill.value));
               buildProceduralUnit(false);
               updateHudLabels();
+              renderGarage();
             } catch (err) {
               selDrill.value = state.drillId || '';
               toast('Peça incompatível: ' + err.message);
