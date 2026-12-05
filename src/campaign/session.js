@@ -1,0 +1,127 @@
+(function (root) {
+  'use strict';
+
+  function create(options) {
+    options = options || {};
+    var B = options.BABYLON || root.BABYLON;
+    var scene = options.scene;
+    var stage = options.stage;
+    if (!B || !scene) throw new TypeError('Babylon engine and campaign scene are required');
+    if (!stage || !root.MWCampaignSceneSchema || !root.MWCampaignRuntime) {
+      throw new TypeError('Campaign stage schema and runtime are required');
+    }
+    if (!root.MWCampaignVisualAdapter || !root.MWCampaignGameplay || !root.MWCampaignMechState) {
+      throw new TypeError('Campaign actor, state and gameplay modules are required');
+    }
+    if (!options.originalMech || !options.originalMech.mechDefinitionId || !options.originalMech.loadout) {
+      throw new TypeError('Original campaign mech definition is required');
+    }
+    if (typeof options.resolveMechStats !== 'function') {
+      throw new TypeError('resolveMechStats adapter is required');
+    }
+
+    var storage = options.storage || null;
+    if (!storage) {
+      try { storage = root.localStorage || null; } catch (_) { storage = null; }
+    }
+    var mechState = options.mechState || root.MWCampaignMechState.create({
+      storage: storage,
+      originalMech: options.originalMech
+    });
+    var actorFactory = null;
+    var runtime = null;
+    var gameplay = null;
+    var loadedStage = null;
+    var disposed = false;
+
+    try {
+      actorFactory = root.MWCampaignVisualAdapter.create({
+        mechState: mechState,
+        spawnEnemy: options.spawnEnemy,
+        spawnOther: options.spawnOther,
+        resolveMechLoadout: options.resolveMechLoadout,
+        transferControl: options.transferControl
+      });
+      runtime = root.MWCampaignRuntime.create({
+        BABYLON: B,
+        scene: scene,
+        resolveMaterial: options.resolveMaterial,
+        actorFactory: function (descriptor, context) {
+          return actorFactory.create(descriptor, context);
+        },
+        onStructureDestroyed: options.onStructureDestroyed,
+        onImpact: options.onImpact,
+        parent: options.parent
+      });
+      loadedStage = runtime.load(stage);
+      gameplay = root.MWCampaignGameplay.create({
+        BABYLON: B,
+        scene: scene,
+        camera: options.camera,
+        actorFactory: actorFactory,
+        mechState: mechState,
+        originalMech: options.originalMech,
+        spawn: loadedStage.spawn,
+        stageId: loadedStage.stageId,
+        campaignRuntime: runtime,
+        resolveMechStats: options.resolveMechStats,
+        resolveWeaponProfile: options.resolveWeaponProfile,
+        spawnMechVisual: options.spawnMechVisual,
+        animateRig: options.animateRig,
+        onProjectileHit: options.onProjectileHit,
+        autoStart: options.autoStart
+      });
+      gameplay.setEnabled(options.enabled !== false);
+    } catch (error) {
+      if (gameplay && typeof gameplay.dispose === 'function') gameplay.dispose();
+      if (runtime && typeof runtime.dispose === 'function') runtime.dispose();
+      if (actorFactory && typeof actorFactory.dispose === 'function') actorFactory.dispose();
+      throw error;
+    }
+
+    function saveForNextStage() {
+      if (disposed) throw new Error('Campaign session is disposed');
+      return gameplay.saveForNextStage();
+    }
+    function completeStage() {
+      var saved = saveForNextStage();
+      if (options.progression && typeof options.progression.completeStage === 'function') {
+        options.progression.completeStage(stage.id);
+      }
+      return saved;
+    }
+    function update(dt) {
+      if (disposed) return false;
+      gameplay.update(dt);
+      return true;
+    }
+    function setEnabled(value) {
+      if (disposed) return;
+      gameplay.setEnabled(value);
+    }
+    function dispose() {
+      if (disposed) return;
+      gameplay.saveForNextStage();
+      disposed = true;
+      gameplay.dispose();
+      runtime.dispose();
+      actorFactory.dispose();
+    }
+
+    return Object.freeze({
+      stageId: loadedStage.stageId,
+      actors: loadedStage.actors,
+      meshes: loadedStage.meshes,
+      controller: gameplay.controller,
+      update: update,
+      setEnabled: setEnabled,
+      saveForNextStage: saveForNextStage,
+      completeStage: completeStage,
+      dispose: dispose,
+      get active() { return !disposed; },
+      get mechState() { return mechState.get(); }
+    });
+  }
+
+  root.MWCampaignSession = Object.freeze({ create: create });
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
