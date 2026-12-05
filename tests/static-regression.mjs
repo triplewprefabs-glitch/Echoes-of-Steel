@@ -32,6 +32,8 @@ try {
   process.exit(2);
 }
 
+const staticSource = `${html}\n${engineLoader}`;
+
 const checks = [
   ["Babylon engine initializer", /function\s+initBabylonEngine\s*\(/],
   ["2D fallback initializer", /function\s+init2DFallback\s*\(/],
@@ -55,7 +57,7 @@ const checks = [
 
 let failures = 0;
 for (const [label, pattern] of checks) {
-  const ok = pattern.test(html);
+  const ok = pattern.test(staticSource);
   console.log(`${ok ? "[PASS]" : "[FAIL]"} ${label}`);
   if (!ok) failures++;
 }
