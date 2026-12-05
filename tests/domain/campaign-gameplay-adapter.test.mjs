@@ -170,7 +170,8 @@ test("enemy combat adapter selects the nearest living abandoned mech and routes 
   gameplay.dispose();
 });
 test("enemy behavior patrols, chases, attacks and respects its cooldown",async()=>{
-  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  const ctx=await load(),{gameplay,actors,scene}=setup(ctx);
+  scene.pickWithRay=()=>({hit:true,distance:.78});
   actors.wreck.instance.root.position.set(4,1,0);
   actors.enemy1.instance.root.position.set(2,1,0);
   const moved=[];
