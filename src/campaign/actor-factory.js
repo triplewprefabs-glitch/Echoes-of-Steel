@@ -25,9 +25,10 @@
         if (typeof spawnEnemy !== 'function') throw new Error('spawnEnemy adapter is required for campaign enemies');
         var enemyDefinition = enemyCatalog && typeof enemyCatalog.resolve === 'function'
           ? enemyCatalog.resolve(descriptor.enemyDefinitionId) : null;
-        if (!enemyDefinition) throw new Error('Campaign enemy definition is not registered: ' + descriptor.enemyDefinitionId);
-        var enemyContext = Object.assign({}, context, { enemyDefinition: clone(enemyDefinition) });
-        instance = spawnEnemy(descriptor, enemyContext, clone(enemyDefinition));
+        var enemyContext = Object.assign({}, context, {
+          enemyDefinition: enemyDefinition ? clone(enemyDefinition) : null
+        });
+        instance = spawnEnemy(descriptor, enemyContext, enemyDefinition ? clone(enemyDefinition) : null);
       } else {
         if (typeof options.spawnOther !== 'function') throw new Error('spawnOther adapter is required for ' + descriptor.kind);
         instance = options.spawnOther(descriptor, context);
