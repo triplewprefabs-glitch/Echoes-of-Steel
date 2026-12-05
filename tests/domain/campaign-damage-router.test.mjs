@@ -39,10 +39,10 @@ test("campaign damage router sends a confirmed hit only to the exact destructibl
   const Router = await loadRouter();
   const data = setup();
   const router = Router.create({ builtStage: data.builtStage });
-  assert.deepEqual(router.applyImpact({ mesh: data.mesh, damage: 35, source: "player-weapon" }), {
+  assert.deepEqual(Object.assign({}, router.applyImpact({ mesh: data.mesh, damage: 35, source: "player-weapon" })), {
     applied: 35, health: 65, destroyed: false, ignored: false, targetId: "blast-door"
   });
-  assert.deepEqual(router.applyImpact({ mesh: data.mesh, damage: 65 }), {
+  assert.deepEqual(Object.assign({}, router.applyImpact({ mesh: data.mesh, damage: 65 })), {
     applied: 65, health: 0, destroyed: true, ignored: false, targetId: "blast-door"
   });
 });
