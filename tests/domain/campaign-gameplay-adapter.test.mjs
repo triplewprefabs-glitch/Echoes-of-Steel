@@ -453,9 +453,7 @@ test("enemy targeting and directed projectiles account for depth and hit the 3D 
   assert.equal(behavior.getSnapshot().state,"attack");
   scene.pickWithRay=()=>({hit:false});
   gameplay.setEnabled(true);
-  gameplay.update(0.25); // Enemy creates the projectile after this frame's projectile step.
-  assert.equal(gameplay.pilot.hp,100);
-  gameplay.update(0.25); // The projectile advances and reaches the stationary 3D target.
+  gameplay.update(0.25); // The previously created projectile advances and hits the stationary 3D target.
   assert.equal(gameplay.pilot.hp,83);
   behavior.dispose();
   gameplay.dispose();
