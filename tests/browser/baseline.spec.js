@@ -242,7 +242,7 @@ test("selecting an additional garage mech activates its chassis in the training 
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/index.html");
   await expect(page.locator("#hud-render-mode")).toContainText(
-    /Babylon\\.js 3D|Canvas 2D Fallback/,
+    /Babylon[.]js 3D|Canvas 2D Fallback/,
     { timeout: 30_000 }
   );
   await page.locator('[data-quick-class="flyer"]').click();
@@ -271,7 +271,7 @@ test("visual inventory lists protected and free parts and equips an owned part",
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/index.html");
   await expect(page.locator("#hud-render-mode")).toContainText(
-    /Babylon\\.js 3D|Canvas 2D Fallback/,
+    /Babylon[.]js 3D|Canvas 2D Fallback/,
     { timeout: 30_000 }
   );
   await page.locator('[data-quick-class="biped"]').click();
@@ -287,8 +287,8 @@ test("visual inventory lists protected and free parts and equips an owned part",
     return snapshot.slots[1].partInstanceIds.map(id => snapshot.inventory.parts.find(part => part.instanceId === id))
       .find(part => part.slot === "head").instanceId;
   });
-  const differentHead = await page.locator("#sel-head").locator("option:not([selected])").evaluateAll(options =>
-    options.find(option => !option.disabled)?.value
+  const differentHead = await page.locator("#sel-head").evaluate(select =>
+    Array.from(select.options).find(option => option.value !== select.value && !option.disabled)?.value
   );
   await page.locator("#sel-head").selectOption(differentHead);
   const oldHeadRow = inventory.locator('[data-instance-id="' + oldHead + '"]');
