@@ -143,3 +143,29 @@ O módulo já é carregado pelo `index.html`, mas ainda é uma API de sessão: a
 O módulo `src/campaign/session.js` reúne o schema, runtime de cenário, fábrica de atores, estado do mech e gameplay em uma única API `MWCampaignSession.create(...)`. Ele recebe uma fase validada, a cena Babylon, a definição do mech original, adaptadores de estatísticas e os callbacks de criação de inimigos/objetos. A sessão oferece `update(dt)`, `setEnabled(bool)`, `saveForNextStage()`, `completeStage()` e `dispose()`.
 
 A sessão já está carregada pelo HTML modular. Ela não é iniciada automaticamente: o futuro fluxo de campanha deve chamar `MWCampaignSession.create` ao entrar em uma fase e encaminhar o delta de tempo do loop da campanha para `session.update(dt)`. Isso evita interceptar ou substituir o loop do Modo Treino. A seleção de fases e os mapas oficiais ainda precisam ser ligados a essa API.
+
+
+## Catálogo de mapas e diretor de campanha
+
+Os módulos `src/campaign/stage-registry.js` e `src/campaign/director.js` separam o catálogo de mapas da progressão e da sessão em execução.
+
+- `MWCampaignStageRegistry.create()` cria um catálogo que só aceita mapas validados pelo schema 2.5D. IDs duplicados são rejeitados e as definições registradas são congeladas profundamente.
+- `MWCampaignDirector.create({registry, progression, createSession})` inicia a fase disponível, continua uma campanha salva, encaminha o delta de tempo, conclui a fase atual, avança sequencialmente e permite sair sem apagar o progresso.
+- O HTML modular carrega ambos os módulos e expõe `MWRegisterCampaignStage(stage)`, `MWConfigureCampaignDirector(adapters)`, `MWStartCampaign()`, `MWContinueCampaign()`, `MWCompleteActiveCampaignStage()`, `MWExitCampaign()` e `MWGetCampaignSnapshot()`.
+- O botão **Campanha** abre o seletor e apresenta o estado das fases registradas. O botão não inventa mapas: quando o catálogo está vazio, informa que os mapas oficiais ainda precisam ser cadastrados.
+- Ao iniciar uma sessão, o mundo visual do Modo Treino é temporariamente ocultado e sua visibilidade/câmera são restauradas ao sair. O loop de treino é pausado enquanto o diretor tem uma sessão ativa; o loop de renderização continua compartilhado, sem substituir o controlador de treino.
+- `MWConfigureCampaignDirector(adapters)` exige `adapters.resolveMechStats(descriptor, context)`, que deve devolver HP máximo, parâmetros de movimento e perfis de disparo coerentes com as peças reais. Adaptadores de inimigos/objetos também são necessários quando o mapa os contiver.
+
+Exemplo de integração quando os dados e adaptadores oficiais estiverem disponíveis:
+
+```js
+window.MWRegisterCampaignStage(stageDefinition);
+window.MWConfigureCampaignDirector({
+  resolveMechStats: resolveCampaignMechStats,
+  spawnEnemy: spawnCampaignEnemy,
+  spawnOther: spawnCampaignObject
+});
+window.MWStartCampaign();
+```
+
+**Estado atual:** a seleção, o catálogo, a progressão e a ponte de sessão estão implementados, mas o repositório ainda não contém as 12 definições oficiais de cenário nem os adaptadores reais de balanceamento/IA/animação. Por isso, o menu informa quando não há mapas cadastrados e não permite iniciar uma fase fictícia. A conclusão da fase pode ser acionada pela API `MWCompleteActiveCampaignStage()`; o gatilho físico no portal de saída será ligado quando os mapas oficiais definirem sua geometria e interação.
