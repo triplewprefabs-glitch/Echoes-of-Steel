@@ -111,6 +111,28 @@ test("campaign interaction enters an abandoned mech, exits to pilot, and can res
   assert.equal(gameplay.controller.getSnapshot().mechDefinitionId,"starter");
   gameplay.dispose();
 });
+test("abandoned mechs receive independent damage and become unavailable when destroyed",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  const record=actors.wreck;
+  gameplay.controller.enterMech("wreck");
+  assert.equal(record.instance.hp,100);
+  const first=gameplay.damageActor("wreck",35,"enemy-projectile");
+  assert.equal(first.applied,35);
+  assert.equal(first.health,65);
+  assert.equal(record.descriptor.hp,65);
+  const last=gameplay.damageActor("wreck",65,"enemy-projectile");
+  assert.equal(last.destroyed,true);
+  assert.equal(last.health,0);
+  assert.equal(record.descriptor.destroyed,true);
+  assert.equal(record.descriptor.pilotable,false);
+  assert.equal(record.instance.physicsRoot.isEnabled(),false);
+  assert.equal(gameplay.controller.mode,"pilot");
+  assert.throws(()=>gameplay.controller.enterMech("wreck"),/not available or pilotable/);
+  const repeated=gameplay.damageActor("wreck",20,"enemy-projectile");
+  assert.equal(repeated.ignored,true);
+  assert.equal(record.descriptor.hp,0);
+  gameplay.dispose();
+});
 test("campaign gameplay requires explicit mech statistics and never reads training globals",async()=>{
   const ctx=await load();
   assert.throws(()=>ctx.MWCampaignGameplay.create({BABYLON:B,scene:{},actorFactory:{getActor(){}},mechState:{},originalMech:{mechDefinitionId:"s",loadout:{}}}),/resolveMechStats/);
