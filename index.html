@@ -661,6 +661,10 @@
         state.rightArmId = snapshot.loadout.rightArmId;
         state.leftArmId = snapshot.loadout.leftArmId;
         state.drillId = snapshot.loadout.drillId;
+        // O slot inicial nunca recebe alterações do treino; slots adicionais salvam
+        // apenas as mudanças feitas no mech atualmente selecionado.
+        var activeSlot = garage.getSnapshot().activeSlot;
+        if (activeSlot > 0) garage.updateMechLoadout(activeSlot, snapshot.loadout);
       }
 
       syncStateFromHangarAdapter(hangarAdapter.snapshot());
@@ -678,11 +682,31 @@
           },
           onSelect: function (slotIndex) {
             try {
-              garage.selectSlot(slotIndex);
-              toast('Slot ' + (slotIndex + 1) + ' selecionado na garagem. A troca do mech ativo será conectada na próxima etapa.');
+              syncCurrentUnitHpStorage();
+              var selected = garage.selectSlot(slotIndex);
+              var loadout = selected.slots[slotIndex].loadout;
+              state.bodyType = loadout.bodyType;
+              state.headId = loadout.headId;
+              state.rightArmId = loadout.rightArmId;
+              state.leftArmId = loadout.leftArmId;
+              state.drillId = loadout.drillId;
+              // Recria o adaptador a partir do loadout escolhido sem alterar as
+              // instâncias guardadas na garagem.
+              hangarAdapter = window.MWHangarAdapter.create({
+                catalog: CATALOG,
+                initialLoadout: loadout
+              });
+              var selBody = document.getElementById('sel-body');
+              if (selBody) selBody.value = state.bodyType;
+              populateCatalogSelectors();
+              document.querySelectorAll('.quick-class-btn').forEach(function (btn) {
+                btn.classList.toggle('btn-primary', btn.dataset.quickClass === state.bodyType);
+              });
+              buildProceduralUnit(true);
+              toast('Mech do slot ' + (slotIndex + 1) + ' ativado no cenário.');
               renderGarage();
             } catch (err) {
-              toast('Não foi possível selecionar o slot: ' + err.message);
+              toast('Não foi possível ativar o mech: ' + err.message);
             }
           }
         });
