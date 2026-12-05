@@ -67,3 +67,9 @@ test("changes chassis and dependent equipment atomically", () => {
   assert.equal(biped.drillId, null);
   assert.equal(biped.leftArmId, "sabre_plasma");
 });
+
+test("exports the complete domain API", () => {
+  for (const method of ["createPartInstance", "createInventory", "addPart", "removePart", "validateLoadout", "canEquipPart", "equipPart", "equipParts", "createMechSlots"]) {
+    assert.equal(typeof MW[method], "function", method + " must be exported");
+  }
+});
