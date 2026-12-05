@@ -426,8 +426,14 @@
               setStatus('Informe o ID da definição do inimigo, mech ou recompensa antes de posicionar.', true);
               return;
             }
+            var actorNumber = actors.length + 1;
+            var actorId = 'stage-' + String(currentIndex).padStart(2, '0') + '-actor-' + String(actorNumber).padStart(2, '0');
+            while (actors.some(function (existing) { return existing.id === actorId; })) {
+              actorNumber += 1;
+              actorId = 'stage-' + String(currentIndex).padStart(2, '0') + '-actor-' + String(actorNumber).padStart(2, '0');
+            }
             var descriptor = {
-              id: 'stage-' + String(currentIndex).padStart(2, '0') + '-actor-' + String(actors.length + 1).padStart(2, '0'),
+              id: actorId,
               kind: kindValue,
               pixel: { x: Math.round(px), y: Math.round(py) },
               z: Number(actorZ.value || 0)
@@ -467,8 +473,10 @@
       var actions = styled(el('div'), 'display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;');
       var undo = el('button', 'Desfazer última'); undo.className = 'btn'; undo.type = 'button';
       undo.addEventListener('click', function () { selections.pop(); refreshList(); draw(); updateOutput(); saveDraft(); });
-      var clear = el('button', 'Limpar'); clear.className = 'btn'; clear.type = 'button';
-      clear.addEventListener('click', function () { selections = []; refreshList(); draw(); updateOutput(); saveDraft(); });
+      var clear = el('button', 'Limpar regiões e atores'); clear.className = 'btn'; clear.type = 'button';
+      clear.addEventListener('click', function () {
+        selections = []; actors = []; refreshList(); refreshActorList(); draw(); updateOutput(); saveDraft();
+      });
       var markSpawn = el('button', 'Marcar entrada no mapa'); markSpawn.className = 'btn'; markSpawn.type = 'button';
       markSpawn.addEventListener('click', function () {
         markerMode = 'spawn'; setStatus('Clique na imagem para posicionar a entrada do jogador.');
