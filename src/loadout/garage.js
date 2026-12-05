@@ -19,6 +19,8 @@
 
     var inventory = domain.createInventory([]);
     var sequence = 0;
+    var slots = [null, null, null, null, null, null, null];
+    var activeSlot = 0;
 
     function choose(list) {
       if (!Array.isArray(list) || list.length === 0) throw new Error('Cannot choose from an empty part catalog');
@@ -28,66 +30,175 @@
       return list[index];
     }
 
-    function createPart(slot, definition) {
+    function definitionFor(slot, id) {
+      if (slot === 'body') return { id: id, name: id, stage: 1 };
+      var source = slot === 'head' ? catalog.heads :
+        slot === 'rightArm' ? catalog.rightArms :
+        slot === 'leftArm' ? catalog.leftArms :
+        slot === 'drill' ? catalog.drills : [];
+      return source.find(function (item) { return item.id === id; }) || null;
+    }
+
+    function createPart(slot, definition, protectedPart) {
       if (!definition || typeof definition.id !== 'string') throw new Error('Invalid catalog definition for ' + slot);
       sequence += 1;
       var instance = domain.createPartInstance({
-        instanceId: 'garage-initial-' + sequence,
+        instanceId: 'garage-part-' + sequence,
         slot: slot,
         definitionId: definition.id,
         model: clone(definition),
         rarity: 'Comum',
         attributes: {},
         paint: null,
-        protectedFromBet: true,
-        protectedFromModification: true
+        protectedFromBet: protectedPart === true,
+        protectedFromModification: protectedPart === true
       });
       inventory = domain.addPart(inventory, instance);
       return instance;
     }
 
-    var bodyType = choose(domain.MECH_TYPES);
-    var head = createPart('head', choose(catalog.heads));
-    var rightArm = createPart('rightArm', choose(catalog.rightArms));
-    var parts = [createPart('body', { id: bodyType, name: bodyType })];
-    parts.push(head, rightArm);
-    var leftArm = null;
-    var drill = null;
+    function createLoadoutParts(loadout, protectedPart) {
+      var definitions = {
+        body: definitionFor('body', loadout.bodyType),
+        head: definitionFor('head', loadout.headId),
+        rightArm: definitionFor('rightArm', loadout.rightArmId),
+        leftArm: loadout.leftArmId ? definitionFor('leftArm', loadout.leftArmId) : null,
+        drill: loadout.drillId ? definitionFor('drill', loadout.drillId) : null
+      };
+      var parts = [];
+      Object.keys(definitions).forEach(function (slot) {
+        if (!definitions[slot]) {
+          if ((slot === 'leftArm' && loadout.leftArmId) || (slot === 'drill' && loadout.drillId)) {
+            throw new Error('Unknown ' + slot + ' definition in loadout');
+          }
+          return;
+        }
+        parts.push(createPart(slot, definitions[slot], protectedPart));
+      });
+      return parts;
+    }
 
-    if (bodyType === 'flyer') drill = createPart('drill', choose(catalog.drills));
-    else leftArm = createPart('leftArm', choose(catalog.leftArms));
+    function validateLoadout(loadout) {
+      var validation = domain.validateLoadout(loadout);
+      if (!validation.valid) throw new Error(validation.errors.join('; '));
+      return clone(loadout);
+    }
 
-    var loadout = {
-      bodyType: bodyType,
-      headId: head.definitionId,
-      rightArmId: rightArm.definitionId,
-      leftArmId: leftArm ? leftArm.definitionId : null,
-      drillId: drill ? drill.definitionId : null
+    var initialBodyType = choose(domain.MECH_TYPES);
+    var initialLoadout = {
+      bodyType: initialBodyType,
+      headId: choose(catalog.heads).id,
+      rightArmId: choose(catalog.rightArms).id,
+      leftArmId: initialBodyType === 'flyer' ? null : choose(catalog.leftArms).id,
+      drillId: initialBodyType === 'flyer' ? choose(catalog.drills).id : null
     };
-    var validation = domain.validateLoadout(loadout);
-    if (!validation.valid) throw new Error('Generated initial mech is invalid: ' + validation.errors.join('; '));
-
-    var initialMech = Object.freeze({
+    validateLoadout(initialLoadout);
+    var initialParts = createLoadoutParts(initialLoadout, true);
+    slots[0] = Object.freeze({
       slotIndex: 0,
       locked: true,
       protectedFromBet: true,
-      loadout: clone(loadout),
-      partInstanceIds: parts.map(function (part) { return part.instanceId; })
+      loadout: clone(initialLoadout),
+      partInstanceIds: initialParts.map(function (part) { return part.instanceId; })
     });
-    var slots = [initialMech, null, null, null, null, null, null];
 
-    function snapshot() {
+    function getPart(instanceId) {
+      return inventory.parts.find(function (part) { return part.instanceId === instanceId; }) || null;
+    }
+
+    function getSnapshot() {
       return {
         slots: clone(slots),
         inventory: clone(inventory),
-        activeSlot: 0
+        activeSlot: activeSlot
       };
     }
 
+    function createMech(slotIndex, loadout) {
+      if (!Number.isInteger(slotIndex) || slotIndex < 1 || slotIndex > 6) {
+        throw new RangeError('Only slots 2 through 7 can be created or edited');
+      }
+      if (slots[slotIndex] !== null) throw new Error('This garage slot is already occupied');
+      var safeLoadout = validateLoadout(loadout);
+      var parts = createLoadoutParts(safeLoadout, false);
+      slots[slotIndex] = {
+        slotIndex: slotIndex,
+        locked: false,
+        protectedFromBet: false,
+        loadout: safeLoadout,
+        partInstanceIds: parts.map(function (part) { return part.instanceId; })
+      };
+      return getSnapshot();
+    }
+
+    function selectSlot(slotIndex) {
+      if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex > 6) {
+        throw new RangeError('Invalid garage slot');
+      }
+      if (!slots[slotIndex]) throw new Error('Cannot select an empty garage slot');
+      activeSlot = slotIndex;
+      return getSnapshot();
+    }
+
+    function editMech(slotIndex, loadout) {
+      if (!Number.isInteger(slotIndex) || slotIndex < 1 || slotIndex > 6) {
+        throw new Error('The initial mech slot cannot be edited');
+      }
+      if (!slots[slotIndex]) throw new Error('Cannot edit an empty garage slot');
+      var safeLoadout = validateLoadout(loadout);
+      var parts = createLoadoutParts(safeLoadout, false);
+      slots[slotIndex] = {
+        slotIndex: slotIndex,
+        locked: false,
+        protectedFromBet: false,
+        loadout: safeLoadout,
+        partInstanceIds: parts.map(function (part) { return part.instanceId; })
+      };
+      return getSnapshot();
+    }
+
+    function equipPart(slotIndex, instanceId) {
+      if (!Number.isInteger(slotIndex) || slotIndex < 1 || slotIndex > 6) {
+        throw new Error('The initial mech slot cannot be edited');
+      }
+      var mech = slots[slotIndex];
+      if (!mech) throw new Error('Cannot equip parts in an empty garage slot');
+      var part = getPart(instanceId);
+      if (!part) throw new Error('Part does not belong to this inventory');
+      if (part.protectedFromModification || part.protectedFromBet) {
+        throw new Error('Parts from the initial mech are locked and cannot be equipped elsewhere');
+      }
+      var nextLoadout = domain.equipPart(mech.loadout, part);
+      var ids = mech.partInstanceIds.filter(function (id) {
+        var previous = getPart(id);
+        return !previous || previous.slot !== part.slot;
+      });
+      if (ids.indexOf(instanceId) < 0) ids.push(instanceId);
+      slots[slotIndex] = {
+        slotIndex: slotIndex,
+        locked: false,
+        protectedFromBet: false,
+        loadout: clone(nextLoadout),
+        partInstanceIds: ids
+      };
+      return getSnapshot();
+    }
+
+    function canBet(instanceId) {
+      var part = getPart(instanceId);
+      if (!part) return { valid: false, reason: 'Part does not belong to this inventory' };
+      return domain.canBetPart(part);
+    }
+
     return Object.freeze({
-      getSnapshot: snapshot,
-      getInitialLoadout: function () { return clone(loadout); },
-      validate: function () { return domain.validateLoadout(loadout); }
+      getSnapshot: getSnapshot,
+      getInitialLoadout: function () { return clone(initialLoadout); },
+      validate: function () { return domain.validateLoadout(initialLoadout); },
+      createMech: createMech,
+      selectSlot: selectSlot,
+      editMech: editMech,
+      equipPart: equipPart,
+      canBet: canBet
     });
   }
 
