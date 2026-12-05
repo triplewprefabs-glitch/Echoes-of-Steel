@@ -49,6 +49,7 @@
       dt = Math.min(dt, 0.25);
       if (typeof callbacks.updatePhysics === 'function') callbacks.updatePhysics(dt);
       cooldown = Math.max(0, cooldown - dt);
+      if (cooldown < 1e-9) cooldown = 0;
       var target = combat.findTarget(config.detectionRange);
       if (!target) {
         transition('patrol', null);
@@ -61,7 +62,7 @@
         return snapshot();
       }
       transition('attack', target);
-      if (cooldown <= 0) {
+      if (cooldown <= 1e-9) {
         var result = config.weaponSide && typeof combat.attackTarget === 'function'
           ? combat.attackTarget(target.actorId, config)
           : combat.damageTarget(target.actorId, config.damage);
