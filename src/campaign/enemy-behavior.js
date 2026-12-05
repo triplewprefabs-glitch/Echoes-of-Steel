@@ -26,10 +26,20 @@
       throw new TypeError('Enemy AI moveToward callback is required');
     }
 
+    ['preferredRange', 'retreatRange', 'verticalOffset', 'burstInterval'].forEach(function (key) {
+      if (config[key] != null && (!Number.isFinite(config[key]) || (key !== 'verticalOffset' && config[key] < 0))) {
+        throw new TypeError('Enemy AI config.' + key + ' must be finite and non-negative');
+      }
+    });
+    var burstCount = config.burstCount == null ? 1 : Math.floor(config.burstCount);
+    if (burstCount < 1 || burstCount > 12) throw new RangeError('Enemy AI config.burstCount must be between 1 and 12');
+    var burstInterval = Number(config.burstInterval) || 0.12;
     var enabled = true;
     var disposed = false;
     var state = 'patrol';
     var cooldown = 0;
+    var burstRemaining = 0;
+    var burstTimer = 0;
     var targetId = null;
 
     function transition(next, target) {
@@ -56,26 +66,56 @@
         if (typeof callbacks.patrol === 'function') callbacks.patrol(dt);
         return snapshot();
       }
+      var preferredRange = Number.isFinite(config.preferredRange) ? config.preferredRange : config.attackRange;
+      var retreatRange = Number.isFinite(config.retreatRange) ? config.retreatRange : 0;
+      if (target.distance > preferredRange) {
+        transition('chase', target);
+        var pursuit = {
+          x: target.position.x,
+          y: target.position.y + (Number(config.verticalOffset) || 0),
+          z: target.position.z
+        };
+        callbacks.moveToward(pursuit, config.chaseSpeed, dt);
+        return snapshot();
+      }
+      if (retreatRange > 0 && target.distance < retreatRange && typeof callbacks.moveAway === 'function') {
+        transition('chase', target);
+        callbacks.moveAway(target.position, config.chaseSpeed, dt);
+        return snapshot();
+      }
       if (target.distance > config.attackRange) {
         transition('chase', target);
-        callbacks.moveToward(target.position, config.chaseSpeed, dt);
+        callbacks.moveToward({
+          x: target.position.x,
+          y: target.position.y + (Number(config.verticalOffset) || 0),
+          z: target.position.z
+        }, config.chaseSpeed, dt);
         return snapshot();
       }
       transition('attack', target);
-      if (cooldown <= 1e-9) {
-        var result = config.weaponSide && typeof combat.attackTarget === 'function'
-          ? combat.attackTarget(target.actorId, config)
-          : combat.damageTarget(target.actorId, config.damage);
-        cooldown = config.attackCooldown;
-        if (typeof callbacks.onAttack === 'function') {
-          callbacks.onAttack({ targetId: target.actorId, damage: config.damage, result: result });
+      if (burstRemaining <= 0 && cooldown <= 1e-9) {
+        burstRemaining = burstCount;
+        burstTimer = 0;
+      }
+      if (burstRemaining > 0) {
+        burstTimer -= dt;
+        if (burstTimer <= 1e-9) {
+          var result = config.weaponSide && typeof combat.attackTarget === 'function'
+            ? combat.attackTarget(target.actorId, config)
+            : combat.damageTarget(target.actorId, config.damage);
+          burstRemaining -= 1;
+          burstTimer = burstInterval;
+          if (typeof callbacks.onAttack === 'function') {
+            callbacks.onAttack({ targetId: target.actorId, damage: config.damage, result: result, burstRemaining: burstRemaining });
+          }
+          if (burstRemaining === 0) cooldown = config.attackCooldown;
         }
       }
       return snapshot();
     }
 
     function snapshot() {
-      return Object.freeze({ state: state, targetId: targetId, cooldown: cooldown, enabled: enabled, disposed: disposed });
+      return Object.freeze({ state: state, targetId: targetId, cooldown: cooldown, burstRemaining: burstRemaining, enabled: enabled, disposed: disposed });
     }
 
     return Object.freeze({
