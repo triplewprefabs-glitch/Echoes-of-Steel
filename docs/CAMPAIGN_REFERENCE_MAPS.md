@@ -66,6 +66,10 @@ A ferramenta não presume a escala de nenhuma fase: os campos de dimensões do m
 
 ### Exportação da fase completa
 
+Além dos pontos de entrada e saída, a ferramenta permite posicionar atores clicando na referência: inimigos, mechs abandonados pilotáveis, pickups/recompensas, checkpoints e saídas. Cada marcador recebe ID, tipo, coordenadas em pixels e camada Z; inimigos, mechs e pickups exigem o ID da respectiva definição/recompensa. Os marcadores aparecem numerados e podem ser removidos individualmente. Os atores também são salvos no rascunho local de cada fase. Na exportação completa, suas posições são convertidas para o mundo e validadas pelo schema da campanha; nenhum modelo ou definição é inventado pelo editor.
+
+
+
 Além da geometria isolada, a ferramenta agora gera um objeto de fase compatível com `MWCampaignSceneSchema`. Para liberar essa exportação, preencha a profundidade total do cenário e marque na imagem os pontos de entrada e saída usando os botões próprios (ou informe suas coordenadas X/Y em pixels). Os marcadores de entrada e saída aparecem sobre a referência em cores distintas. O conversor usa as mesmas dimensões e escala da geometria, inverte corretamente o eixo Y da imagem para o eixo vertical do mundo e valida se os dois pontos estão dentro da referência. O JSON resultante contém versão, ID, título, índice da referência, limites do cenário, entrada, saída, geometria e uma lista de atores inicialmente vazia. Nenhum valor de spawn/saída é presumido; esses pontos precisam ser medidos na referência antes da exportação.
 
 ### Propriedades independentes por região
