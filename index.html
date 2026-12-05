@@ -641,7 +641,8 @@
       });
 
       function syncStateFromHangarAdapter(snapshot) {
-        state.bodyType = snapshot.loadout.bodyType;
+        // O adaptador representa o mech guardado mesmo quando o piloto está fora dele.
+        if (state.bodyType !== 'pilot') state.bodyType = snapshot.loadout.bodyType;
         state.headId = snapshot.loadout.headId;
         state.rightArmId = snapshot.loadout.rightArmId;
         state.leftArmId = snapshot.loadout.leftArmId;
@@ -6127,6 +6128,7 @@
           if (cls !== 'pilot') {
             try {
               syncStateFromHangarAdapter(hangarAdapter.changeBody(cls));
+              state.bodyType = cls;
               setTeam(state.team === 'neutral' ? 'ally' : state.team);
             } catch (err) {
               toast('Não foi possível trocar o chassi: ' + err.message);
