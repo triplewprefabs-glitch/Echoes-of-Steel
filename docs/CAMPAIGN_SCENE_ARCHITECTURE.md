@@ -131,7 +131,7 @@ O módulo `src/campaign/gameplay-adapter.js` adiciona uma camada de jogabilidade
 - Usa as colisões do Babylon.js (`moveWithCollisions`) contra a geometria sólida da fase.
 - Mantém o movimento lateral no eixo X, salto/gravidade no eixo Y e profundidade fixa no eixo Z.
 - Entrada: A/D ou setas para deslocar, W/S para mirar, Espaço para saltar, J/K para disparar e E para entrar/sair. No modo piloto, E entra no mech neutro próximo; sem mech neutro próximo, retorna ao mech original.
-- Disparos são entidades independentes, fazem raycast e enviam impactos ao runtime da campanha. Os perfis de arma (dano, velocidade, recarga e offsets) precisam ser fornecidos por `resolveMechStats` a partir dos dados reais das peças. O adaptador expõe `saveForNextStage()` e também salva automaticamente antes de `dispose()`, liberando os rigs temporários da sessão.
+- Disparos são entidades independentes, fazem raycast e enviam impactos ao runtime da campanha. O estado entre fases também registra se o jogador terminou controlando um mech ou a pé, restaurando o mesmo modo no início da próxima fase. Os perfis de arma (dano, velocidade, recarga e offsets) precisam ser fornecidos por `resolveMechStats` a partir dos dados reais das peças. O adaptador expõe `saveForNextStage()` e também salva automaticamente antes de `dispose()`, liberando os rigs temporários da sessão.
 - Estatísticas de HP e movimento também são obrigatoriamente fornecidas por `resolveMechStats`; não há números de balanceamento inventados dentro do adaptador.
 - Câmera e animações podem ser ligadas por callbacks próprios, sem depender do loop de animação do treino.
 
