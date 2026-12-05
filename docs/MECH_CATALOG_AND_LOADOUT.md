@@ -33,6 +33,29 @@ A versão atual tem um catálogo de opções e um loadout ativo em `state`, alé
 
 Portanto, a extração do catálogo não implementa esses sistemas nem altera as regras de compatibilidade. Eles precisam ser construídos como uma etapa própria, com validação centralizada antes de ligar a interface de montagem.
 
-## Próxima etapa segura
+## Núcleo de domínio já criado
 
-Criar um módulo de domínio de loadouts/inventário com funções puras e testes, antes de conectar qualquer alteração visual ao modelo 3D. A regra de compatibilidade deve ficar centralizada: corpo, cabeça e braço direito gerais; braço esquerdo proibido no mech aéreo; broca exclusiva do mech aéreo. A camada visual só aplicará um loadout depois que a validação for aprovada.
+O primeiro módulo independente está em `src/loadout/loadouts.js` e é disponibilizado como `window.MWLoadouts`. Ele não depende de Babylon.js nem do DOM e ainda não altera o loadout ativo do jogo.
+
+Funções implementadas:
+
+- Criar instâncias de peças com `instanceId`, slot, definição, modelo, raridade, atributos e pintura.
+- Criar inventário, adicionar peças sem duplicar IDs e remover uma instância específica.
+- Validar loadouts completos.
+- Validar compatibilidade de slots antes de equipar.
+- Aplicar várias peças em uma operação atômica ao trocar o chassi, evitando estados intermediários inválidos.
+- Criar os sete espaços de mech, exigindo um primeiro loadout válido em vez de inventar peças iniciais.
+
+Regras centralizadas:
+
+- Cabeça e braço direito são aceitos em todos os chassis.
+- Braço esquerdo é proibido no mech aéreo.
+- Broca é exclusiva do mech aéreo.
+- Mech aéreo exige broca e não pode ter braço esquerdo.
+- Outros chassis exigem braço esquerdo e não podem ter broca.
+
+## Testes e limite atual
+
+Os testes unitários ficam em `tests/domain/loadouts.test.mjs` e cobrem compatibilidade, identidade de peças, inventário, remoção, duplicação de IDs e troca atômica de chassis. O workflow executa esses testes antes dos testes de navegador.
+
+Este núcleo ainda não está conectado aos seletores do hangar nem ao reconstrutor 3D. Também não há ainda persistência local/online, geração aleatória do mech inicial, raridade balanceada ou interface visual do inventário. Essa separação é intencional: primeiro validamos as regras sem risco de quebrar física, armas ou modelos.
