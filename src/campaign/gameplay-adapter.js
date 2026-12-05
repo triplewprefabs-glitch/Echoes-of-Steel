@@ -489,9 +489,43 @@
       return { handled: true, projectileId: projectileId, targetActorId: targetActorId };
     }
 
+    var enemyPhysicsRoots = [];
+
+    function ensureEnemyPhysics(actor) {
+      if (!actor || actor.physicsRoot || actor.campaignPhysicsRoot) return actor && (actor.physicsRoot || actor.campaignPhysicsRoot) || null;
+      var visualRoot = actor.root;
+      if (!visualRoot || !visualRoot.position || typeof visualRoot.dispose !== 'function') return null;
+      var definition = actor.campaignEnemyDefinition || {};
+      var stats = definition.stats || {};
+      var halfWidth = Number(stats.colliderHalfWidth) > 0 ? Number(stats.colliderHalfWidth) : 0.38;
+      var halfHeight = Number(stats.colliderHalfHeight) > 0 ? Number(stats.colliderHalfHeight) : 0.78;
+      var halfDepth = Number(stats.colliderHalfDepth) > 0 ? Number(stats.colliderHalfDepth) : 0.32;
+      var physicsRoot = createCollider('campaign-enemy-collider-' + actor.campaignActorId,
+        visualRoot.getAbsolutePosition ? visualRoot.getAbsolutePosition().clone() : visualRoot.position.clone(),
+        halfWidth, halfHeight, halfDepth);
+      try {
+        attachVisual(physicsRoot, visualRoot, halfHeight, false);
+        physicsRoot.metadata = {
+          campaignActorId: actor.campaignActorId,
+          campaignStageId: actor.campaignStageId || options.stageId || null,
+          campaignKind: 'enemy'
+        };
+        visualRoot.metadata = Object.assign({}, visualRoot.metadata || {}, physicsRoot.metadata);
+        actor.physicsRoot = physicsRoot;
+        actor.campaignPhysicsRoot = physicsRoot;
+        actor.campaignCollider = { halfWidth: halfWidth, halfHeight: halfHeight, halfDepth: halfDepth };
+        actor.facing = Number(actor.facing) < 0 ? -1 : 1;
+        enemyPhysicsRoots.push(physicsRoot);
+        return physicsRoot;
+      } catch (error) {
+        if (physicsRoot && !physicsRoot.isDisposed()) physicsRoot.dispose(false, true);
+        throw error;
+      }
+    }
+
     function createEnemyMovementCallbacks(actor) {
       if (!actor) return null;
-      var physics = actor.physicsRoot || actor.campaignPhysicsRoot || null;
+      var physics = ensureEnemyPhysics(actor);
       if (!physics || typeof physics.moveWithCollisions !== 'function' || !physics.position) return null;
       var visual = actor.root && actor.root !== physics ? actor.root : null;
       var patrolPoints = Array.isArray(actor.campaignPatrolPoints) ? actor.campaignPatrolPoints : [];
@@ -811,6 +845,10 @@
       projectiles.length = 0;
       enemyBehaviors.forEach(function (behavior) { behavior.dispose(); });
       enemyBehaviors.length = 0;
+      enemyPhysicsRoots.forEach(function (physicsRoot) {
+        if (physicsRoot && typeof physicsRoot.isDisposed === 'function' && !physicsRoot.isDisposed()) physicsRoot.dispose(false, true);
+      });
+      enemyPhysicsRoots.length = 0;
       sessionRigs.forEach(function (rig) { if (rig && typeof rig.dispose === 'function') rig.dispose(); });
       sessionRigs.length = 0;
       if (pilot && pilot.dispose) pilot.dispose();
