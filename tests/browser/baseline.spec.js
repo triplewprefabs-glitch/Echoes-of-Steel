@@ -84,6 +84,37 @@ test("mech catalog loads before the game initializes", async ({ page }) => {
   });
 });
 
+
+test("hangar adapter loads and chassis changes remain compatible", async ({ page }) => {
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWHangarAdapter && !!window.MWLoadouts && !!window.MWCatalog);
+  const result = await page.evaluate(() => {
+    const adapter = window.MWHangarAdapter.create();
+    const flyer = adapter.changeBody("flyer");
+    const validFlyer = window.MWLoadouts.validateLoadout(flyer.loadout).valid;
+    const biped = adapter.changeBody("biped");
+    return {
+      validFlyer,
+      flyerHasNoLeftArm: flyer.loadout.leftArmId === null,
+      flyerHasDrill: !!flyer.loadout.drillId,
+      validBiped: window.MWLoadouts.validateLoadout(biped.loadout).valid,
+      bipedHasLeftArm: !!biped.loadout.leftArmId,
+      bipedHasNoDrill: biped.loadout.drillId === null
+    };
+  });
+  expect(result).toEqual({
+    validFlyer: true,
+    flyerHasNoLeftArm: true,
+    flyerHasDrill: true,
+    validBiped: true,
+    bipedHasLeftArm: true,
+    bipedHasNoDrill: true
+  });
+  expect(pageErrors).toEqual([]);
+});
+
 test("loadout domain API is available before game startup", async ({ page }) => {
   await page.goto("/index.html");
   await page.waitForFunction(() => !!window.MWLoadouts);
