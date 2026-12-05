@@ -333,6 +333,25 @@ test("campaign enemy uses collision-aware ground movement when no custom mover i
 });
 
 
+test("campaign enemy gravity applies while airborne and stops on a detected floor",async()=>{
+  const ctx=await load(),{gameplay,actors,scene}=setup(ctx);
+  const enemy=actors.enemy1.instance;
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:6,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
+  });
+  const physics=enemy.physicsRoot;
+  const startY=physics.position.y;
+  behavior.update(.1);
+  assert.ok(physics.position.y<startY);
+  const landedY=physics.position.y;
+  scene.pickWithRay=()=>({hit:true,distance:.78});
+  behavior.update(.1);
+  assert.equal(physics.position.y,landedY);
+  assert.equal(enemy.velocityY,0);
+  behavior.dispose();
+  gameplay.dispose();
+});
+
 test("campaign enemy receives a physical collider and automatic ground pursuit",async()=>{
   const ctx=await load();
   const {gameplay,actors}=setup(ctx,null,(records)=>{
