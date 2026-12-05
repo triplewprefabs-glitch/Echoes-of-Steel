@@ -556,6 +556,7 @@
   </script>
   <script src="./src/catalog/catalog.js"></script>
   <script src="./src/loadout/loadouts.js"></script>
+  <script src="./src/campaign/rewards.js"></script>
   <script src="./src/loadout/garage.js"></script>
   <script src="./src/loadout/storage.js"></script>
   <script src="./src/loadout/backup.js"></script>
@@ -667,10 +668,27 @@
         garage = window.MWGarage.create({ catalog: CATALOG });
       }
       window.MWGarageSession = garage;
+      var campaignRewardService = window.MWCampaignRewards.create({ catalog: CATALOG });
+      window.MWCampaignRewardSession = campaignRewardService;
 
       function saveGarage() {
         return window.MWLoadoutStorage.save(garage.getSnapshot());
       }
+
+      // Ponto de integração para o coletável escondido de cada mapa da campanha.
+      // A campanha ainda será implementada; quando existir, basta chamar collect(mapId).
+      window.MWCollectHiddenCampaignReward = function (mapId, context) {
+        var currentSnapshot = garage.getSnapshot();
+        if (currentSnapshot.campaignRewards.claimedMapIds.indexOf(mapId) >= 0) {
+          throw new Error('A recompensa escondida deste mapa já foi coletada.');
+        }
+        var reward = campaignRewardService.roll(mapId, context);
+        var result = garage.claimCampaignReward(reward);
+        saveGarage();
+        renderGarage();
+        toast('Peça ' + result.part.rarity + ' obtida: ' + (result.part.model.name || result.part.definitionId));
+        return result;
+      };
       saveGarage();
       window.addEventListener('beforeunload', saveGarage);
 
