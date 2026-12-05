@@ -27,6 +27,9 @@
       drillId: null
     });
 
+    var lastLeftArmId = current.leftArmId || (catalog.leftArms[0] && catalog.leftArms[0].id) || null;
+    var lastDrillId = current.drillId || (catalog.drills[0] && catalog.drills[0].id) || null;
+
     function definitionFor(slot, id) {
       if (slot === 'body') return { id: id, name: id, stage: 1 };
       var source = slot === 'head' ? catalog.heads :
@@ -82,14 +85,18 @@
       if (!part) throw new Error('A part definition is required');
       var next = domain.equipPart(current, part);
       current = next;
+      if (slot === 'leftArm') lastLeftArmId = definitionId;
+      if (slot === 'drill') lastDrillId = definitionId;
       return snapshot();
     }
 
     function changeBody(bodyType) {
       var body = partFor('body', bodyType);
+      if (current.leftArmId) lastLeftArmId = current.leftArmId;
+      if (current.drillId) lastDrillId = current.drillId;
       var dependent = bodyType === 'flyer'
-        ? partFor('drill', current.drillId || (catalog.drills[0] && catalog.drills[0].id))
-        : partFor('leftArm', current.leftArmId || (catalog.leftArms[0] && catalog.leftArms[0].id));
+        ? partFor('drill', current.drillId || lastDrillId)
+        : partFor('leftArm', current.leftArmId || lastLeftArmId);
       var next = domain.equipParts(current, [body, dependent]);
       current = next;
       return snapshot();
