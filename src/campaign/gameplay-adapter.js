@@ -60,11 +60,6 @@
       mesh.ellipsoid = new B.Vector3(halfWidth, halfHeight, halfDepth);
       mesh.ellipsoidOffset = B.Vector3.Zero();
       mesh.position.copyFrom(position);
-      mesh.metadata = {
-        campaignActorId: name.indexOf('campaign-collider-') === 0 ? name.slice('campaign-collider-'.length) : null,
-        campaignStageId: options.stageId || null,
-        campaignKind: 'neutral-mech'
-      };
       return mesh;
     }
 
