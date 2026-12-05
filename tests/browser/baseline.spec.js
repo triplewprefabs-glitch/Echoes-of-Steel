@@ -463,3 +463,67 @@ test("campaign hidden-part reward enters the persistent inventory only once per 
   expect(duplicate).toBe(true);
   expect(errors).toEqual([]);
 });
+
+
+test("campaign progression unlocks stages in order and persists through the browser storage", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWConfigureCampaignProgression && !!window.MWCampaignProgression);
+  const result = await page.evaluate(() => {
+    const initial = window.MWConfigureCampaignProgression(["world-01", "world-02", "world-03"]);
+    const started = window.MWStartCampaign();
+    const afterFirst = window.MWCompleteCampaignStage("world-01");
+    let skippedStageRejected = false;
+    try { window.MWCompleteCampaignStage("world-03"); } catch (error) {
+      skippedStageRejected = /currently available/.test(error.message);
+    }
+    return {
+      initial: initial.stages.map(stage => stage.status),
+      started: started.started,
+      afterFirst: afterFirst.stages.map(stage => stage.status),
+      current: afterFirst.currentStageId,
+      skippedStageRejected
+    };
+  });
+  expect(result).toEqual({
+    initial: ["available", "locked", "locked"],
+    started: true,
+    afterFirst: ["completed", "available", "locked"],
+    current: "world-02",
+    skippedStageRejected: true
+  });
+  await page.reload();
+  await page.waitForFunction(() => !!window.MWConfigureCampaignProgression);
+  const restored = await page.evaluate(() => {
+    window.MWConfigureCampaignProgression(["world-01", "world-02", "world-03"]);
+    return window.MWCampaignProgressSession.getSnapshot();
+  });
+  expect(restored.completed).toEqual(["world-01"]);
+  expect(restored.currentStageId).toBe("world-02");
+});
+
+test("a randomized campaign reward may be incompatible with the active mech and stays in inventory", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWCollectHiddenCampaignReward && !!window.MWGarageSession);
+  const result = await page.evaluate(() => {
+    window.MWCampaignRewardSession = window.MWCampaignRewards.create({
+      catalog: window.MWCatalog,
+      random: (() => {
+        const values = [0.7, 0, 0];
+        return () => values.shift() ?? 0;
+      })()
+    });
+    window.MWConfigureCampaignProgression(["reward-test-stage"]);
+    const reward = window.MWCollectHiddenCampaignReward("random-incompatible-part", { bodyType: "flyer" });
+    const snapshot = window.MWGarageSession.getSnapshot();
+    return {
+      activeBody: snapshot.slots[snapshot.activeSlot].loadout.bodyType,
+      rewardSlot: reward.part.slot,
+      owned: snapshot.inventory.parts.some(part => part.instanceId === reward.part.instanceId),
+      notEquipped: !snapshot.slots[snapshot.activeSlot].partInstanceIds.includes(reward.part.instanceId)
+    };
+  });
+  expect(result.activeBody).toBe("biped");
+  expect(result.rewardSlot).toBe("leftArm");
+  expect(result.owned).toBe(true);
+  expect(result.notEquipped).toBe(true);
+});
