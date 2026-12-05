@@ -489,6 +489,38 @@
       return { handled: true, projectileId: projectileId, targetActorId: targetActorId };
     }
 
+    function createEnemyMovementCallbacks(actor) {
+      if (!actor) return null;
+      var physics = actor.physicsRoot || actor.campaignPhysicsRoot || null;
+      if (!physics || typeof physics.moveWithCollisions !== 'function' || !physics.position) return null;
+      var visual = actor.root && actor.root !== physics ? actor.root : null;
+      var patrolPoints = Array.isArray(actor.campaignPatrolPoints) ? actor.campaignPatrolPoints : [];
+      var patrolIndex = 0;
+      function moveToward(position, speed, dt) {
+        if (!position || !Number.isFinite(position.x) || !Number.isFinite(speed) || speed <= 0) return;
+        var dx = position.x - physics.position.x;
+        if (Math.abs(dx) < 0.035) return;
+        var direction = dx > 0 ? 1 : -1;
+        var distance = Math.min(Math.abs(dx), speed * Math.min(0.25, Math.max(0, dt)));
+        physics.moveWithCollisions(new B.Vector3(direction * distance, 0, 0));
+        actor.facing = direction;
+        if (visual && visual.rotation) visual.rotation.y = direction < 0 ? Math.PI : 0;
+      }
+      return {
+        moveToward: moveToward,
+        patrol: function (dt) {
+          if (!patrolPoints.length) return;
+          var point = patrolPoints[patrolIndex];
+          if (!point || !Number.isFinite(point.x)) { patrolIndex = (patrolIndex + 1) % patrolPoints.length; return; }
+          if (Math.abs(point.x - physics.position.x) <= 0.08) {
+            patrolIndex = (patrolIndex + 1) % patrolPoints.length;
+            point = patrolPoints[patrolIndex];
+          }
+          if (point) moveToward(point, Number(actor.campaignPatrolSpeed) || Number(actor.campaignEnemyDefinition && actor.campaignEnemyDefinition.stats && actor.campaignEnemyDefinition.stats.moveSpeed) || 1, dt);
+        }
+      };
+    }
+
     function bindEnemyCombatAdapters() {
       if (typeof actorFactory.getActors !== 'function') return;
       actorFactory.getActors().forEach(function (actor) {
@@ -508,13 +540,16 @@
             enemyBehaviors.push(behavior);
             return behavior;
           };
-          if (actor.campaignBehaviorConfig && actor.campaignBehaviorCallbacks &&
-              typeof actor.campaignBehaviorCallbacks.moveToward === 'function') {
+          if (actor.campaignBehaviorConfig) {
             var behaviorConfig = Object.assign({}, actor.campaignBehaviorConfig);
+            var movementCallbacks = createEnemyMovementCallbacks(actor);
+            var behaviorCallbacks = Object.assign({}, movementCallbacks || {}, actor.campaignBehaviorCallbacks || {});
             var weaponProfile = behaviorConfig.weaponSide && actor.campaignEnemyDefinition &&
               actor.campaignEnemyDefinition.weapons && actor.campaignEnemyDefinition.weapons[behaviorConfig.weaponSide];
             if (weaponProfile) behaviorConfig.attackCooldown = Math.max(behaviorConfig.attackCooldown, weaponProfile.cooldown);
-            actor.createCampaignBehavior(behaviorConfig, actor.campaignBehaviorCallbacks);
+            if (typeof behaviorCallbacks.moveToward === 'function') {
+              actor.createCampaignBehavior(behaviorConfig, behaviorCallbacks);
+            }
           }
         }
       });
@@ -813,10 +848,12 @@
         var weaponProfile = normalizedConfig.weaponSide && enemyRecord && enemyRecord.enemyDefinition &&
           enemyRecord.enemyDefinition.weapons && enemyRecord.enemyDefinition.weapons[normalizedConfig.weaponSide];
         if (weaponProfile) normalizedConfig.attackCooldown = Math.max(normalizedConfig.attackCooldown || 0, weaponProfile.cooldown);
+        var movementCallbacks = createEnemyMovementCallbacks(enemyRecord.instance);
+        var behaviorCallbacks = Object.assign({}, movementCallbacks || {}, callbacks || {});
         var behavior = root.MWCampaignEnemyBehavior.create({
           combat: createEnemyCombatAdapter(enemyActorId),
           config: normalizedConfig,
-          callbacks: callbacks || {}
+          callbacks: behaviorCallbacks
         });
         enemyBehaviors.push(behavior);
         return behavior;
