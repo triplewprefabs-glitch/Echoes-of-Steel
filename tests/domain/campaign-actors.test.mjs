@@ -49,5 +49,5 @@ test("campaign actor factory spawns enemies, allows claiming only neutral mechs 
 });
 test("campaign actor factory requires adapters and does not mutate garage", async () => {
   const ctx = await load();
-  assert.throws(() => ctx.MWCampaignActorFactory.create({}), /spawnMech and spawnEnemy/);
+  assert.throws(() => ctx.MWCampaignActorFactory.create({}), /spawnMech adapter/);
 });
