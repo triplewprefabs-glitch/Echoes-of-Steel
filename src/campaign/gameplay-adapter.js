@@ -22,6 +22,7 @@
 
     var keys = Object.create(null);
     var projectiles = [];
+    var enemyBehaviors = [];
     var activeRig = null;
     var originalRig = null;
     var enabled = false;
@@ -370,7 +371,21 @@
       actorFactory.getActors().forEach(function (actor) {
         if (!actor || actor.campaignKind !== 'enemy' || !actor.campaignActorId) return;
         var adapter = createEnemyCombatAdapter(actor.campaignActorId);
-        if (adapter) actor.campaignCombat = adapter;
+        if (adapter) {
+          actor.campaignCombat = adapter;
+          actor.createCampaignBehavior = function (config, callbacks) {
+            if (!root.MWCampaignEnemyBehavior || typeof root.MWCampaignEnemyBehavior.create !== 'function') {
+              throw new Error('Campaign enemy behavior module is not loaded');
+            }
+            var behavior = root.MWCampaignEnemyBehavior.create({
+              combat: adapter,
+              config: config,
+              callbacks: callbacks || {}
+            });
+            enemyBehaviors.push(behavior);
+            return behavior;
+          };
+        }
       });
     }
 
@@ -541,6 +556,7 @@
       controller.applyInput(input);
       controller.step(dt);
       updateProjectiles(dt);
+      enemyBehaviors.forEach(function (behavior) { behavior.update(dt); });
       if (activeRig && options.camera && typeof options.camera.setTarget === 'function') {
         var target = new B.Vector3(activeRig.physicsRoot.position.x, activeRig.physicsRoot.position.y + 0.5, 0);
         options.camera.setTarget(target);
@@ -569,6 +585,8 @@
       try { controller.saveForNextStage(); } catch (error) { saveError = error; }
       projectiles.forEach(function (p) { p.dispose(); });
       projectiles.length = 0;
+      enemyBehaviors.forEach(function (behavior) { behavior.dispose(); });
+      enemyBehaviors.length = 0;
       sessionRigs.forEach(function (rig) { if (rig && typeof rig.dispose === 'function') rig.dispose(); });
       sessionRigs.length = 0;
       if (pilot && pilot.dispose) pilot.dispose();
@@ -592,6 +610,20 @@
       damageActor: damageActor,
       findNearestAbandonedMech: findNearestAbandonedMech,
       createEnemyCombatAdapter: createEnemyCombatAdapter,
+      createEnemyBehavior: function (enemyActorId, config, callbacks) {
+        var record = actorFactory.getActor(enemyActorId);
+        if (!record || record.kind !== 'enemy') return null;
+        if (!root.MWCampaignEnemyBehavior || typeof root.MWCampaignEnemyBehavior.create !== 'function') {
+          throw new Error('Campaign enemy behavior module is not loaded');
+        }
+        var behavior = root.MWCampaignEnemyBehavior.create({
+          combat: createEnemyCombatAdapter(enemyActorId),
+          config: config,
+          callbacks: callbacks || {}
+        });
+        enemyBehaviors.push(behavior);
+        return behavior;
+      },
       dispose: dispose,
       get activeRig() { return activeRig; },
       get pilot() { return pilot; },
