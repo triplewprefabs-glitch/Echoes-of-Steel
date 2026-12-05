@@ -45,10 +45,6 @@ function stage() {
     spawn: { x: 1, y: 1, z: 0 }, exit: { x: 19, y: 1, z: 0 },
     geometry: [
       { id: "floor", kind: "platform", position: { x: 10, y: 0, z: 0 }, size: { width: 20, height: 1, depth: 8 }, collidable: true, materialId: "metal" },
-      { id: "pipe", kind: "decoration", position: { x: 5, y: 3, z: 2 }, size: { width: 3, height: 0.3, depth: 0.3 }, collidable: false }
-    ],
-    geometry: [
-      { id: "floor", kind: "platform", position: { x: 10, y: 0, z: 0 }, size: { width: 20, height: 1, depth: 8 }, collidable: true, materialId: "metal" },
       { id: "pipe", kind: "decoration", position: { x: 5, y: 3, z: 2 }, size: { width: 3, height: 0.3, depth: 0.3 }, collidable: false },
       { id: "door", kind: "structure", position: { x: 12, y: 2, z: 0 }, size: { width: 1, height: 4, depth: 3 }, collidable: true, destructible: { maxHealth: 50 } }
     ],
