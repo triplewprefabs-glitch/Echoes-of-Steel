@@ -1,0 +1,106 @@
+(function (root) {
+  'use strict';
+
+  var VERSION = 1;
+  var PLANE = 'side-2.5d';
+  var GEOMETRY_KINDS = ['platform', 'wall', 'ceiling', 'structure', 'decoration', 'hazard'];
+  var ACTOR_KINDS = ['enemy', 'neutral-mech', 'pickup', 'checkpoint', 'exit'];
+
+  function isFiniteNumber(value) {
+    return typeof value === 'number' && Number.isFinite(value);
+  }
+
+  function requireText(value, label) {
+    if (typeof value !== 'string' || !value.trim()) {
+      throw new TypeError(label + ' must be a non-empty string');
+    }
+  }
+
+  function validateTransform(transform, label) {
+    if (!transform || typeof transform !== 'object') {
+      throw new TypeError(label + ' transform is required');
+    }
+    ['x', 'y', 'z'].forEach(function (key) {
+      if (!isFiniteNumber(transform[key])) throw new TypeError(label + ' transform.' + key + ' must be finite');
+    });
+  }
+
+  function validateGeometry(item, index) {
+    var label = 'geometry[' + index + ']';
+    if (!item || typeof item !== 'object') throw new TypeError(label + ' must be an object');
+    requireText(item.id, label + '.id');
+    if (GEOMETRY_KINDS.indexOf(item.kind) === -1) throw new TypeError(label + '.kind is invalid');
+    validateTransform(item.position, label);
+    if (!item.size || !['width', 'height', 'depth'].every(function (key) {
+      return isFiniteNumber(item.size[key]) && item.size[key] > 0;
+    })) throw new TypeError(label + '.size must contain positive width, height and depth');
+    if (typeof item.collidable !== 'boolean') throw new TypeError(label + '.collidable must be boolean');
+    if (item.materialId != null) requireText(item.materialId, label + '.materialId');
+    if (item.prefabId != null) requireText(item.prefabId, label + '.prefabId');
+    if (item.kind === 'decoration' && item.collidable) {
+      throw new TypeError(label + ' decoration cannot be collidable; use structure or hazard');
+    }
+  }
+
+  function validateActor(item, index) {
+    var label = 'actors[' + index + ']';
+    if (!item || typeof item !== 'object') throw new TypeError(label + ' must be an object');
+    requireText(item.id, label + '.id');
+    if (ACTOR_KINDS.indexOf(item.kind) === -1) throw new TypeError(label + '.kind is invalid');
+    validateTransform(item.position, label);
+    if (item.kind === 'neutral-mech') {
+      requireText(item.mechDefinitionId, label + '.mechDefinitionId');
+      if (item.pilotable !== true) throw new TypeError(label + ' neutral mech must be pilotable');
+    }
+    if (item.kind === 'enemy') requireText(item.enemyDefinitionId, label + '.enemyDefinitionId');
+    if (item.kind === 'pickup') requireText(item.rewardId, label + '.rewardId');
+  }
+
+  function validateStage(stage) {
+    if (!stage || typeof stage !== 'object') throw new TypeError('stage must be an object');
+    if (stage.version !== VERSION) throw new TypeError('unsupported campaign scene version');
+    requireText(stage.id, 'stage.id');
+    requireText(stage.title, 'stage.title');
+    if (stage.mode !== PLANE) throw new TypeError('campaign stages must use side-2.5d mode');
+    if (!Number.isInteger(stage.referenceImage) || stage.referenceImage < 1 || stage.referenceImage > 12) {
+      throw new TypeError('stage.referenceImage must be an image index from 1 to 12');
+    }
+    if (!stage.bounds || !['width', 'height', 'depth'].every(function (key) {
+      return isFiniteNumber(stage.bounds[key]) && stage.bounds[key] > 0;
+    })) throw new TypeError('stage.bounds must contain positive width, height and depth');
+    if (!stage.spawn || !stage.exit) throw new TypeError('stage spawn and exit are required');
+    validateTransform(stage.spawn, 'stage.spawn');
+    validateTransform(stage.exit, 'stage.exit');
+    if (!Array.isArray(stage.geometry) || !Array.isArray(stage.actors)) {
+      throw new TypeError('stage geometry and actors must be arrays');
+    }
+
+    var ids = new Set();
+    stage.geometry.forEach(function (item, index) {
+      validateGeometry(item, index);
+      if (ids.has(item.id)) throw new TypeError('duplicate scene object id: ' + item.id);
+      ids.add(item.id);
+    });
+    stage.actors.forEach(function (item, index) {
+      validateActor(item, index);
+      if (ids.has(item.id)) throw new TypeError('duplicate scene object id: ' + item.id);
+      ids.add(item.id);
+    });
+    return true;
+  }
+
+  function createStage(input) {
+    var stage = JSON.parse(JSON.stringify(input));
+    validateStage(stage);
+    return Object.freeze(stage);
+  }
+
+  root.MWCampaignSceneSchema = Object.freeze({
+    version: VERSION,
+    mode: PLANE,
+    geometryKinds: Object.freeze(GEOMETRY_KINDS.slice()),
+    actorKinds: Object.freeze(ACTOR_KINDS.slice()),
+    validateStage: validateStage,
+    createStage: createStage
+  });
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
