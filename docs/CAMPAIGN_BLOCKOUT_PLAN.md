@@ -178,6 +178,10 @@ A exportação exige dimensões de mundo preenchidas manualmente. Não há escal
 
 **Como abrir:** menu principal → **Campanha** → **Ferramenta de calibração dos mapas**.
 
+### Exportação validada da fase
+
+A ferramenta monta o formato completo de cena da campanha a partir das marcações, usando o schema de fase já existente. O operador informa a profundidade total e os pontos de entrada/saída em pixels da referência; ambos são convertidos para coordenadas do mundo e verificados contra os limites da imagem. A exportação inclui bounds, spawn, exit e geometria calibrada. A lista de atores começa vazia e poderá receber inimigos, mechs neutros e pickups quando as posições e definições forem calibradas. O exportador não cria um mapa jogável no catálogo automaticamente: o JSON ainda deve ser revisado e registrado explicitamente.
+
 ### Propriedades independentes por região
 
 Cada seleção captura suas próprias propriedades no momento do arraste: tipo (plataforma, parede, teto, estrutura ou perigo), material, colisão, espessura 3D, posição Z e vida quando destrutível. Assim, regiões diferentes do mesmo mapa podem ter funções e materiais distintos. Os controles passam a valer para a próxima seleção; para alterar uma região já marcada, remova e desenhe novamente. A conversão valida espessura, posição Z e a regra de que uma estrutura destrutível deve bloquear passagem.
