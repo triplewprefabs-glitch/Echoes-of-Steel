@@ -554,9 +554,25 @@
           actor.velocityY = 0;
           if (visual && visual.rotation && Math.abs(dx) > 0.01) visual.rotation.y = dx < 0 ? Math.PI : 0;
         }
+        function moveFlyingAwayFrom(position, speed, dt) {
+          if (!position || !Number.isFinite(position.x) || !Number.isFinite(speed) || speed <= 0 ||
+              !Number.isFinite(dt) || dt <= 0) return;
+          var dx = physics.position.x - position.x;
+          var dy = physics.position.y - (Number.isFinite(position.y) ? position.y : physics.position.y);
+          var dz = physics.position.z - (Number.isFinite(position.z) ? position.z : physics.position.z);
+          var length = Math.hypot(dx, dy, dz);
+          if (length < 0.001) { dx = actor.facing || 1; dy = 0; dz = 0; length = 1; }
+          var retreatTarget = {
+            x: physics.position.x + dx / length * 2,
+            y: Math.max(minAltitude, Math.min(maxAltitude, physics.position.y + dy / length * 2)),
+            z: physics.position.z + dz / length * 2
+          };
+          moveFlyingToward(retreatTarget, speed, dt);
+        }
         return {
           updatePhysics: function () { actor.grounded = false; actor.velocityY = 0; },
           moveToward: moveFlyingToward,
+          moveAway: moveFlyingAwayFrom,
           patrol: function (dt) {
             if (!patrolPoints.length) return;
             var point = patrolPoints[patrolIndex];
