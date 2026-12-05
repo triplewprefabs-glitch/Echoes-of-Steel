@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+async function loadRegistry() {
+  const context = { Object, Array, JSON, Number, TypeError, Error, RangeError };
+  context.window = context;
+  const source = await readFile(new URL("../../src/campaign/enemy-definitions.js", import.meta.url), "utf8");
+  vm.runInNewContext(source, context);
+  return context;
+}
+
+function definition(overrides = {}) {
+  return {
+    id: "test-scout",
+    name: "Test scout",
+    visualId: "scout-model",
+    stats: { maxHp: 120, moveSpeed: 3.5, gravity: 15, colliderHalfWidth: 0.4, colliderHalfHeight: 0.8, colliderHalfDepth: 0.3 },
+    weapons: { right: { speed: 10, damage: 8, cooldown: 0.25 } },
+    behavior: { detectionRange: 12, attackRange: 2, attackCooldown: 0.8, damage: 10, chaseSpeed: 3.5 },
+    ...overrides
+  };
+}
+
+test("enemy registry validates, registers and resolves definitions without inventing defaults", async () => {
+  const ctx = await loadRegistry();
+  const registered = ctx.MWRegisterCampaignEnemyDefinition(definition());
+  assert.equal(registered.id, "test-scout");
+  assert.equal(ctx.MWCampaignEnemyRegistry.resolve("test-scout").stats.maxHp, 120);
+  assert.equal(ctx.MWCampaignEnemyRegistry.list().length, 1);
+  assert.throws(() => ctx.MWRegisterCampaignEnemyDefinition(definition()), /already registered/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.resolve("missing"), /Unknown campaign enemy/);
+});
+
+test("enemy registry rejects incomplete stats, invalid weapons and impossible attack ranges", async () => {
+  const ctx = await loadRegistry();
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate({ id: "x", name: "X", visualId: "x", stats: { maxHp: 0, moveSpeed: 1 } }), /maxHp/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    weapons: { right: { speed: 0, damage: 1, cooldown: 1 } }
+  })), /weapons.right.speed/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: { detectionRange: 2, attackRange: 3, attackCooldown: 1, damage: 1, chaseSpeed: 1 }
+  })), /cannot exceed/);
+});
