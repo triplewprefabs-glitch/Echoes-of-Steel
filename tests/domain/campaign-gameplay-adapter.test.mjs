@@ -47,8 +47,8 @@ async function load() {
   vm.runInNewContext(await readFile(new URL("../../src/campaign/enemy-behavior.js",import.meta.url),"utf8"),context);
   return context;
 }
-function setup(ctx) {
-  const scene={collisionsEnabled:false,pickWithRay:()=>({hit:false})};
+function setup(ctx, campaignRuntime) {
+  const scene={collisionsEnabled:false,pickWithRay:()=>campaignRuntime?({hit:true,distance:0.5}):({hit:false})};
   const state={value:null,begin(){return this.value||this.set({mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"},source:"original"});},
     get(){return this.value&&JSON.parse(JSON.stringify(this.value));},set(v){this.value={version:2,...v};return this.get();}};
   const visualRoot=new FakeNode("mech-visual");
@@ -65,7 +65,8 @@ function setup(ctx) {
   ctx.MWCampaignVisuals={createNeutralMech(){return {root:visualRoot,position:visualRoot.position,dispose(){visualRoot.dispose();}};}};
   const gameplay=ctx.MWCampaignGameplay.create({BABYLON:B,scene,actorFactory,mechState:state,
     originalMech:{mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"}},
-    resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:{right:{speed:12,damage:8,cooldown:.2}}})
+    resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:{right:{speed:12,damage:8,cooldown:.2}}}),
+    campaignRuntime
   });
   return {gameplay,scene,state,actors};
 }
@@ -199,6 +200,23 @@ test("enemy behavior patrols, chases, attacks and respects its cooldown",async()
   assert.equal(behavior.getSnapshot().state,"patrol");
   assert.equal(patrols,1);
   behavior.dispose();
+  gameplay.dispose();
+});
+test("campaign elevator carries a grounded mech upward",async()=>{
+  const ctx=await load();
+  const campaignRuntime={update(){return [{
+    mesh:{position:{x:0,z:0}},previousY:0,currentY:0.2,deltaY:0.2,
+    halfWidth:3,halfDepth:2,halfHeight:0.2
+  };}};
+  const {gameplay}=setup(ctx,campaignRuntime);
+  gameplay.setEnabled(true);
+  const rig=gameplay.activeRig;
+  rig.physicsRoot.position.set(0,1.12,0);
+  rig.grounded=true;
+  rig.velocityY=0;
+  const before=rig.physicsRoot.position.y;
+  gameplay.update(0.016);
+  assert.ok(rig.physicsRoot.position.y>before);
   gameplay.dispose();
 });
 test("campaign tank mech has jumping disabled",async()=>{
