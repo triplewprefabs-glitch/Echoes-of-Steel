@@ -814,7 +814,7 @@
                 progression: context.progression,
                 resolveMechStats: adapters.resolveMechStats,
                 resolveWeaponProfile: adapters.resolveWeaponProfile,
-                resolveMechLoadout: adapters.resolveMechLoadout,
+                resolveMechLoadout: adapters.resolveMechLoadout || function (mechDefinitionId, descriptor) { return window.MWCampaignActorCatalogInstance.resolveMech(mechDefinitionId, descriptor).loadout; },
                 spawnEnemy: adapters.spawnEnemy,
                 spawnOther: adapters.spawnOther,
                 resolveMaterial: adapters.resolveMaterial,
