@@ -54,3 +54,10 @@ O construtor devolve:
 Se a construção falhar no meio, os meshes já criados e a raiz são descartados para não deixar geometria parcial na cena.
 
 Este primeiro incremento é um construtor de geometria modular/graybox, não a reconstrução artística da primeira imagem. A composição exata do mapa será feita após conferir a referência visual original e definir medidas, caminhos, alturas e profundidade. O construtor ainda não instancia IA, pickups ou mechs no mundo; apenas devolve seus descritores para integração posterior.
+
+
+## Estruturas sólidas e destrutíveis
+
+A geometria pode declarar opcionalmente `destructible: { maxHealth }`. Essa propriedade só é válida em objetos sólidos (`collidable: true`) que não sejam decoração. Portanto, a colisão e a destrutibilidade são conceitos separados: uma estrutura sólida sem esse campo continua indestrutível; uma estrutura com esse campo bloqueia a passagem enquanto tiver vida.
+
+O módulo `src/campaign/destruction.js` controla vida, dano e reparo de uma estrutura. Ao chegar a zero, desativa a colisão e oculta/desabilita o mesh, permitindo a passagem. O construtor registra essas estruturas em `built.destructibles` e pode emitir o callback `onStructureDestroyed`. O dano ainda precisa ser conectado às armas e ao sistema de combate da campanha; esta etapa fornece o contrato e o comportamento isolado, não declara que o combate já esteja integrado.
