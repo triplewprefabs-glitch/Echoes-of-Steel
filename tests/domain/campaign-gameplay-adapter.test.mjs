@@ -315,6 +315,7 @@ test("enemy projectiles can hit and damage the pilot collider",async()=>{
 test("campaign enemy uses collision-aware ground movement when no custom mover is supplied",async()=>{
   const ctx=await load(),{gameplay,actors}=setup(ctx);
   actors.wreck.instance.root.position.set(4,1,0);
+  gameplay.activeRig.physicsRoot.position.set(20,1,0);
   const enemy=actors.enemy1.instance;
   const physics=new FakeMesh("enemy-physics");
   physics.position.set(2,1,0);
