@@ -186,7 +186,7 @@ test("enemy behavior patrols, chases, attacks and respects its cooldown",async()
   behavior.update(.1);
   assert.equal(behavior.getSnapshot().state,"chase");
   assert.equal(moved.length,1);
-  actors.enemy1.instance.root.position.set(3.7,1,0);
+  actors.enemy1.instance.physicsRoot.position.x=3.7;
   behavior.update(.1);
   assert.equal(behavior.getSnapshot().state,"attack");
   assert.equal(actors.wreck.instance.hp,85);
