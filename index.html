@@ -682,7 +682,7 @@
         if (currentSnapshot.campaignRewards.claimedMapIds.indexOf(mapId) >= 0) {
           throw new Error('A recompensa escondida deste mapa já foi coletada.');
         }
-        var reward = campaignRewardService.roll(mapId, context);
+        var reward = campaignRewardService.roll(mapId, context || { bodyType: state.bodyType });
         var result = garage.claimCampaignReward(reward);
         saveGarage();
         renderGarage();
