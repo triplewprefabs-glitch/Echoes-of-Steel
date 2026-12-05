@@ -1,0 +1,40 @@
+# Metal Warriors — referências visuais da campanha
+
+Este documento registra as 12 referências visuais fornecidas para orientar a reconstrução dos mapas oficiais da campanha.
+
+## Uso no projeto
+
+- As imagens servem como **referência de composição e layout** para reconstrução de cenários próprios em geometria 3D.
+- O jogo mantém a jogabilidade lateral 2.5D: movimento no plano lateral, com profundidade, volume, colisões, plataformas, paredes, tetos, poços e estruturas tridimensionais.
+- Não usar a imagem integral como um plano de fundo jogável nem converter o mapa em um corredor horizontal genérico.
+- A geometria, colisões, elementos destrutíveis e objetos interativos devem ser definidos como entidades próprias do jogo.
+- Os mapas oficiais da campanha não são criados pelo Editor de Mapas multiplayer.
+- Preservar a ordem de fases abaixo; a numeração 11 e 12 corresponde aos IDs 10222 e 10223 no VGMaps.
+
+## Créditos e fontes
+
+Mapas de *Metal Warriors* para SNES disponibilizados pelo VGMaps. Criador indicado nas páginas: **Spanettone**. As páginas de origem e os arquivos WebP originais são mantidos como referência externa; este documento não declara titularidade sobre essas imagens.
+
+| Fase | Localização | Página de origem |
+|---:|---|---|
+| 01 | Mission One: Rescue On Axis 5 | https://vgmaps.de/maps/view?m=10211 |
+| 02 | Mission Two: Boarding Party | https://vgmaps.de/maps/view?m=10212 |
+| 03 | Mission Three: War On The Rock | https://vgmaps.de/maps/view?m=10213 |
+| 04 | Mission Four: Ship Defense | https://vgmaps.de/maps/view?m=10214 |
+| 05 | Mission Five: Frontal Assault | https://vgmaps.de/maps/view?m=10215 |
+| 06 | Mission Six: Jungle War 1 | https://vgmaps.de/maps/view?m=10216 |
+| 07 | Mission Six: Jungle War 2 | https://vgmaps.de/maps/view?m=10217 |
+| 08 | Mission Six: Jungle War 3 | https://vgmaps.de/maps/view?m=10218 |
+| 09 | Mission Seven: Fire 1 | https://vgmaps.de/maps/view?m=10219 |
+| 10 | Mission Seven: Fire 2 | https://vgmaps.de/maps/view?m=10220 |
+| 11 | Final Mission 1 | https://vgmaps.de/maps/view?m=10222 |
+| 12 | Final Mission 2 | https://vgmaps.de/maps/view?m=10223 |
+
+## Pendências para a implementação
+
+1. Obter e versionar cópias locais das referências em resolução original, respeitando os termos e créditos da fonte.
+2. Fazer leitura visual detalhada de cada mapa e produzir um documento de blocagem por fase.
+3. Criar as definições oficiais de cenário no schema da campanha, incluindo dimensões, colisões, profundidade, destrutibilidade e pontos de spawn/saída.
+4. Validar cada cenário com o gameplay lateral 2.5D e com o Modo Treino preservado e independente.
+
+**Estado:** fontes e sequência registradas; os 12 mapas ainda não foram reconstruídos nem cadastrados como fases jogáveis.
