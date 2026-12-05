@@ -1,0 +1,104 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+function fakeBabylon() {
+  const created = [];
+  class TransformNode {
+    constructor(name) { this.name = name; this.disposed = false; }
+    dispose() { this.disposed = true; }
+  }
+  return {
+    created, TransformNode,
+    MeshBuilder: { CreateBox(name, options) {
+      const mesh = { name, options, position: {}, dispose() { this.disposed = true; } };
+      created.push(mesh); return mesh;
+    } }
+  };
+}
+async function loadRuntime() {
+  const context = { Object, Array, JSON, Error, TypeError, Number, Map, Set, Math };
+  context.window = context;
+  for (const path of ["scene-schema.js", "destruction.js", "scene-builder.js", "damage-router.js", "projectile-impact.js", "runtime.js"]) {
+    const source = await readFile(new URL("../../src/campaign/" + path, import.meta.url), "utf8");
+    vm.runInNewContext(source, context);
+  }
+  return context.MWCampaignRuntime;
+}
+function makeStage(actors = []) {
+  return {
+    version: 1, id: "campaign-01", title: "Campaign stage",
+    mode: "side-2.5d", referenceImage: 1,
+    bounds: { width: 20, height: 10, depth: 6 },
+    spawn: { x: 1, y: 1, z: 0 }, exit: { x: 19, y: 1, z: 0 },
+    geometry: [
+      { id: "wall", kind: "structure", position: { x: 5, y: 2, z: 0 }, size: { width: 1, height: 4, depth: 3 }, collidable: true },
+      { id: "door", kind: "structure", position: { x: 8, y: 2, z: 0 }, size: { width: 1, height: 4, depth: 3 }, collidable: true, destructible: { maxHealth: 30 } }
+    ],
+    actors
+  };
+}
+
+test("campaign runtime loads isolated stage and routes solid projectile hits to destruction", async () => {
+  const Runtime = await loadRuntime();
+  const BABYLON = fakeBabylon();
+  const runtime = Runtime.create({ BABYLON, scene: {} });
+  const loaded = runtime.load(makeStage());
+  assert.equal(runtime.active, true);
+  assert.equal(runtime.stageId, "campaign-01");
+  const door = BABYLON.created[1];
+  const projectile = { disposed: false, dispose() { this.disposed = true; } };
+  const result = runtime.handleProjectileCollision({ mesh: door, damage: 30, source: "player", projectile });
+  assert.equal(result.blocked, true);
+  assert.equal(result.destroyed, true);
+  assert.equal(door.checkCollisions, false);
+  assert.equal(projectile.disposed, true);
+  assert.equal(loaded.stageId, "campaign-01");
+  runtime.dispose();
+  assert.equal(runtime.active, false);
+});
+
+test("campaign runtime delegates enemy and neutral mech creation to actor factory", async () => {
+  const Runtime = await loadRuntime();
+  const BABYLON = fakeBabylon();
+  const created = [];
+  const runtime = Runtime.create({
+    BABYLON, scene: {},
+    actorFactory(descriptor, context) {
+      const actor = { descriptor, parent: context.parent, disposed: false, dispose() { this.disposed = true; } };
+      created.push(actor); return actor;
+    }
+  });
+  runtime.load(makeStage([
+    { id: "enemy-1", kind: "enemy", position: { x: 10, y: 1, z: 0 }, enemyDefinitionId: "grunt" },
+    { id: "abandoned-1", kind: "neutral-mech", position: { x: 12, y: 1, z: 0 }, mechDefinitionId: "biped", pilotable: true }
+  ]));
+  assert.equal(created.length, 2);
+  assert.equal(runtime.actors.length, 2);
+  runtime.dispose();
+  assert.equal(created.every(actor => actor.disposed), true);
+});
+
+test("campaign runtime cleans partial actor creation and requires actor factory", async () => {
+  const Runtime = await loadRuntime();
+  const BABYLON = fakeBabylon();
+  const runtime = Runtime.create({ BABYLON, scene: {} });
+  assert.throws(() => runtime.load(makeStage([
+    { id: "enemy-1", kind: "enemy", position: { x: 2, y: 1, z: 0 }, enemyDefinitionId: "grunt" }
+  ])), /actorFactory/);
+  assert.equal(BABYLON.created.every(mesh => mesh.disposed), true);
+  assert.equal(runtime.active, false);
+});
+
+test("campaign runtime disposes previous stage before loading next", async () => {
+  const Runtime = await loadRuntime();
+  const BABYLON = fakeBabylon();
+  const runtime = Runtime.create({ BABYLON, scene: {} });
+  runtime.load(makeStage());
+  const previous = BABYLON.created.slice();
+  runtime.load({ ...makeStage(), id: "campaign-02" });
+  assert.equal(previous.every(mesh => mesh.disposed), true);
+  assert.equal(runtime.stageId, "campaign-02");
+  runtime.dispose();
+});
