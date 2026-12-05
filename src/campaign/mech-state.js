@@ -6,8 +6,8 @@
       typeof value.mechDefinitionId === 'string' && value.mechDefinitionId.trim() &&
       value.loadout && typeof value.loadout === 'object';
   }
-  function normalize(value) {
-    if (!validMech(value) || (value.version !== 1 && value.version !== 2)) return null;
+  function normalize(value, allowUnversioned) {
+    if (!validMech(value) || (!allowUnversioned && value.version !== 1 && value.version !== 2)) return null;
     var result = {
       version: 2,
       mechDefinitionId: value.mechDefinitionId,
@@ -24,7 +24,7 @@
     options = options || {};
     var storage = options.storage || null;
     var storageKey = options.storageKey || 'metal-warriors.campaign-mech';
-    var original = normalize(options.originalMech);
+    var original = normalize(options.originalMech, true);
     var current = null;
     function persist() {
       if (storage && typeof storage.setItem === 'function') {
