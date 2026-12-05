@@ -17,7 +17,11 @@
 
     function register(stage) {
       schema.validateStage(stage);
+      if (stages.size >= 12) throw new RangeError('Campaign supports exactly 12 reference-image slots');
       if (stages.has(stage.id)) throw new Error('Campaign stage already registered: ' + stage.id);
+      if (Array.from(stages.values()).some(function (existing) {
+        return existing.referenceImage === stage.referenceImage;
+      })) throw new Error('Campaign reference image already assigned: ' + stage.referenceImage);
       var copy = JSON.parse(JSON.stringify(stage));
       stages.set(copy.id, deepFreeze(copy));
       return get(copy.id);
