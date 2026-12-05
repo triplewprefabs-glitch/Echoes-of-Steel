@@ -17,6 +17,25 @@
     return calibration.point(pixel.x, pixel.y, z);
   }
 
+  function convertActors(actors, calibration, options) {
+    if (!Array.isArray(actors)) throw new TypeError('Stage actors must be an array');
+    return actors.map(function (actor, index) {
+      if (!actor || typeof actor !== 'object') throw new TypeError('Actor ' + (index + 1) + ' must be an object');
+      var position = actor.pixel
+        ? pixelPoint(calibration, actor.pixel, options.imageWidth, options.imageHeight,
+          'Actor ' + (index + 1), actor.z == null ? 0 : actor.z)
+        : actor.position;
+      var converted = Object.assign({}, actor, {
+        id: actor.id || 'stage-' + String(options.referenceImage).padStart(2, '0') +
+          '-actor-' + String(index + 1).padStart(2, '0'),
+        position: position
+      });
+      delete converted.pixel;
+      delete converted.z;
+      return converted;
+    });
+  }
+
   function createStage(options) {
     options = options || {};
     var schema = options.schema || root.MWCampaignSceneSchema;
@@ -60,7 +79,7 @@
       spawn: spawn,
       exit: exit,
       geometry: geometry,
-      actors: Array.isArray(options.actors) ? options.actors : []
+      actors: convertActors(options.actors || [], calibration, options)
     };
     schema.validateStage(stage);
     return schema.createStage(stage);
