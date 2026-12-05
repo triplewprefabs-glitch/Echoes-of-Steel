@@ -61,3 +61,10 @@ Este primeiro incremento é um construtor de geometria modular/graybox, não a r
 A geometria pode declarar opcionalmente `destructible: { maxHealth }`. Essa propriedade só é válida em objetos sólidos (`collidable: true`) que não sejam decoração. Portanto, a colisão e a destrutibilidade são conceitos separados: uma estrutura sólida sem esse campo continua indestrutível; uma estrutura com esse campo bloqueia a passagem enquanto tiver vida.
 
 O módulo `src/campaign/destruction.js` controla vida, dano e reparo de uma estrutura. Ao chegar a zero, desativa a colisão e oculta/desabilita o mesh, permitindo a passagem. O construtor registra essas estruturas em `built.destructibles` e pode emitir o callback `onStructureDestroyed`. O dano ainda precisa ser conectado às armas e ao sistema de combate da campanha; esta etapa fornece o contrato e o comportamento isolado, não declara que o combate já esteja integrado.
+
+
+## Encaminhamento de impactos das armas (ponte da campanha)
+
+O módulo `src/campaign/damage-router.js` recebe o mesh atingido pelo sistema de colisão do projétil e só encaminha dano quando os metadados identificam simultaneamente a fase ativa e uma estrutura marcada como destrutível. O dano é aplicado ao controlador correspondente ao ID exato da estrutura.
+
+Impactos sem metadados de campanha, em meshes indestrutíveis, pertencentes a outra fase ou em uma fase já encerrada são ignorados. Isso mantém o Modo Treino fora do caminho de dano da campanha. O módulo não cria projéteis nem detecta colisões sozinho: o runtime de combate da campanha deverá chamar `applyImpact({ mesh, damage, source })` somente depois de confirmar o impacto físico.
