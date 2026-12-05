@@ -94,7 +94,7 @@ O protótipo continua abrindo diretamente no **Modo Treino**. A pista, os seleto
 
 Os testes unitários ficam em `tests/domain/` e cobrem compatibilidade, identidade de peças, inventário, remoção, duplicação de IDs, troca atômica de chassis, geração do mech inicial e reserva dos sete espaços. Os testes de navegador também verificam que o Modo Treino permanece disponível.
 
-A garagem ainda não está conectada à seleção visual dos sete mechs nem ao reconstrutor 3D. Também não há persistência local/online, raridade balanceada ou interface visual do inventário. A proteção contra apostas já está no domínio local; a validação autoritativa no servidor multiplayer ainda deverá ser implementada quando o backend de apostas existir. Essa separação é intencional: primeiro validamos as regras sem risco de quebrar física, armas ou modelos.
+A seleção dos slots adicionais, a reconstrução do mech 3D e a interface visual do inventário já estão conectadas. Ainda não há persistência local/online, raridade balanceada, recompensas de campanha ou backend de apostas. A proteção do slot inicial existe no domínio local; a validação autoritativa de transferências deverá ser implementada no servidor quando o multiplayer existir.
 
 
 ## Inventário visual e montagem por instância
