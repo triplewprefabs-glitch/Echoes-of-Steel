@@ -136,3 +136,10 @@ O módulo `src/campaign/gameplay-adapter.js` adiciona uma camada de jogabilidade
 - Câmera e animações podem ser ligadas por callbacks próprios, sem depender do loop de animação do treino.
 
 O módulo já é carregado pelo `index.html`, mas ainda é uma API de sessão: a inicialização de uma fase oficial precisa fornecer cena, spawn, fábrica de atores, definição do mech original, resolução de atributos/armas e runtime ativo. Ainda não existe o fluxo de seleção/início da campanha que crie esses objetos e chame `MWCampaignGameplay.create`; portanto, a pilotagem ainda não está disponível no menu/jogo em execução. O Editor multiplayer e o Modo Treino permanecem separados.
+
+
+## Sessão de campanha
+
+O módulo `src/campaign/session.js` reúne o schema, runtime de cenário, fábrica de atores, estado do mech e gameplay em uma única API `MWCampaignSession.create(...)`. Ele recebe uma fase validada, a cena Babylon, a definição do mech original, adaptadores de estatísticas e os callbacks de criação de inimigos/objetos. A sessão oferece `update(dt)`, `setEnabled(bool)`, `saveForNextStage()`, `completeStage()` e `dispose()`.
+
+A sessão já está carregada pelo HTML modular. Ela não é iniciada automaticamente: o futuro fluxo de campanha deve chamar `MWCampaignSession.create` ao entrar em uma fase e encaminhar o delta de tempo do loop da campanha para `session.update(dt)`. Isso evita interceptar ou substituir o loop do Modo Treino. A seleção de fases e os mapas oficiais ainda precisam ser ligados a essa API.
