@@ -203,6 +203,29 @@ test("enemy behavior patrols, chases, attacks and respects its cooldown",async()
   behavior.dispose();
   gameplay.dispose();
 });
+test("enemy behavior fires its configured weapon from the supplied muzzle adapter",async()=>{
+  const ctx=await load(),{gameplay,actors,scene}=setup(ctx);
+  gameplay.controller.enterMech("wreck");
+  const enemy=actors.enemy1;
+  enemy.enemyDefinition={weapons:{right:{speed:10,damage:17,cooldown:0.4}}};
+  enemy.instance.campaignEnemyDefinition=enemy.enemyDefinition;
+  enemy.instance.campaignWeaponCallbacks={
+    getMuzzlePosition(){return {x:2,y:1,z:0};}
+  };
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:6,attackRange:3,attackCooldown:0.1,damage:1,chaseSpeed:2,weaponSide:"right"
+  },{moveToward(){}});
+  behavior.update(0.1);
+  assert.equal(behavior.getSnapshot().state,"attack");
+  scene.pickWithRay=(_ray,predicate)=>{
+    const target=actors.wreck.instance.physicsRoot;
+    return predicate(target)?{hit:true,pickedMesh:target,distance:0.1}:{hit:false};
+  };
+  gameplay.update(0.1);
+  assert.equal(actors.wreck.instance.hp,83);
+  behavior.dispose();
+  gameplay.dispose();
+});
 test("campaign elevator carries a grounded mech upward",async()=>{
   const ctx=await load();
   const campaignRuntime={update(){return [{
