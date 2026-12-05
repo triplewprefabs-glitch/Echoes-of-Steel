@@ -56,6 +56,14 @@ const calibrated = await MWCampaignReferenceCatalog.loadAndCalibrate(1, {
 
 O carregamento remoto depende de conexão com VGMaps e pode falhar se o host estiver indisponível ou bloquear a requisição. A imagem é usada para inspeção/referência; não é aplicada como plano de fundo jogável nem usada para extrair pixels por canvas. O cenário continua sendo construído com geometria 3D própria. As dimensões de mundo do exemplo são ilustrativas e não representam escala aprovada da fase.
 
+## Ferramenta de calibração visual
+
+Foi adicionado `src/campaign/reference-calibration-tool.js`, acessível pelo menu **Campanha → Ferramenta de calibração dos mapas**. A ferramenta permite escolher uma das 12 referências, carregar a imagem original, arrastar retângulos sobre regiões e classificar cada seleção como plataforma, parede, teto, estrutura ou hazard.
+
+Cada seleção registra coordenadas e dimensões em pixels da imagem original. Ao informar largura e altura do cenário em unidades de mundo, a ferramenta converte os retângulos usando `MWCampaignReferenceLayout` e gera JSON compatível com `MWCampaignSceneSchema`, incluindo profundidade, material opcional, colisão e vida de estruturas destrutíveis. Há ações para remover uma região, desfazer a última, limpar seleções e copiar o JSON.
+
+A ferramenta não presume a escala de nenhuma fase: os campos de dimensões do mundo começam vazios e precisam ser definidos após medição. A imagem remota é exibida em canvas, mas não há leitura de pixels nem exportação de textura; o resultado é geometria independente.
+
 ## Pendências para a implementação
 
 1. Os 12 links diretos para os WebP originais foram identificados e abertos no VGMaps. Ainda falta copiar e versionar os binários no repositório: o ambiente de execução desta etapa não conseguiu resolver o domínio `vgmaps.de` para download direto. Os tamanhos da tabela são os informados nas páginas, não medições locais.
@@ -63,4 +71,4 @@ O carregamento remoto depende de conexão com VGMaps e pode falhar se o host est
 3. Criar as definições oficiais de cenário no schema da campanha, incluindo dimensões, colisões, profundidade, destrutibilidade e pontos de spawn/saída.
 4. Validar cada cenário com o gameplay lateral 2.5D e com o Modo Treino preservado e independente.
 
-**Estado:** as 12 referências e o catálogo remoto estão registrados; os binários não estão armazenados no repositório. O carregamento remoto e a leitura de dimensões estão implementados, mas dependem de conexão com VGMaps. Os mapas ainda não foram reconstruídos nem cadastrados como fases jogáveis.
+**Estado:** as 12 referências, o catálogo remoto e a ferramenta visual de calibração estão registrados. Os binários não estão armazenados no repositório. O carregamento depende de conexão com VGMaps; os mapas ainda não foram reconstruídos nem cadastrados como fases jogáveis.
