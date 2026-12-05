@@ -178,4 +178,8 @@ A exportação exige dimensões de mundo preenchidas manualmente. Não há escal
 
 **Como abrir:** menu principal → **Campanha** → **Ferramenta de calibração dos mapas**.
 
+### Rascunhos persistentes por fase
+
+A ferramenta salva automaticamente as regiões marcadas e os parâmetros de calibração no armazenamento local do navegador, usando uma chave própria e separando os dados por índice de fase. Ao reabrir a ferramenta ou retornar a uma fase, as marcações são restauradas. Assim, a calibração pode ser feita em várias sessões sem criar arquivos locais nem alterar o slot/garagem do jogador. Os dados continuam sendo rascunhos de edição: ainda precisam de revisão antes de integrar a geometria ao catálogo jogável.
+
 **Estado:** infraestrutura de conversão, rotação e marcação visual implementada; nenhum mapa foi gerado a partir de coordenadas fictícias. O carregamento remoto das referências está disponível, mas as regiões da fase 1 ainda precisam ser medidas e exportadas com a ferramenta antes da primeira blocagem.
