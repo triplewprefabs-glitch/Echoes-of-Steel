@@ -36,6 +36,14 @@
     })) throw new TypeError(label + '.size must contain positive width, height and depth');
     if (typeof item.collidable !== 'boolean') throw new TypeError(label + '.collidable must be boolean');
     if (item.materialId != null) requireText(item.materialId, label + '.materialId');
+    if (item.destructible != null) {
+      if (!item.collidable) throw new TypeError(label + ' destructible geometry must be collidable');
+      if (item.kind === 'decoration') throw new TypeError(label + ' decoration cannot be destructible');
+      if (!item.destructible || typeof item.destructible !== 'object' ||
+          !isFiniteNumber(item.destructible.maxHealth) || item.destructible.maxHealth <= 0) {
+        throw new TypeError(label + '.destructible.maxHealth must be a positive number');
+      }
+    }
     if (item.prefabId != null) requireText(item.prefabId, label + '.prefabId');
     if (item.kind === 'decoration' && item.collidable) {
       throw new TypeError(label + ' decoration cannot be collidable; use structure or hazard');
