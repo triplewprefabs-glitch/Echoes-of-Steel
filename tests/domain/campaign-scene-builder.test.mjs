@@ -109,3 +109,41 @@ test("scene builder applies authored geometry rotations", async () => {
   assert.equal(BABYLON.created[0].rotation.z, 0.3);
   built.dispose();
 });
+
+
+test("scene builder moves collidable elevators between authored vertical endpoints", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const input = stage();
+  input.geometry.push({
+    id: "lift-01", kind: "elevator",
+    position: { x: 6, y: 1, z: 0 },
+    size: { width: 3, height: 0.4, depth: 3 },
+    collidable: true,
+    elevator: { travelY: 1, speed: 2 }
+  });
+  const built = Builder.create({ BABYLON, scene: {} }).build(input);
+  const lift = BABYLON.created[3];
+  assert.equal(lift.checkCollisions, true);
+  assert.equal(lift.metadata.elevator, true);
+  let delta = built.update(0.25);
+  assert.equal(lift.position.y, 1.5);
+  assert.equal(delta[0].previousY, 1);
+  assert.equal(delta[0].deltaY, 0.5);
+  built.update(0.25);
+  assert.equal(lift.position.y, 2);
+  built.update(0.25);
+  assert.equal(lift.position.y, 1.5);
+  built.update(0.25);
+  assert.equal(lift.position.y, 1);
+  assert.throws(() => {
+    const invalid = stage();
+    invalid.geometry.push({
+      id: "bad-lift", kind: "elevator", position: { x: 1, y: 1, z: 0 },
+      size: { width: 2, height: 0.4, depth: 2 }, collidable: true,
+      elevator: { travelY: 0, speed: 1 }
+    });
+    Builder.create({ BABYLON: fakeBabylon(), scene: {} }).build(invalid);
+  }, /elevator/);
+  built.dispose();
+});
