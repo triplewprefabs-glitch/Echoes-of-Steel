@@ -389,7 +389,7 @@
           <label class="field-label">Equipe (Aliado=Vermelho, Inimigo=Azul, Neutro=Cinza)</label>
           <div class="team-grid">
             <button class="team-choice active" data-team="ally" style="border-color:#ef4444;">Aliado (Vermelho)</button>
-            <button class="team-choice" data-team="enemy" style="border-color:#3b82f6;">Inimigo (Azul)</button>
+            <button class="team-choice" data-team="enemy" style="border-color:#10264d;">Inimigo (Azul-marinho)</button>
             <button class="team-choice" data-team="neutral" style="border-color:#64748b;">Neutro (Cinza)</button>
           </div>
         </div>
@@ -421,7 +421,7 @@
         </div>
 
         <div id="box-drill" class="hidden">
-          <label class="field-label" style="color:#fcd34d;">Armamento Inferior / Broca (Mech Aéreo — 100 Dano)</label>
+          <label class="field-label" style="color:#fcd34d;">Armamento Inferior / Broca (Mech Aéreo — 150 Dano)</label>
           <select id="sel-drill" class="field-select"></select>
         </div>
 
@@ -468,66 +468,7 @@
     <div id="toast-banner" class="panel toast hidden"></div>
   </div>
 
-  <script>
-    (function loadBabylonWithFastFallback() {
-      var SOURCES = [
-        'https://cdn.babylonjs.com/babylon.js',
-        'https://unpkg.com/babylonjs@7.32.0/babylon.js'
-      ];
-      var idx = 0;
-      var finished = false;
-
-      function finishWithBabylon() {
-        if (finished) return;
-        finished = true;
-        window.dispatchEvent(new Event('engine-start-babylon'));
-      }
-
-      function finishWith2D(reason) {
-        if (finished) return;
-        finished = true;
-        window.__RECORD_ERROR__('Renderizador', reason + ' — Modo 2D ativado automaticamente.');
-        window.dispatchEvent(new Event('engine-start-2d'));
-      }
-
-      var hardTimeout = setTimeout(function () {
-        if (window.BABYLON && typeof window.BABYLON.Engine === 'function') {
-          finishWithBabylon();
-        } else {
-          finishWith2D('Tempo limite de rede ao carregar Babylon.js');
-        }
-      }, 3200);
-
-      function trySource() {
-        if (finished) return;
-        if (window.BABYLON && typeof window.BABYLON.Engine === 'function') {
-          clearTimeout(hardTimeout);
-          finishWithBabylon();
-          return;
-        }
-        if (idx >= SOURCES.length) {
-          clearTimeout(hardTimeout);
-          finishWith2D('CDNs do Babylon.js inacessíveis ou bloqueados');
-          return;
-        }
-        var s = document.createElement('script');
-        s.src = SOURCES[idx++];
-        s.async = true;
-        s.onload = function () {
-          if (window.BABYLON && typeof window.BABYLON.Engine === 'function') {
-            clearTimeout(hardTimeout);
-            finishWithBabylon();
-          } else {
-            trySource();
-          }
-        };
-        s.onerror = trySource;
-        document.head.appendChild(s);
-      }
-
-      trySource();
-    })();
-  </script>
+  <script type="module" src="./src/core/engine-loader.js"></script>
 
   <script>
     (function runGame() {
@@ -537,7 +478,7 @@
 
       var TEAM_COLORS = {
         ally:    { accent: '#ef4444', glow: '#f87171', label: 'Aliado', css: '#ef4444', staticCol: '#fca5a5' },
-        enemy:   { accent: '#2563eb', glow: '#60a5fa', label: 'Inimigo', css: '#2563eb', staticCol: '#93c5fd' },
+        enemy:   { accent: '#10264d', glow: '#3b82f6', label: 'Inimigo', css: '#10264d', staticCol: '#93c5fd' },
         neutral: { accent: '#64748b', glow: '#94a3b8', label: 'Neutro', css: '#64748b', staticCol: '#cbd5e1' }
       };
 
@@ -563,7 +504,7 @@
           { id: 'repetidora_pulso', name: 'Repetidora de Pulso', stage: 3, rate: 0.22, dmg: 6.5, speed: 20, spread: 0.04, pellets: 2, life: 1.35, color: '#c084fc' }
         ],
         leftArms: [
-          { id: 'sabre_plasma', name: 'Lâmina Ascendente de Plasma', stage: 1, cooldown: 0.95, dmg: 'Alto (85)', trade: 'Golpe de Baixo p/ Cima · Rastro', desc: 'Aplica golpe ascendente com rastro luminoso e alto dano, adaptado para bípede, aranha e tanque.' },
+          { id: 'sabre_plasma', name: 'Lâmina Ascendente de Plasma', stage: 1, cooldown: 0.95, dmg: 'Alto (85)', trade: 'Golpe ascendente · Muitas faíscas', desc: 'Golpe ascendente sem rastro visual; libera uma chuva intensa de faíscas ao acertar o alvo.' },
           { id: 'serra_circular_braco', name: 'Serra Circular (Braço Esquerdo)', stage: 1, cooldown: 1.05, dmg: 'Alto (92)', trade: 'Corte Descendente · Faíscas', desc: 'Motosserra/serra circular acoplada em golpe cortante descendente pesado com faíscas e alto dano.' },
           { id: 'clone_holografico', name: 'Arma de Clone Holográfico', stage: 1, cooldown: 8.5, dmg: '0 Dano (Distração)', trade: '5s · Atira · Estática em Tiros', desc: 'Gera clone holográfico semitransparente igual ao mech que atira com som e distrai IA comum por 5s.' },
           { id: 'arpao_tracao', name: 'Arpão de Tração (Verlet)', stage: 1, cooldown: 1.15, dmg: 'Tração Tática', trade: 'Corda Verlet · Sobe Bordas · Escala', desc: 'Dispara arpão com corda física Verlet, puxa na velocidade de andar e adapta por chassi, bordas e paredes.' },
@@ -668,8 +609,8 @@
         maxBipedFlightFuel: 10.0,
         bipedFlying: false,
         isPilotFlying: false,
-        jetpackFuel: 6.0,
-        maxJetpackFuel: 6.0,
+        jetpackFuel: 999999,
+        maxJetpackFuel: 999999,
         isJetFlying: false,
         savedMechLoadout: null,
         abandonedMech: null,
@@ -702,6 +643,7 @@
       var droppedArms = [];
       var targets = [];
       var meleeSwings = [];
+      var leftArmAction = null;
       var holograms = [];
       var grappleState = null;
       var rocketFistState = null;
@@ -722,11 +664,11 @@
       var playerPivots = {};
       var playerVel = { x: 0, y: 0 };
       var playerPos = { x: -4.0, y: 0.2, z: 0 };
-      state.playerMechVisualHeight = 2.2;
       var ctx2D = null;
       var slideSoundCooldown = 0;
       var screamCooldown = 0;
 
+      var TANK_REFERENCE_HEIGHT = 3.04;
       var SPIDER_HALF_HEIGHT = 0.56;
       var SPIDER_BODY_OFFSET_Y = 0.34;
       var SPIDER_WALL_CLEARANCE = 0.56;
@@ -1004,27 +946,27 @@
         depthLayers.length = 0;
 
         var floorMain = { minX: -22, maxX: 150, minY: -2.4, maxY: 0, minZ: -8.0, maxZ: 8.0, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false };
-        var plat1 = { minX: -3.6, maxX: 2.6, minY: 3.05, maxY: 3.50, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var plat2 = { minX: 1.6, maxX: 7.2, minY: 6.55, maxY: 7.00, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var platUpper = { minX: -1.5, maxX: 5.5, minY: 10.05, maxY: 10.50, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var plat3 = { minX: 10.6, maxX: 16.4, minY: 3.05, maxY: 3.50, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        var plat4 = { minX: 11.4, maxX: 15.8, minY: 6.55, maxY: 7.00, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
-        colliders.push(floorMain, plat1, plat2, platUpper, plat3, plat4);
-        platformZones.push(plat1, plat2, platUpper, plat3, plat4);
+        // Alturas do cenário expressas em múltiplos da altura do mech-tanque (3,04 unidades).
+        var plat1 = { minX: -3.6, maxX: 2.6, minY: TANK_REFERENCE_HEIGHT * 0.8223684, maxY: TANK_REFERENCE_HEIGHT * 0.9703947, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
+        // plat2 removida para garantir folga vertical suficiente entre níveis.
+        var platUpper = { minX: -1.5, maxX: 5.5, minY: TANK_REFERENCE_HEIGHT * 2.5, maxY: TANK_REFERENCE_HEIGHT * 2.6480263, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
+        var plat3 = { minX: 10.6, maxX: 16.4, minY: TANK_REFERENCE_HEIGHT * 1.0855263, maxY: TANK_REFERENCE_HEIGHT * 1.2335526, minZ: -5.25, maxZ: 5.25, isSolidBox: true, isWall: false, isCeiling: false, isDoor: false, isPlatform: true };
+        // plat4 removida: estava próxima demais da plat3 no eixo Y.
+        colliders.push(floorMain, plat1, platUpper, plat3);
+        platformZones.push(plat1, platUpper, plat3);
 
-        var wallUpper = { minX: 7.92, maxX: 8.28, minY: 3.05, maxY: 14.40, minZ: -5.5, maxZ: 5.5, isSolidBox: true, isWall: true, isCeiling: false, isDoor: false };
-        var ceil = { minX: 7.8, maxX: 16.5, minY: 13.70, maxY: 14.40, minZ: -5.5, maxZ: 5.5, isSolidBox: true, isWall: false, isCeiling: true, isDoor: false };
-        colliders.push(ceil); // divisória alta removida da colisão no corredor principal.
-        // divisória removida das superfícies escaláveis.
+        // Parede sólida antiga em X≈8 removida: bloqueava a rota principal sem abertura visível.
+        var ceil = { minX: 7.8, maxX: 16.5, minY: TANK_REFERENCE_HEIGHT * 3.5197368, maxY: TANK_REFERENCE_HEIGHT * 3.75, minZ: -5.5, maxZ: 5.5, isSolidBox: true, isWall: false, isCeiling: true, isDoor: false };
+        colliders.push(ceil);
         ceilingZones.push(ceil);
 
         var midOverheadWall = {
-          minX: 16.60, maxX: 16.88, minY: 3.05, maxY: 14.40,
+          minX: 16.60, maxX: 16.88, minY: TANK_REFERENCE_HEIGHT * 1.0197368, maxY: TANK_REFERENCE_HEIGHT * 3.75,
           minZ: -0.575, maxZ: 0.575,
           isSolidBox: true, isWall: true, isCeiling: false, isDoor: false, isOverheadWall: true
         };
         var midSideNorth = {
-          minX: 16.60, maxX: 16.88, minY: 0, maxY: 14.40,
+          minX: 16.60, maxX: 16.88, minY: 0, maxY: 11.40,
           minZ: 0.575, maxZ: 5.5,
           isSolidBox: false, isDecorativeFrame: true, isWall: false, isCeiling: false, isDoor: false
         };
@@ -1347,8 +1289,8 @@
         bloodPools.push({ mesh: mesh, x: x, y: surfY, vy: 0, grounded: true, life: 18 });
       }
 
-      function spawnHitSparks(x, y, z, nx, ny, colorHex) {
-        var count = 8;
+      function spawnHitSparks(x, y, z, nx, ny, colorHex, countOverride) {
+        var count = countOverride || 8;
         for (var i = 0; i < count; i++) {
           var spreadAng = (Math.random() - 0.5) * Math.PI * 0.95;
           var baseAng = (nx !== 0 || ny !== 0) ? Math.atan2(ny, nx) : (Math.random() * Math.PI * 2);
@@ -1422,55 +1364,46 @@
       }
 
       function spawnHologramClone() {
-        var tc = TEAM_COLORS[state.team] || TEAM_COLORS.ally;
-        var grp = null;
-        var armPivot = null;
-        var staticOverlay = null;
-        if (scene && B && mats) {
-          grp = new B.TransformNode('holo_' + Math.random(), scene);
-          grp.position.set(playerPos.x, playerPos.y, 0);
-          grp.rotation.y = state.facing >= 0 ? 0 : Math.PI;
-
-          var bodyM = B.MeshBuilder.CreateBox('hb', { width: 0.42, height: 0.65, depth: 0.44 }, scene);
-          bodyM.material = createSimpleColorMat('hbm', tc.glow, 0.36, tc.accent);
-          bodyM.position.y = 0.65;
-          bodyM.parent = grp;
-
-          var headM = B.MeshBuilder.CreateBox('hh', { width: 0.24, height: 0.22, depth: 0.24 }, scene);
-          headM.material = createSimpleColorMat('hhm', tc.glow, 0.42, tc.glow);
-          headM.position.set(0.04, 1.08, 0);
-          headM.parent = grp;
-
-          armPivot = new B.TransformNode('ha_piv', scene);
-          armPivot.position.set(0.08, 0.76, 0.26);
-          armPivot.parent = grp;
-
-          var gunM = B.MeshBuilder.CreateBox('hg', { width: 0.44, height: 0.12, depth: 0.12 }, scene);
-          gunM.material = createSimpleColorMat('hgm', '#93c5fd', 0.45, tc.glow);
-          gunM.position.x = 0.22;
-          gunM.parent = armPivot;
-
-          staticOverlay = B.MeshBuilder.CreateBox('hs', { width: 0.56, height: 1.25, depth: 0.56 }, scene);
-          staticOverlay.material = createSimpleColorMat('hsm', tc.staticCol || '#93c5fd', 0.08, tc.glow);
-          staticOverlay.position.y = 0.62;
-          staticOverlay.setEnabled(false);
-          staticOverlay.parent = grp;
+        var grp = null, cloneMuzzle = null, cloneSpin = null, cloneArmR = null, cloneArmL = null;
+        if (scene && B && playerGroup) {
+          // Replica cada nó separadamente para incluir subárvores e meshes
+          // que TransformNode.clone() não propaga de forma consistente.
+          grp = new B.TransformNode('holo_clone_' + Math.random(), scene);
+          grp.position.copyFrom(playerGroup.position);
+          grp.position.x += state.facing * 1.35;
+          grp.rotation.copyFrom(playerGroup.rotation);
+          grp.scaling.copyFrom(playerGroup.scaling);
+          var nodeMap = new Map(); nodeMap.set(playerGroup, grp);
+          playerGroup.getDescendants(false).forEach(function(src) {
+            if (!src || !src.clone || src === playerShieldMesh || src.name === 'pShield' || /shield/i.test(src.name || '')) return;
+            var parentCopy = nodeMap.get(src.parent) || grp;
+            var cp = src.clone('holo_' + src.name + '_' + Math.random(), parentCopy, true);
+            if (!cp) return;
+            nodeMap.set(src, cp);
+            if (src.position && cp.position) cp.position.copyFrom(src.position);
+            if (src.rotation && cp.rotation) cp.rotation.copyFrom(src.rotation);
+            if (src.scaling && cp.scaling) cp.scaling.copyFrom(src.scaling);
+            if (cp.setEnabled) cp.setEnabled(true);
+            if (cp.visibility !== undefined) cp.visibility = 1;
+            if (cp.isVisible !== undefined) cp.isVisible = true;
+            if (cp.hasVertexAlpha !== undefined) cp.hasVertexAlpha = false;
+            // Compartilha o material original: o clone mantém exatamente as cores,
+            // texturas e acabamentos do mech que o criou, sem heurísticas de tint.
+            if (src.material) cp.material = src.material;
+            if (cp.isPickable !== undefined) cp.isPickable = false;
+            if (cp.checkCollisions !== undefined) cp.checkCollisions = false;
+            if (src.name === 'armR_muzzle' || src.name === 'pilot_muzzle') cloneMuzzle = cp;
+            if (src === playerPivots.armR) cloneArmR = cp;
+            if (src === playerPivots.armL) cloneArmL = cp;
+            if (src === playerBodySpinGroup || src.name === 'playerSpin') cloneSpin = cp;
+          });
+          grp.setEnabled(true); grp.computeWorldMatrix(true);
+          if (cloneMuzzle) cloneMuzzle.computeWorldMatrix(true);
         }
-        holograms.push({
-          grp: grp,
-          armPivot: armPivot,
-          staticOverlay: staticOverlay,
-          x: playerPos.x,
-          y: playerPos.y,
-          facing: state.facing,
-          life: 5.0,
-          fireTimer: 0.25,
-          staticTimer: 0
-        });
-        playSynth('hologram_spawn');
-        toast('Clone holográfico ativado por 5s!');
+        holograms.push({ grp:grp, spinNode:cloneSpin, muzzleNode:cloneMuzzle, armR:cloneArmR, armL:cloneArmL,
+          x:playerPos.x + state.facing * 1.35, y:playerPos.y, facing:state.facing, life:5.0, fireTimer:0.25 });
+        playSynth('hologram_spawn'); toast('Clone do mech ativado por 5s!');
       }
-
       function spawnReflectorVortex(x, y, vx, vy) {
         var grp = null;
         var core = null;
@@ -1731,30 +1664,47 @@
       }
 
       function startGrappleArm() {
-        var muzzle = getMuzzleAndAimWorld(true);
-        var ang = Math.atan2(muzzle.dirY, muzzle.dirX);
-        var nodes = [];
-        for (var i = 0; i < 8; i++) {
-          nodes.push({ x: muzzle.x, y: muzzle.y, oldX: muzzle.x, oldY: muzzle.y });
+        // Localiza a face inferior do primeiro bloco sólido acima do mech.
+        // Plataformas e teto usam a mesma geometria de colisão do cenário.
+        var unitHeight = state.bodyType === 'pilot' ? 0.62 :
+          (state.bodyType === 'tank' ? TANK_REFERENCE_HEIGHT :
+          (state.bodyType === 'spider' ? SPIDER_HALF_HEIGHT * 2 : 2.16));
+        var hookY = playerPos.y + Math.min(unitHeight, state.bodyType === 'spider' ? 1.1 : 1.7);
+        var halfWidth = state.bodyType === 'tank' ? 1.35 : (state.bodyType === 'spider' ? 0.68 : 0.72);
+        var best = null, bestY = Infinity;
+        for (var i = 0; i < colliders.length; i++) {
+          var c = colliders[i];
+          if (!c || !c.isSolidBox || c.isWall || c.isDoor || isDoorPassable(c)) continue;
+          if (c.minY <= hookY + 0.08 || c.minY - hookY > 14.0) continue;
+          if (playerPos.x + halfWidth < c.minX || playerPos.x - halfWidth > c.maxX) continue;
+          if (c.minY < bestY) { best = c; bestY = c.minY; }
         }
+        if (!best) {
+          state.leftCooldownTimer = 1.2;
+          toast('Arpão: não há teto ou plataforma acima do mech.');
+          return;
+        }
+        var hookX = Math.max(best.minX + 0.12, Math.min(best.maxX - 0.12, playerPos.x));
+        var hookAnchorY = best.minY - 0.06;
+        var nodes = [];
+        for (var n = 0; n < 8; n++) nodes.push({ x: hookX, y: hookAnchorY, oldX: hookX, oldY: hookAnchorY });
         grappleState = {
-          phase: 'shooting',
-          x: muzzle.x,
-          y: muzzle.y,
-          vx: Math.cos(ang) * 20.0,
-          vy: Math.sin(ang) * 20.0,
-          maxDist: 7.5,
-          nodes: nodes,
-          anchorType: null,
-          anchorCol: null,
-          anchorSide: 0,
-          whipTimer: 0,
-          lineMesh: createGrappleLineMesh(nodes)
+          phase: 'pulling', x: hookX, y: hookAnchorY,
+          startX: playerPos.x, startY: playerPos.y, vx: 0, vy: 0,
+          maxDist: 14.0, velvet: true, activeTimer: 10.0, swayTime: 0,
+          anchorX: hookX, anchorY: hookAnchorY, anchorCol: best, anchorSide: 0,
+          originalFacing: state.facing, unitHeight: unitHeight,
+          nodes: nodes, whipTimer: 0, lineMesh: createGrappleLineMesh(nodes)
         };
+        playerVel.x = 0;
+        playerVel.y = 0;
+        state.onGround = false;
         playSynth('grapple_shoot');
+        playSynth('grapple_latch');
+        toast('Arpão preso! O mech está subindo; acione novamente para soltar.');
       }
 
-      function cancelGrappleArm(retractWhip) {
+            function cancelGrappleArm(retractWhip) {
         if (!grappleState) return;
         if (retractWhip && grappleState.nodes && grappleState.nodes.length) {
           grappleState.phase = 'retracting';
@@ -1810,6 +1760,7 @@
           hp: 25,
           dmg: 78,
           controlled: true,
+          launchFacing: state.facing >= 0 ? 1 : -1,
           life: 4.5
         };
         playSynth('rocket');
@@ -2270,6 +2221,8 @@
           kind: opts.kind || 'bullet',
           fromEnemy: !!opts.fromEnemy,
           fromHologram: !!opts.fromHologram,
+          ignoreCollision: !!(opts.ignoreCollision || opts.fromHologram),
+          noRicochet: !!opts.noRicochet,
           graceTimer: opts.graceTimer || 0,
           color: opts.color || '#38bdf8',
           life: opts.life || 1.6,
@@ -2443,6 +2396,7 @@
             bounces: 0,
             kind: 'laser',
             fromEnemy: false,
+            noRicochet: state.bodyType === 'spider',
             color: color,
             life: life
           });
@@ -2451,25 +2405,25 @@
       }
 
       function fireLeftOrDrill() {
-        if (!canCurrentUnitAttack()) return;
+        if (!canCurrentUnitAttack() || leftArmAction) return;
 
         if (state.bodyType === 'flyer') {
           if (state.drillCooldownTimer > 0 || state.drillActiveTimer > 0) return;
           var dSpec = CATALOG.drills.find(function (d) { return d.id === state.drillId; }) || CATALOG.drills[0];
-          state.drillActiveTimer = 0.52;
-          state.drillCooldownTimer = 1.25;
+          state.drillActiveTimer = 0.78;
+          state.drillCooldownTimer = 1.45;
           state.drillHitIds = [];
           if (dSpec.id === 'under_claw') {
             state.underClawGrabTimer = 0.42;
             state.underClawGrabTargetIdx = -1;
-            playerVel.y = -11.5;
-            playerVel.x = state.facing * 4.5;
+            playerVel.y = -22.0;
+            playerVel.x = 0;
           } else {
-            playerVel.y = -dSpec.diveSpeed;
-            playerVel.x = state.facing * 7.8;
+            playerVel.y = -Math.max(22.0, dSpec.diveSpeed);
+            playerVel.x = 0;
           }
           playSynth('drill_dive');
-          toast('Ataque com ' + dSpec.name + ' (100 Dano)!');
+          toast('Mergulho vertical com ' + dSpec.name + ' (150 Dano)!');
           return;
         }
 
@@ -2487,46 +2441,15 @@
         if (lSpec.id === 'sabre_plasma') {
           if (state.leftCooldownTimer > 0) return;
           state.leftCooldownTimer = lSpec.cooldown;
-          var slashRadius = state.bodyType === 'tank' ? 1.55 : (state.bodyType === 'spider' ? 1.25 : 1.35);
-          spawnMeleeSwing(originX + Math.cos(baseAngle) * 0.45, originY + Math.sin(baseAngle) * 0.35, baseAngle - 0.55, slashRadius, false, '#38bdf8');
-          for (var sp = 0; sp < 8; sp++) {
-            var aS = baseAngle - 0.6 + (sp / 7) * 1.2;
-            spawnParticle({
-              x: originX + Math.cos(aS) * 0.65,
-              y: originY + Math.sin(aS) * 0.65,
-              vx: Math.cos(aS) * 2.5,
-              vy: Math.sin(aS) * 2.5 + 1.2,
-              size: 0.06,
-              life: 0.22,
-              color: '#7dd3fc'
-            });
-          }
-          targets.forEach(function (t) {
-            if (t.hp <= 0) return;
-            if (Math.hypot(t.x - (originX + Math.cos(baseAngle) * 0.55), (t.y + 0.45) - (originY + Math.sin(baseAngle) * 0.45)) <= slashRadius + 0.45) {
-              t.hp -= 85;
-              t.hitFlash = 0.16;
-              spawnHitSparks(t.x, t.y + 0.45, 0, -Math.cos(baseAngle), 0.7, '#38bdf8');
-            }
-          });
+          leftArmAction = { kind: 'plasma_rising', elapsed: 0, duration: 0.62, hitDone: false, facing: state.facing };
           playSynth('saber_slash');
           return;
         }
 
         if (lSpec.id === 'serra_circular_braco') {
           if (state.leftCooldownTimer > 0) return;
-          state.leftCooldownTimer = lSpec.cooldown;
-          var sawRadius = state.bodyType === 'tank' ? 1.45 : 1.22;
-          spawnMeleeSwing(originX + Math.cos(baseAngle) * 0.42, originY - 0.12, baseAngle + 0.55, sawRadius, true, '#facc15');
-          targets.forEach(function (t) {
-            if (t.hp <= 0) return;
-            if (Math.hypot(t.x - (originX + Math.cos(baseAngle) * 0.45), (t.y + 0.42) - (originY - 0.12)) <= sawRadius + 0.42) {
-              t.hp -= 92;
-              t.hitFlash = 0.16;
-              spawnHitSparks(t.x, t.y + 0.42, 0, 0, 1, '#facc15');
-            }
-          });
-          playSynth('saw_cut');
+          state.leftCooldownTimer = Math.max(lSpec.cooldown, 1.5);
+          leftArmAction = { kind: 'saw_drill', elapsed: 0, duration: 1.48, hitTimes: {}, sparkCooldown: 0, facing: state.facing, baseArmX: playerPivots.armL ? playerPivots.armL.position.x : 0 };
           return;
         }
 
@@ -2538,13 +2461,15 @@
         }
 
         if (lSpec.id === 'arpao_tracao') {
+          // Um toque em K dispara; a fase ativa não depende de manter K pressionado.
           if (grappleState) {
-            cancelGrappleArm(true);
-            state.leftCooldownTimer = lSpec.cooldown;
-            return;
-          }
-          if (state.leftCooldownTimer > 0) return;
-          startGrappleArm();
+            cancelGrappleArm(false);
+            state.leftCooldownTimer = 15.0;
+            playerVel.x = 0; playerVel.y = -1.5;
+            if (playerBodySpinGroup) { playerBodySpinGroup.rotation.y = state.facing >= 0 ? Math.PI : 0; playerBodySpinGroup.rotation.z = 0; }
+            playSynth('grapple_latch');
+            toast('Arpão solto! Recarga de 15 segundos.');
+          } else if (state.leftCooldownTimer <= 0) startGrappleArm();
           return;
         }
 
@@ -3041,6 +2966,10 @@
         laserPistol.parent = pilotGrp;
         addPart(laserPistol, 'box', [0.05, -0.02, 0], null, [0.72, 0.28, 0.28], mats.darkGunmetal);
         addPart(laserPistol, 'barrel', [0.14, -0.01, 0], null, [0.75, 0.55, 0.55], mats.visor);
+        var pilotMuzzleNode = new B.TransformNode('pilot_muzzle', scene);
+        pilotMuzzleNode.position.set(0.58, -0.01, 0);
+        pilotMuzzleNode.parent = laserPistol;
+        laserPistol._muzzleNode = pilotMuzzleNode;
         playerPivots.armR = laserPistol;
 
         return pilotGrp;
@@ -3078,6 +3007,11 @@
         }
 
         shoulderPivot._elbowPivot = elbowPivot;
+        var rightMuzzleNode = new B.TransformNode('armR_muzzle', scene);
+        var rightMuzzleReach = weaponId === 'espingarda_laser' ? 0.68 : (weaponId === 'repetidora_pulso' ? 0.76 : 0.82);
+        rightMuzzleNode.position.set(rightMuzzleReach * s, -0.01 * s, 0);
+        rightMuzzleNode.parent = elbowPivot;
+        shoulderPivot._muzzleNode = rightMuzzleNode;
         return shoulderPivot;
       }
 
@@ -3146,6 +3080,11 @@
         }
 
         shoulderPivot._elbowPivot = elbowPivot;
+        var leftMuzzleNode = new B.TransformNode('armL_muzzle', scene);
+        var leftMuzzleReach = weaponId === 'sabre_plasma' ? 0.92 : (weaponId === 'serra_circular_braco' ? 0.72 : (weaponId === 'arpao_tracao' ? 0.58 : 0.68));
+        leftMuzzleNode.position.set(leftMuzzleReach * s, -0.02 * s, 0);
+        leftMuzzleNode.parent = elbowPivot;
+        shoulderPivot._muzzleNode = leftMuzzleNode;
         return shoulderPivot;
       }
 
@@ -3194,10 +3133,11 @@
         var accMat = isNeutral ? mats.slateFrame : mats.teamAccent;
         var glowMat = isNeutral ? mats.slateFrame : mats.teamGlow;
         var silverMat = isNeutral ? mats.steel : mats.silver;
-        var refs = { legL: null, legR: null, kneeL: null, kneeR: null, spiderLegs: [], propellers: [], armR: null, armL: null, drill: null };
+        var refs = { legL: null, legR: null, kneeL: null, kneeR: null, spiderLegs: [], propellers: [], armR: null, armL: null, drill: null, head: null, body: null };
 
         if (bodyKind === 'spider') {
           var spiderGrp = new B.TransformNode('spiderGrp', scene);
+          refs.body = spiderGrp;
           spiderGrp.position.set(0, SPIDER_BODY_OFFSET_Y, 0);
           addPart(spiderGrp, 'octagon', [0, 0.08, 0], [0, 0, 90], [1.95, 2.65, 2.65], accMat);
           addPart(spiderGrp, 'box', [0.05, 0.12, 0], null, [1.78, 1.05, 2.12], accMat);
@@ -3232,6 +3172,7 @@
           var headS = createHead3D(o.headId || state.headId, 0.95, isNeutral);
           headS.position.set(0.04, 0.30, 0);
           headS.parent = spiderGrp;
+          refs.head = headS;
           if (!o.noArms) {
             refs.armR = attachRightWeapon3D(spiderGrp, o.rightArmId || state.rightArmId, [0.06, 0.16, 0.26], 0.95, isNeutral);
             refs.armL = attachLeftWeapon3D(spiderGrp, o.leftArmId || state.leftArmId, [0.06, 0.16, -0.26], 0.95, isNeutral);
@@ -3241,6 +3182,7 @@
 
         if (bodyKind === 'tank') {
           var tankGrp = new B.TransformNode('tankGrp', scene);
+          refs.body = tankGrp;
           tankGrp.position.set(0, 0.55, 0);
           var tScale = 1.625;
           addPart(tankGrp, 'box', [0, 0.16 * tScale, 0], null, [2.95 * tScale, 1.18 * tScale, 2.05 * tScale], accMat);
@@ -3255,6 +3197,7 @@
           var headT = createHead3D(o.headId || state.headId, 1.15 * tScale, isNeutral);
           headT.position.set(0.04 * tScale, 0.34 * tScale, 0);
           headT.parent = tankGrp;
+          refs.head = headT;
           if (!o.noArms) {
             refs.armR = attachRightWeapon3D(tankGrp, o.rightArmId || state.rightArmId, [0.06 * tScale, 0.24 * tScale, 0.30 * tScale], 1.15 * tScale, isNeutral);
             refs.armL = attachLeftWeapon3D(tankGrp, o.leftArmId || state.leftArmId, [0.06 * tScale, 0.24 * tScale, -0.30 * tScale], 1.15 * tScale, isNeutral);
@@ -3293,6 +3236,7 @@
 
         var isTucked = !!o.tucked;
         var biped = new B.TransformNode('bipedGrp', scene);
+        refs.body = biped;
         biped.position.set(0, isTucked ? 0.36 : 0.56, 0);
 
         addPart(biped, 'cylinder', [0, 0.06, 0], null, [1.45, 0.92, 1.45], mats.darkGunmetal);
@@ -3374,6 +3318,7 @@
         var headB = createHead3D(o.headId || state.headId, 1.0, isNeutral);
         headB.position.set(0.04, 0.44, 0);
         headB.parent = biped;
+        refs.head = headB;
 
         if (!o.noArms) {
           refs.armR = attachRightWeapon3D(biped, o.rightArmId || state.rightArmId, [0.03, 0.27, 0.245], 1.0, isNeutral);
@@ -3402,18 +3347,15 @@
         return wrapper;
       }
 
-      function alignMechModelToGround(modelGroup) {
-        if (!modelGroup || !modelGroup.getHierarchyBoundingVectors) return 0;
-        try {
-          modelGroup.computeWorldMatrix(true);
-          var bounds = modelGroup.getHierarchyBoundingVectors(true);
-          var lift = -bounds.min.y;
-          modelGroup.position.y += lift;
-          modelGroup.computeWorldMatrix(true);
-          return Math.max(0.1, bounds.max.y - bounds.min.y);
-        } catch (e) {
-          return 2.2;
-        }
+      // Ajusta a geometria pelo bounding box real: o ponto mais baixo fica em Y=0.
+      function alignUnitGeometryToGround(node) {
+        if (!node || !node.getHierarchyBoundingVectors) return;
+        node.position.z = 0;
+        node.position.y = 0;
+        node.computeWorldMatrix(true);
+        var bounds = node.getHierarchyBoundingVectors(true);
+        if (bounds && bounds.min && isFinite(bounds.min.y)) node.position.y -= bounds.min.y;
+        node.computeWorldMatrix(true);
       }
 
       function buildProceduralUnit(resetClassHp) {
@@ -3444,6 +3386,8 @@
           return;
         }
 
+        if (leftArmAction && leftArmAction.trail) disposeNodeTree(leftArmAction.trail);
+        leftArmAction = null;
         if (playerGroup) {
           disposeNodeTree(playerGroup);
         }
@@ -3457,6 +3401,8 @@
           pilotLegR: null,
           pilotJetFlame: null,
           bipedJetFlames: [],
+          head: null,
+          classBody: null,
           spiderLegs: [],
           propellers: [],
           armR: null,
@@ -3486,8 +3432,7 @@
           });
           mechBuilt.group.parent = playerBodySpinGroup;
           mechBuilt.group.scaling.setAll(2.0);
-          mechBuilt.group.position.y = 0;
-          state.playerMechVisualHeight = alignMechModelToGround(mechBuilt.group);
+          alignUnitGeometryToGround(mechBuilt.group);
           playerPivots.legL = mechBuilt.refs.legL;
           playerPivots.legR = mechBuilt.refs.legR;
           playerPivots.kneeL = mechBuilt.refs.kneeL;
@@ -3496,6 +3441,8 @@
           playerPivots.propellers = mechBuilt.refs.propellers;
           playerPivots.armR = mechBuilt.refs.armR;
           playerPivots.armL = mechBuilt.refs.armL;
+          playerPivots.head = mechBuilt.refs.head || null;
+          playerPivots.classBody = mechBuilt.refs.body || mechBuilt.group;
           playerPivots.drill = mechBuilt.refs.drill;
           playerPivots.bipedJetFlames = mechBuilt.refs.bipedJetFlames || [];
         }
@@ -4012,6 +3959,7 @@
         var humanArms = [];
         var propellers = [];
         var turretGun = null;
+        var enemyArmR = null;
         var bodyMat = null;
 
         if (scene && B && mats) {
@@ -4098,17 +4046,19 @@
               noArms: false
             });
             builtEnemyMech.group.parent = grp;
-            var hostileBlueMat = createSimpleColorMat('hostile_blue_' + idx, '#2563eb', 1, '#60a5fa');
+            var hostileBlueArmor = createSimpleColorMat('hostile_blue_armor_' + idx, '#10264d', 1, '#1e3a68');
+            var hostileBlueGlow = createSimpleColorMat('hostile_blue_glow_' + idx, '#2563eb', 1, '#3b82f6');
             if (tTeam === 'enemy') {
               builtEnemyMech.group.getChildMeshes().forEach(function (part) {
-                if (part.material === mats.teamAccent || part.material === mats.teamGlow) part.material = hostileBlueMat;
+                if (part.material === mats.teamAccent) part.material = hostileBlueArmor;
+                else if (part.material === mats.teamGlow) part.material = hostileBlueGlow;
               });
             }
             builtEnemyMech.group.scaling.setAll(isWarTank ? 1.25 : 2.0);
-            builtEnemyMech.group.position.y = 0;
-            alignMechModelToGround(builtEnemyMech.group);
+            alignUnitGeometryToGround(builtEnemyMech.group);
             legL = builtEnemyMech.refs.legL;
             legR = builtEnemyMech.refs.legR;
+            enemyArmR = builtEnemyMech.refs.armR;
             spiderLegs = builtEnemyMech.refs.spiderLegs;
             propellers = builtEnemyMech.refs.propellers;
             bodyMat = mats.teamAccent;
@@ -4132,14 +4082,14 @@
 
           var tX = customX != null ? customX : defaultX;
           var tY = customY != null ? customY : defaultY;
-          var tZ = customZ != null ? customZ : 0;
-          grp.position.set(tX, tY, tZ);
+          var tZ = 0;
+          grp.position.set(tX, tY, 0);
           mesh = grp;
         }
 
         var spawnX = customX != null ? customX : defaultX;
         var spawnY = customY != null ? customY : defaultY;
-        var spawnZ = customZ != null ? customZ : 0;
+        var spawnZ = 0;
 
         var tgtObj = {
           mesh: mesh,
@@ -4150,6 +4100,7 @@
           humanArms: humanArms,
           propellers: propellers,
           turretGun: turretGun,
+          armR: enemyArmR,
           kind: kind,
           team: tTeam,
           x: spawnX,
@@ -4231,16 +4182,19 @@
         var ay = state.aimDir.y;
         if (state.spiderAttached && state.spiderSurface === 'wall') {
           var side = state.spiderWallSide || 1;
-          var wx = -side * Math.max(0.28, Math.abs(ax));
-          var wy = ay;
-          var lenW = Math.hypot(wx, wy) || 1;
-          return { x: wx / lenW, y: wy / lenW };
+          var lenW = Math.hypot(ax, ay) || 1;
+          return { x: ax / lenW, y: ay / lenW };
         }
         if (state.spiderAttached && state.spiderSurface === 'ceiling') {
-          var cx = ax;
-          var cy = -Math.max(0.28, Math.abs(ay));
-          var lenC = Math.hypot(cx, cy) || 1;
-          return { x: cx / lenC, y: cy / lenC };
+          var lenC = Math.hypot(ax, ay) || 1;
+          return { x: ax / lenC, y: ay / lenC };
+        }
+        if (state.spiderAttached && state.spiderSurface === 'floor') {
+          var fx = ax;
+          var fy = ay;
+          if (Math.abs(fy) < 0.08) fy = 0;
+          var lenF = Math.hypot(fx, fy) || 1;
+          return { x: fx / lenF, y: fy / lenF };
         }
         var len = Math.hypot(ax, ay) || 1;
         return { x: ax / len, y: ay / len };
@@ -4252,36 +4206,53 @@
         var isPilot = state.bodyType === 'pilot';
         var isTank = state.bodyType === 'tank';
         var isFlyer = state.bodyType === 'flyer';
-        var aim = isSpider ? getSpiderWorldAimDir() : state.aimDir;
-        var height = isPilot ? 0.62 : Math.max(1.2, state.playerMechVisualHeight || (isTank ? 3.04 : 2.2));
-        // Ponto de disparo proporcional à altura real do modelo, nunca na origem/pés.
-        var muzzleRatio = isTank ? 0.66 : (isFlyer ? 0.72 : (isSpider ? 0.67 : 0.70));
-        if (isSpider && state.spiderAttached && state.spiderSurface === 'ceiling') muzzleRatio = 0.30;
-        if (aim.y > 0.35) muzzleRatio = Math.min(0.86, muzzleRatio + 0.08);
-        else if (aim.y < -0.35) muzzleRatio = Math.max(0.48, muzzleRatio - 0.08);
-        if (isSpider && state.spiderAttached && state.spiderSurface === 'ceiling') {
-          muzzleRatio = aim.y < -0.2 ? 0.42 : 0.28;
-        }
-        var originY = playerPos.y + height * muzzleRatio;
-        var originX = playerPos.x + side * (isPilot ? 0.24 : (isTank ? 0.72 : 0.48));
-        if (isLeftArm) {
-          originX += side * 0.06;
-          originY -= height * 0.025;
-        }
-        return { x: originX, y: originY, dirX: aim.x, dirY: aim.y };
-      }
+        var spiderAim = isSpider ? getSpiderWorldAimDir() : null;
+        var aimY = spiderAim ? spiderAim.y : state.aimDir.y;
+        var aimX = spiderAim ? spiderAim.x : state.aimDir.x;
+        var armPivot = isLeftArm ? playerPivots.armL : playerPivots.armR;
 
+        // O marcador acompanha a arma real: escala, inclinação, orientação e lado do mech.
+        if (armPivot && armPivot._muzzleNode && playerGroup) {
+          // Atualiza toda a cadeia de transforms: raiz, corpo, ombro, cotovelo e boca do cano.
+          playerGroup.computeWorldMatrix(true);
+          if (playerBodySpinGroup) playerBodySpinGroup.computeWorldMatrix(true);
+          armPivot.computeWorldMatrix(true);
+          if (armPivot._elbowPivot) armPivot._elbowPivot.computeWorldMatrix(true);
+          armPivot._muzzleNode.computeWorldMatrix(true);
+          var muzzleWorld = armPivot._muzzleNode.getAbsolutePosition();
+          var dxM = muzzleWorld.x - playerPos.x;
+          var dyM = muzzleWorld.y - playerPos.y;
+          // Evita disparos deslocados por matriz ancestral desatualizada.
+          if (isFinite(muzzleWorld.x) && isFinite(muzzleWorld.y) && Math.hypot(dxM, dyM) <= (isTank ? 2.65 : (isPilot ? 0.95 : (isSpider ? 1.75 : 1.85)))) {
+            var muzzleInset = isPilot ? 0.10 : (isTank ? 0.58 : (isSpider ? 0.48 : 0.52));
+            return { x: muzzleWorld.x - aimX * muzzleInset, y: muzzleWorld.y - aimY * muzzleInset, z: 0, dirX: aimX, dirY: aimY };
+          }
+        }
+
+        // Fallback para unidades sem marcador (por exemplo, braços removidos).
+        var originY = playerPos.y + (isPilot ? 0.36 : (isFlyer ? 1.46 : (isTank ? 1.02 : (isSpider ? 0.82 : 0.78))));
+        if (isSpider && state.spiderAttached && state.spiderSurface === 'ceiling') originY = playerPos.y + 0.16;
+        if (!isLeftArm) {
+          if (aimY > 0.35) originY = playerPos.y + (isPilot ? 0.56 : (isFlyer ? 1.72 : (isTank ? 1.38 : 1.04)));
+          else if (aimY < -0.35) originY = playerPos.y + (isPilot ? 0.16 : (isFlyer ? 1.18 : (isTank ? 0.52 : 0.42)));
+        }
+        var originX = playerPos.x + side * (isPilot ? 0.34 : (isTank ? 1.12 : (isSpider ? 0.88 : 0.94)));
+        if (isLeftArm) { originX += side * 0.06; originY -= 0.04; }
+        return { x: originX, y: originY, z: 0, dirX: aimX, dirY: aimY };
+      }
       function snapSpiderToSurface(surface, zone, wallSide) {
         if (!zone) return;
         if (surface === 'wall') {
           var s = wallSide || 1;
           if (s > 0) {
-            playerPos.x = zone.minX - SPIDER_WALL_CLEARANCE;
+            playerPos.x = zone.minX - 0.72;
           } else {
-            playerPos.x = zone.maxX + SPIDER_WALL_CLEARANCE;
+            playerPos.x = zone.maxX + 0.72;
           }
         } else if (surface === 'ceiling') {
-          playerPos.y = zone.minY - SPIDER_CEIL_CLEARANCE;
+          // playerPos.y representa os pés; manter o topo do corpo encostado
+          // na face inferior da plataforma, sem atravessar o collider.
+          playerPos.y = zone.minY - SPIDER_HALF_HEIGHT * 2 - 0.035;
         }
       }
 
@@ -4290,7 +4261,6 @@
         state.spiderSurface = 'floor';
         state.spiderWallSide = 0;
         state.spiderDetachCooldown = 0.25;
-        // O salto que solta a aranha também arma a próxima fixação em outra superfície.
         state.spiderClimbArmedAfterJump = true;
         if (vxOverride != null) playerVel.x = vxOverride;
         if (vyOverride != null) playerVel.y = vyOverride;
@@ -4349,9 +4319,10 @@
           var rfTurnRate = 4.2;
           var curAng = Math.atan2(rocketFistState.vy, rocketFistState.vx);
           if (Math.abs(moveY) > 0.15) {
-            curAng += moveY * rfTurnRate * dt;
+            curAng -= moveY * rfTurnRate * dt;
           }
           if (Math.abs(moveX) > 0.15) {
+            // Controle sempre relativo à tela, nunca ao facing do mech.
             var desiredDir = moveX > 0 ? 0 : Math.PI;
             var diff = desiredDir - curAng;
             while (diff > Math.PI) diff -= Math.PI * 2;
@@ -4365,7 +4336,7 @@
 
         computeAimDirection(moveX, moveY, dt);
 
-        var jumpPressed = !!(keys['Space'] || keys['KeyW'] || keys['ArrowUp'] || touchInput.jump);
+        var jumpPressed = state.bodyType === 'pilot' ? !!(keys['Space'] || touchInput.jump) : ((state.bodyType === 'spider' && state.spiderAttached) ? !!(keys['Space'] || touchInput.jump) : !!(keys['Space'] || keys['KeyW'] || keys['ArrowUp'] || touchInput.jump));
         var jumpJustPressed = jumpPressed && !state.prevJumpPressed;
         var flyTogglePressed = !!(keys['KeyF'] || touchInput.jump);
         var flyJustToggled = flyTogglePressed && !state.prevFlyPressed;
@@ -4381,7 +4352,7 @@
         var isTank = state.bodyType === 'tank';
         var isFlyer = state.bodyType === 'flyer';
         var bodyRadiusX = isPilot ? 0.18 : (isTank ? 1.44 : (isSpider ? 0.72 : 0.72));
-        var unitHeight = isPilot ? 0.62 : (isTank ? 3.04 : (isSpider ? SPIDER_HALF_HEIGHT * 2 : 2.16));
+        var unitHeight = isPilot ? 0.62 : (isTank ? TANK_REFERENCE_HEIGHT : (isSpider ? SPIDER_HALF_HEIGHT * 2 : 2.16));
 
         var onOilNow = false;
         for (var oi = 0; oi < oilPools.length; oi++) {
@@ -4401,7 +4372,61 @@
         if (isSpider && state.spiderAttached) {
           state.spiderClimbArmedAfterJump = false;
           var climbSpeed = 5.2;
-          if (state.spiderSurface === 'wall') {
+          if (state.spiderSurface === 'floor') {
+            playerVel.y = 0;
+            playerVel.x = moveX * climbSpeed;
+            playerPos.x += playerVel.x * dt;
+            if (jumpJustPressed) {
+              detachSpiderToAir((Math.abs(moveX) > 0.1 ? moveX : state.facing) * 2.2, jumpSpeed);
+              playSynth('jump');
+            } else {
+              var floorSupportY = findSupportingSurfaceY(playerPos.x, playerPos.y + 0.2);
+              var sideSurface = null;
+              var sideDirection = 0;
+              if (Math.abs(moveX) > 0.05) {
+                spiderClimbZones.forEach(function (zone) {
+                  if (isDoorPassable(zone)) return;
+                  var verticalOverlap = playerPos.y + SPIDER_HALF_HEIGHT > zone.minY + 0.04 && playerPos.y < zone.maxY - 0.04;
+                  var nearTopEdge = Math.abs(playerPos.y - zone.maxY) <= 0.7;
+                  if (moveX > 0 && playerPos.x + 0.68 >= zone.maxX && playerPos.x < zone.maxX && nearTopEdge) { sideSurface = zone; sideDirection = -1; return; }
+                  if (moveX < 0 && playerPos.x - 0.68 <= zone.minX && playerPos.x > zone.minX && nearTopEdge) { sideSurface = zone; sideDirection = 1; return; }
+                  if (!verticalOverlap) return;
+                  if (moveX > 0 && playerPos.x + 0.68 >= zone.minX && playerPos.x < zone.minX) { sideSurface = zone; sideDirection = 1; }
+                  else if (moveX < 0 && playerPos.x - 0.68 <= zone.maxX && playerPos.x > zone.maxX) { sideSurface = zone; sideDirection = -1; }
+                });
+              }
+              if (sideSurface) {
+                state.spiderSurface = 'wall';
+                state.spiderWallSide = sideDirection;
+                snapSpiderToSurface('wall', sideSurface, sideDirection);
+                playerVel.x = 0;
+              } else if (floorSupportY >= 0 && Math.abs(playerPos.y - floorSupportY) <= 0.8) {
+                playerPos.y = floorSupportY;
+              } else {
+                // Permite atravessar pequenos vãos entre plataformas lado a lado
+                // sem perder a aderência quando os topos têm alturas compatíveis.
+                var nextDeck = null, nextDeckGap = Infinity;
+                if (Math.abs(moveX) > 0.05) {
+                  platformZones.forEach(function (deck) {
+                    var gap = moveX > 0 ? deck.minX - (playerPos.x + 0.72) : (playerPos.x - 0.72) - deck.maxX;
+                    var topDelta = Math.abs(deck.maxY - playerPos.y);
+                    if (gap >= -0.12 && gap <= 0.95 && topDelta <= 0.72 && gap < nextDeckGap) {
+                      nextDeck = deck; nextDeckGap = gap;
+                    }
+                  });
+                }
+                if (nextDeck) {
+                  playerPos.y = nextDeck.maxY;
+                  state.spiderAttached = true;
+                  state.spiderSurface = 'floor';
+                  state.spiderWallSide = 0;
+                } else {
+                  playerPos.x -= playerVel.x * dt;
+                  playerVel.x = 0;
+                }
+              }
+            }
+          } else if (state.spiderSurface === 'wall') {
             playerVel.x = 0;
             playerVel.y = moveY * climbSpeed;
             playerPos.y += playerVel.y * dt;
@@ -4415,8 +4440,8 @@
               spiderClimbZones.forEach(function (wz) {
                 if (isDoorPassable(wz)) return;
                 var distToFace = state.spiderWallSide > 0
-                  ? Math.abs((playerPos.x + SPIDER_WALL_CLEARANCE) - wz.minX)
-                  : Math.abs((playerPos.x - SPIDER_WALL_CLEARANCE) - wz.maxX);
+                  ? Math.abs((playerPos.x + 0.72) - wz.minX)
+                  : Math.abs((playerPos.x - 0.72) - wz.maxX);
                 if (distToFace <= 0.25 && playerPos.y + SPIDER_HALF_HEIGHT >= wz.minY && playerPos.y <= wz.maxY) {
                   activeWall = wz;
                 }
@@ -4430,7 +4455,7 @@
                   if (nearWallX && playerPos.y >= wz.maxY - 0.35 && playerPos.y <= wz.maxY + 0.45) {
                     reachedTop = true;
                     playerPos.y = wz.maxY;
-                    playerPos.x = state.spiderWallSide > 0 ? (wz.minX + 0.62) : (wz.maxX - 0.62);
+                    playerPos.x = state.spiderWallSide > 0 ? (wz.minX + 0.42) : (wz.maxX - 0.42);
                     state.spiderSurface = 'floor';
                     state.spiderWallSide = 0;
                   }
@@ -4448,7 +4473,7 @@
                 spiderCeilingZones.forEach(function (cz) {
                   if (isDoorPassable(cz)) return;
                   if (playerPos.x >= cz.minX - 0.6 && playerPos.x <= cz.maxX + 0.6 &&
-                      playerPos.y + SPIDER_HALF_HEIGHT >= cz.minY - 0.16) {
+                      playerPos.y + SPIDER_HALF_HEIGHT * 2 >= cz.minY - 0.16) {
                     hitCeilFromWall = true;
                     state.spiderSurface = 'ceiling';
                     state.spiderWallSide = 0;
@@ -4456,45 +4481,23 @@
                   }
                 });
                 if (!hitCeilFromWall && playerPos.y <= activeWall.minY + 0.02) {
-                  playerPos.y = activeWall.minY;
-                  state.spiderAttached = false;
-                  state.spiderSurface = 'floor';
-                  state.spiderWallSide = 0;
-                  state.onGround = true;
+                  var underside = null;
+                  spiderCeilingZones.forEach(function(cz) {
+                    if (isDoorPassable(cz)) return;
+                    if (Math.abs(cz.minY - activeWall.minY) < 0.18 &&
+                        playerPos.x >= cz.minX - 0.65 && playerPos.x <= cz.maxX + 0.65) underside = cz;
+                  });
+                  if (underside) {
+                    state.spiderAttached = true; state.spiderSurface = 'ceiling'; state.spiderWallSide = 0;
+                    snapSpiderToSurface('ceiling', underside, 0);
+                  } else {
+                    var lowerSupport = findSupportingSurfaceY(playerPos.x, activeWall.minY - 0.15);
+                    playerPos.y = Math.max(0, lowerSupport);
+                    state.spiderAttached = true; state.spiderSurface = 'floor'; state.spiderWallSide = 0;
+                    state.onGround = true;
+                  }
                 }
               }
-            }
-          } else if (state.spiderSurface === 'floor') {
-            playerVel.y = 0;
-            playerVel.x = moveX * climbSpeed;
-            playerPos.x += playerVel.x * dt;
-            var support = null;
-            platformZones.forEach(function (pz) {
-              if (playerPos.x >= pz.minX - 0.2 && playerPos.x <= pz.maxX + 0.2 &&
-                  Math.abs(playerPos.y - pz.maxY) <= 0.28) support = pz;
-            });
-            if (support) {
-              playerPos.y = support.maxY;
-            } else if (playerPos.y <= 0.25) {
-              playerPos.y = 0;
-            } else {
-              var adjacentWall = null;
-              spiderClimbZones.forEach(function (wz) {
-                if (isDoorPassable(wz)) return;
-                var nearFace = Math.abs(playerPos.x - wz.minX) <= 0.85 || Math.abs(playerPos.x - wz.maxX) <= 0.85;
-                if (nearFace && playerPos.y >= wz.minY - 0.3 && playerPos.y <= wz.maxY + 0.3) adjacentWall = wz;
-              });
-              if (adjacentWall) {
-                state.spiderSurface = 'wall';
-                state.spiderWallSide = playerPos.x < (adjacentWall.minX + adjacentWall.maxX) * 0.5 ? 1 : -1;
-                snapSpiderToSurface('wall', adjacentWall, state.spiderWallSide);
-              } else {
-                detachSpiderToAir(0, -1.0);
-              }
-            }
-            if (jumpJustPressed) {
-              detachSpiderToAir(playerVel.x * 0.45, 7.2);
-              playSynth('jump');
             }
           } else if (state.spiderSurface === 'ceiling') {
             playerVel.y = 0;
@@ -4509,27 +4512,41 @@
               spiderCeilingZones.forEach(function (cz) {
                 if (isDoorPassable(cz)) return;
                 if (playerPos.x >= cz.minX - 0.15 && playerPos.x <= cz.maxX + 0.15 &&
-                    Math.abs((playerPos.y + SPIDER_CEIL_CLEARANCE) - cz.minY) <= 0.25) {
+                    Math.abs((playerPos.y + SPIDER_HALF_HEIGHT * 2) - cz.minY) <= 0.32) {
                   stillUnderCeil = true;
-                  playerPos.y = cz.minY - SPIDER_CEIL_CLEARANCE;
+                  playerPos.y = cz.minY - SPIDER_HALF_HEIGHT * 2 - 0.035;
                 }
               });
               if (!stillUnderCeil) {
-                // Não solta automaticamente ao fim da superfície.
-                playerVel.x = 0;
+                // Transição contínua do teto para uma parede contígua.
+                var edgeWall = null, edgeSide = 0;
+                spiderClimbZones.forEach(function (wz) {
+                  if (isDoorPassable(wz)) return;
+                  var verticalMatch = playerPos.y + SPIDER_HALF_HEIGHT * 2 >= wz.minY - 0.35 && playerPos.y <= wz.maxY + 0.55;
+                  if (!verticalMatch) return;
+                  if (moveX > 0 && Math.abs(wz.minX - playerPos.x) <= 1.05) { edgeWall = wz; edgeSide = 1; }
+                  else if (moveX < 0 && Math.abs(wz.maxX - playerPos.x) <= 1.05) { edgeWall = wz; edgeSide = -1; }
+                });
+                if (edgeWall) {
+                  state.spiderSurface = 'wall'; state.spiderWallSide = edgeSide;
+                  playerPos.y = Math.max(edgeWall.minY + SPIDER_HALF_HEIGHT * 0.35, Math.min(edgeWall.maxY - SPIDER_HALF_HEIGHT * 0.35, playerPos.y));
+                  snapSpiderToSurface('wall', edgeWall, edgeSide);
+                  playerVel.x = 0; playerVel.y = moveX * climbSpeed;
+                } else { playerVel.x = 0; playerVel.y = 0; }
               }
             }
           }
         } else {
           if (isPilot) {
-            var pilotJumpHeld = !!(keys['Space'] || touchInput.jump);
-            state.isPilotFlying = pilotJumpHeld;
-            if (state.isPilotFlying) {
+            // Jetpack do piloto funciona por pressão contínua: segura Espaço / botão de pulo
+            // para voar e solta para desligar. Não é alternância (toggle) e não tem limite.
+            var pilotJetHeld = !!(keys['Space'] || touchInput.jump);
+            var wasPilotFlying = state.isPilotFlying;
+            state.isPilotFlying = pilotJetHeld;
+            state.flightFuel = state.maxFlightFuel;
+            if (pilotJetHeld) {
               state.onGround = false;
-              playerVel.y = Math.max(playerVel.y, 3.8);
-              state.flightFuel = state.maxFlightFuel;
-            } else if (state.onGround) {
-              state.flightFuel = state.maxFlightFuel;
+              if (!wasPilotFlying) playSynth('jump');
             }
           } else {
             state.isPilotFlying = false;
@@ -4537,10 +4554,16 @@
 
           // Mech aéreo: voo estável e ilimitado, com controle vertical amortecido.
           if (state.bodyType === 'flyer') {
-            state.onGround = false;
-            playerVel.y = moveY * 3.2;
-            playerPos.y = Math.max(1.0, playerPos.y + playerVel.y * dt);
             state.flightFuel = state.maxFlightFuel;
+            if (state.drillActiveTimer > 0) {
+              state.onGround = false;
+              playerVel.x = 0;
+              playerVel.y = Math.max(-28.0, playerVel.y - 28.0 * dt);
+            } else {
+              state.onGround = false;
+              playerVel.y = moveY * 3.2;
+              playerPos.y = Math.max(1.0, playerPos.y + playerVel.y * dt);
+            }
           }
 
           // Bípede possui propulsão aérea temporária de 10 segundos.
@@ -4563,7 +4586,8 @@
 
           if (isPilot && state.isPilotFlying) {
             playerVel.x = moveX * (baseSpeed * 1.15);
-            playerVel.y = moveY * 3.8;
+            // O jetpack fornece impulso vertical por si só enquanto o botão de pulo estiver pressionado.
+            playerVel.y = moveY < -0.25 ? -2.2 : Math.max(playerVel.y, 4.6);
           } else {
             if (isSlidingOnOil) {
               var slideAccel = 3.2;
@@ -4601,6 +4625,7 @@
           }
 
           var prevY = playerPos.y;
+          var prevX = playerPos.x;
           playerPos.x += playerVel.x * dt;
           playerPos.y += playerVel.y * dt;
 
@@ -4620,20 +4645,54 @@
             if (!col.isSolidBox || isDoorPassable(col)) return;
 
             if (col.isPlatform && !col.isWall && !col.isCeiling) {
-              if (dropThrough && playerPos.x >= col.minX && playerPos.x <= col.maxX && Math.abs(prevY - col.maxY) < 0.25) {
-                return;
-              }
-              var withinX = (playerPos.x + bodyRadiusX * 0.75) > col.minX && (playerPos.x - bodyRadiusX * 0.75) < col.maxX;
-              if (withinX && playerVel.y <= 0 && prevY >= col.maxY - 0.14 && playerPos.y <= col.maxY) {
+              if (dropThrough && playerPos.x >= col.minX && playerPos.x <= col.maxX && Math.abs(prevY - col.maxY) < 0.25) return;
+              var platformRadius = bodyRadiusX * 0.75;
+              var withinX = (playerPos.x + platformRadius) > col.minX && (playerPos.x - platformRadius) < col.maxX;
+              var prevTop = prevY + unitHeight;
+              var nextTop = playerPos.y + unitHeight;
+              // Topo sólido: pouso por cima.
+              if (withinX && playerVel.y <= 0 && prevY >= col.maxY - 0.18 && playerPos.y <= col.maxY) {
                 playerPos.y = col.maxY;
                 playerVel.y = 0;
                 landed = true;
+                return;
+              }
+              // Base sólida: bloqueia saltos por baixo.
+              if (withinX && playerVel.y > 0 && prevTop <= col.minY + 0.14 && nextTop >= col.minY) {
+                playerPos.y = col.minY - unitHeight;
+                playerVel.y = 0;
                 if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0) {
                   state.spiderAttached = true;
-                  state.spiderSurface = 'floor';
+                  state.spiderSurface = 'ceiling';
                   state.spiderWallSide = 0;
                   state.spiderClimbArmedAfterJump = false;
-                  landed = false;
+                  playerVel.x = 0;
+                  snapSpiderToSurface('ceiling', col, 0);
+                }
+                return;
+              }
+              // Laterais sólidas: não permite atravessar a plataforma horizontalmente.
+              var verticalOverlapPlatform = nextTop > col.minY + 0.025 && playerPos.y < col.maxY - 0.025;
+              if (verticalOverlapPlatform) {
+                if (prevX + platformRadius <= col.minX && playerPos.x + platformRadius > col.minX) {
+                  playerPos.x = col.minX - platformRadius;
+                  playerVel.x = 0;
+                } else if (prevX - platformRadius >= col.maxX && playerPos.x - platformRadius < col.maxX) {
+                  playerPos.x = col.maxX + platformRadius;
+                  playerVel.x = 0;
+                } else if (withinX) {
+                  var pushLeft = Math.abs((playerPos.x + platformRadius) - col.minX);
+                  var pushRight = Math.abs(col.maxX - (playerPos.x - platformRadius));
+                  if (pushLeft < pushRight) playerPos.x = col.minX - platformRadius;
+                  else playerPos.x = col.maxX + platformRadius;
+                  playerVel.x = 0;
+                }
+                if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0 && Math.abs(moveX) > 0.1) {
+                  var sideOfPlatform = prevX <= (col.minX + col.maxX) * 0.5 ? 1 : -1;
+                  if (moveX * sideOfPlatform <= 0.10) return;
+                  state.spiderAttached = true; state.spiderSurface = 'wall'; state.spiderWallSide = sideOfPlatform;
+                  state.spiderClimbArmedAfterJump = false; playerVel.x = 0; playerVel.y = 0;
+                  snapSpiderToSurface('wall', col, sideOfPlatform);
                 }
               }
               return;
@@ -4661,15 +4720,17 @@
                 }
               } else if (col.isWall) {
                 var centerColX = (col.minX + col.maxX) * 0.5;
-                var pushSide = playerPos.x < centerColX ? -1 : 1;
-                if (pushSide < 0) {
+                var pushSide = playerPos.x < centerColX ? 1 : -1;
+                if (pushSide > 0) {
+                  // O jogador está à esquerda: encosta na face esquerda.
                   playerPos.x = col.minX - bodyRadiusX;
                 } else {
+                  // O jogador está à direita: encosta na face direita.
                   playerPos.x = col.maxX + bodyRadiusX;
                 }
                 playerVel.x = 0;
 
-                if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0 && moveY >= -0.05) {
+                if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0 && Math.abs(moveX) > 0.10 && moveX * pushSide > 0.10) {
                   state.spiderAttached = true;
                   state.spiderSurface = 'wall';
                   state.spiderWallSide = pushSide;
@@ -4686,16 +4747,12 @@
             playerPos.y = 0;
             playerVel.y = 0;
             landed = true;
-            if (isSpider && state.spiderClimbArmedAfterJump && state.spiderDetachCooldown <= 0) {
-              state.spiderAttached = true;
-              state.spiderSurface = 'floor';
-              state.spiderWallSide = 0;
-              state.spiderClimbArmedAfterJump = false;
-              landed = false;
-            }
           }
           state.onGround = landed;
           if (landed && isSpider) {
+            state.spiderAttached = true;
+            state.spiderSurface = 'floor';
+            state.spiderWallSide = 0;
             state.spiderClimbArmedAfterJump = false;
           }
         }
@@ -4704,7 +4761,12 @@
           playerPos.z = 0;
           playerGroup.position.set(playerPos.x, playerPos.y, 0);
           if (playerBodySpinGroup) {
-            playerBodySpinGroup.rotation.y = state.facing >= 0 ? 0 : Math.PI;
+            if (grappleState && grappleState.velvet) {
+              playerBodySpinGroup.rotation.y = Math.PI * 0.5;
+              playerBodySpinGroup.rotation.z = Math.sin(grappleState.swayTime * 2.8) * 0.035;
+            } else {
+              playerBodySpinGroup.rotation.y = state.facing >= 0 ? Math.PI : 0;
+            }
             if (isSpider && state.spiderAttached) {
               if (state.spiderSurface === 'wall') {
                 playerBodySpinGroup.rotation.z = (state.spiderWallSide || 1) * (Math.PI * 0.5);
@@ -4720,7 +4782,7 @@
         }
 
         var tWalk = performance.now() * 0.011;
-        var movingNow = Math.abs(playerVel.x) > 0.25 || (isSpider && state.spiderAttached && Math.abs(playerVel.y) > 0.25);
+        var movingNow = Math.abs(playerVel.x) > 0.25 || (isSpider && state.spiderAttached && (Math.abs(playerVel.y) > 0.25 || Math.abs(moveX) > 0.1 || Math.abs(moveY) > 0.1));
         if (playerPivots.legL && playerPivots.legR) {
           var swingA = movingNow ? Math.sin(tWalk) * 0.42 : 0;
           playerPivots.legL.rotation.z = swingA;
@@ -4733,17 +4795,23 @@
           playerPivots.pilotLegL.rotation.z = pSw;
           playerPivots.pilotLegR.rotation.z = -pSw;
         }
+        var flamePulse = 0.58 + 0.42 * Math.abs(Math.sin(performance.now() * 0.021));
         if (playerPivots.pilotJetFlame) {
-          playerPivots.pilotJetFlame.setEnabled(!!(isPilot && state.isPilotFlying));
+          var showPilotJet = !!(isPilot && state.isPilotFlying);
+          playerPivots.pilotJetFlame.setEnabled(showPilotJet && Math.sin(performance.now() * 0.026) > -0.72);
+          playerPivots.pilotJetFlame.scaling.set(0.82 + flamePulse * 0.32, 0.72 + flamePulse * 0.58, 0.82 + flamePulse * 0.32);
         }
         if (playerPivots.bipedJetFlames && playerPivots.bipedJetFlames.length) {
           var showBipedJet = !isPilot && !isSpider && !isTank && !isFlyer && (!state.onGround && playerVel.y > -1.5);
-          playerPivots.bipedJetFlames.forEach(function (jf) {
-            if (jf) jf.setEnabled(showBipedJet);
+          playerPivots.bipedJetFlames.forEach(function (jf, flameIndex) {
+            if (!jf) return;
+            jf.setEnabled(showBipedJet && Math.sin(performance.now() * 0.024 + flameIndex * 0.8) > -0.62);
+            jf.scaling.set(0.82 + flamePulse * 0.28, 0.72 + flamePulse * 0.62, 0.82 + flamePulse * 0.28);
           });
         }
         if (playerPivots.spiderLegs && playerPivots.spiderLegs.length) {
           playerPivots.spiderLegs.forEach(function (sl) {
+            if (!sl) return;
             var spPhase = movingNow ? Math.sin(tWalk * 1.4 + sl.phase) * 0.35 : 0;
             if (sl.grp) sl.grp.rotation.z = spPhase;
             if (sl.knee) sl.knee.rotation.z = -Math.abs(spPhase) * 0.5;
@@ -4758,12 +4826,126 @@
           playerPivots.drill.rotation.y += 38 * dt;
         }
 
-        var aimPitchAngle = Math.atan2(state.aimDir.y, Math.abs(state.aimDir.x) || 0.0001);
-        if (playerPivots.armR) {
-          playerPivots.armR.rotation.z = aimPitchAngle;
+        var unitAim = isSpider ? getSpiderWorldAimDir() : state.aimDir;
+        var aimLocalX = unitAim.x, aimLocalY = unitAim.y;
+        if (isSpider && state.spiderAttached && playerBodySpinGroup && B) {
+          // Usa a matriz inversa do corpo completo: preserva a orientação do chassi
+          // e altera somente o ângulo local dos braços.
+          playerBodySpinGroup.computeWorldMatrix(true);
+          var invBodyMatrix = playerBodySpinGroup.getWorldMatrix().clone();
+          invBodyMatrix.invert();
+          var localAimVector = B.Vector3.TransformNormal(
+            new B.Vector3(unitAim.x, unitAim.y, 0), invBodyMatrix
+          );
+          aimLocalX = localAimVector.x;
+          aimLocalY = localAimVector.y;
         }
-        if (playerPivots.armL) {
-          playerPivots.armL.rotation.z = aimPitchAngle;
+        var aimPitchAngle = Math.atan2(aimLocalY, aimLocalX || 0.0001);
+        if (playerPivots.armR) playerPivots.armR.rotation.z = -aimPitchAngle;
+        if (playerPivots.armL) playerPivots.armL.rotation.z = aimPitchAngle;
+        updateLeftArmAction(dt, aimPitchAngle, movingNow, tWalk);
+      }
+
+      function updateLeftArmAction(dt, aimPitchAngle, movingNow, tWalk) {
+        if (!leftArmAction) return;
+        var a = leftArmAction;
+        a.elapsed += dt;
+        var isTankAction = state.bodyType === 'tank';
+        var isSpiderAction = state.bodyType === 'spider';
+        var side = a.facing >= 0 ? 1 : -1;
+        var arm = playerPivots.armL;
+        var elbow = arm && arm._elbowPivot;
+        var body = playerPivots.classBody;
+        var head = playerPivots.head;
+        var reach = isTankAction ? 2.25 : (isSpiderAction ? 1.72 : 1.95);
+
+        if (a.kind === 'plasma_rising') {
+          var p = Math.min(1, a.elapsed / a.duration);
+          var sweep = -0.88 + p * 1.92;
+          if (arm) arm.rotation.z = aimPitchAngle + sweep;
+          if (elbow) elbow.rotation.z = -0.16 + p * 0.34;
+          if (body) body.rotation.z = (isTankAction ? -0.035 : 0.055) * Math.sin(p * Math.PI);
+          if (head) head.rotation.z = -0.08 * Math.sin(p * Math.PI);
+          if (isTankAction) {
+            if (playerPivots.legL) playerPivots.legL.rotation.z = -0.06 * Math.sin(p * Math.PI);
+          } else if (isSpiderAction && playerPivots.spiderLegs) {
+            playerPivots.spiderLegs.forEach(function (leg, idx) {
+              if (!leg) return;
+              var brace = (idx % 2 ? -1 : 1) * Math.sin(p * Math.PI) * 0.16;
+              if (leg.grp) leg.grp.rotation.z += brace;
+              if (leg.knee) leg.knee.rotation.z -= Math.abs(brace) * 0.7;
+            });
+          } else {
+            if (playerPivots.legL) playerPivots.legL.rotation.z -= 0.18 * Math.sin(p * Math.PI);
+            if (playerPivots.legR) playerPivots.legR.rotation.z += 0.18 * Math.sin(p * Math.PI);
+            if (playerPivots.kneeL) playerPivots.kneeL.rotation.z += 0.12 * Math.sin(p * Math.PI);
+          }
+          if (!a.hitDone && a.elapsed >= 0.19) {
+            a.hitDone = true;
+            targets.forEach(function (t) {
+              if (t.hp <= 0) return;
+              var dx = (t.x - playerPos.x) * side;
+              var dy = (t.y + 0.48) - (playerPos.y + 0.72);
+              if (dx >= -0.25 && dx <= reach && dy >= -0.55 && dy <= (isTankAction ? 2.0 : 1.85) && Math.hypot(dx, dy) <= reach + 0.45) {
+                t.hp -= 85;
+                t.hitFlash = 0.2;
+                spawnHitSparks(t.x, t.y + 0.48, 0, -side, 0.85, '#38bdf8', 30);
+              }
+            });
+          }
+        } else if (a.kind === 'saw_drill') {
+          var thrust = Math.min(1, a.elapsed / 0.16);
+          var retract = a.elapsed > 1.0 ? Math.min(1, (a.elapsed - 1.0) / 0.42) : 0;
+          var thrustOffset = a.elapsed <= 1.0 ? thrust : 1 - retract;
+          if (arm) {
+            arm.rotation.z = aimPitchAngle + (a.elapsed > 1.0 ? 0.92 * retract : -0.10 * thrustOffset);
+            arm.position.x = a.baseArmX + (isTankAction ? 0.20 : (isSpiderAction ? 0.14 : 0.27)) * thrustOffset;
+          }
+          if (elbow) { elbow.rotation.z = -0.08 + 0.18 * retract; elbow.rotation.x += 31 * dt; }
+          if (body) body.rotation.z = (isTankAction ? -0.055 : 0.075) * (a.elapsed <= 1.0 ? thrustOffset : (1 - retract));
+          if (head) head.rotation.z = -0.06 * thrustOffset + 0.10 * retract;
+          if (isTankAction) {
+            if (playerPivots.legL) playerPivots.legL.rotation.z = -0.08 * thrustOffset;
+          } else if (isSpiderAction && playerPivots.spiderLegs) {
+            playerPivots.spiderLegs.forEach(function (leg, idx) {
+              if (!leg) return;
+              var brace = (idx % 2 ? -1 : 1) * 0.13 * thrustOffset;
+              if (leg.grp) leg.grp.rotation.z += brace;
+              if (leg.knee) leg.knee.rotation.z -= Math.abs(brace) * 0.5;
+            });
+          } else {
+            if (playerPivots.legL) playerPivots.legL.rotation.z -= 0.13 * thrustOffset;
+            if (playerPivots.legR) playerPivots.legR.rotation.z += 0.13 * thrustOffset;
+            if (playerPivots.kneeL) playerPivots.kneeL.rotation.z += 0.10 * thrustOffset;
+            if (playerPivots.kneeR) playerPivots.kneeR.rotation.z += 0.06 * thrustOffset;
+          }
+          // Primeiro segundo: perfuração frontal contínua. Depois, recolhe a serra num arco ascendente.
+          if (a.elapsed <= 1.0) {
+            targets.forEach(function (t, idx) {
+              if (t.hp <= 0) return;
+              var dx = (t.x - playerPos.x) * side;
+              var dy = (t.y + 0.44) - (playerPos.y + 0.72);
+              if (dx >= 0.05 && dx <= reach && Math.abs(dy) <= (isTankAction ? 0.78 : 0.62)) {
+                var lastHit = a.hitTimes[idx] || -10;
+                if (a.elapsed - lastHit >= 0.18) {
+                  a.hitTimes[idx] = a.elapsed;
+                  t.hp -= 18;
+                  t.hitFlash = 0.13;
+                  spawnHitSparks(t.x, t.y + 0.44, 0, -side, 0.12, '#facc15');
+                  if (a.sparkCooldown <= 0) { playSynth('saw_cut'); a.sparkCooldown = 0.12; }
+                }
+              }
+            });
+          }
+          a.sparkCooldown = Math.max(0, a.sparkCooldown - dt);
+        }
+        if (a.elapsed >= a.duration) {
+          if (arm) { arm.rotation.z = aimPitchAngle; if (a.kind === 'saw_drill') arm.position.x = a.baseArmX; }
+          if (elbow) { elbow.rotation.z = 0; elbow.rotation.x = 0; }
+          if (body) body.rotation.z = 0;
+          if (head) head.rotation.z = 0;
+          if (a.trail) disposeNodeTree(a.trail);
+          leftArmAction = null;
         }
       }
 
@@ -4823,7 +5005,7 @@
         if (state.drillActiveTimer > 0) {
           state.drillActiveTimer = Math.max(0, state.drillActiveTimer - dt);
           var dSpec = CATALOG.drills.find(function (d) { return d.id === state.drillId; }) || CATALOG.drills[0];
-          var drillDmg = dSpec ? (dSpec.dmg || 100) : 100;
+          var drillDmg = 150;
 
           if (dSpec && dSpec.id === 'under_claw') {
             if (state.underClawGrabTargetIdx >= 0 && state.underClawGrabTargetIdx < targets.length) {
@@ -4859,7 +5041,10 @@
           } else {
             targets.forEach(function (t, tIdx) {
               if (t.hp <= 0 || state.drillHitIds.indexOf(tIdx) !== -1) return;
-              if (Math.hypot(t.x - playerPos.x, (t.y + 0.45) - (playerPos.y + 0.15)) <= 1.18) {
+              var drillDx = Math.abs(t.x - playerPos.x);
+              var targetBelow = (t.y + 0.55) <= (playerPos.y + 0.55);
+              var drillVerticalGap = playerPos.y - (t.y + 0.45);
+              if (drillDx <= 0.95 && targetBelow && drillVerticalGap >= -0.15 && drillVerticalGap <= 2.6) {
                 state.drillHitIds.push(tIdx);
                 t.hp -= drillDmg;
                 t.hitFlash = 0.20;
@@ -4880,38 +5065,96 @@
           var anchorX = playerPos.x + state.facing * 0.35;
           var anchorY = playerPos.y + 0.65;
           if (g.phase === 'shooting') {
-            g.x += g.vx * dt;
+            var previousHookY = g.y;
             g.y += g.vy * dt;
-            var hitCol = isPointBlockedBySolid(g.x, g.y, 0.06);
-            if (hitCol) {
+            // Detecta diretamente a face inferior de qualquer plataforma/teto sólido.
+            // Não depende de colisão pontual, que podia atravessar o underside do collider.
+            var ceilingHit = null;
+            var nearestCeilingY = Infinity;
+            for (var ci = 0; ci < colliders.length; ci++) {
+              var gc = colliders[ci];
+              if (!gc.isSolidBox || gc.isDoor || gc.isWall || isDoorPassable(gc)) continue;
+              var overlapsHookX = g.x >= gc.minX - 0.12 && g.x <= gc.maxX + 0.12;
+              var crossedUnderside = gc.minY >= previousHookY - 0.04 && gc.minY <= g.y + 0.10;
+              if (overlapsHookX && crossedUnderside && gc.minY < nearestCeilingY) {
+                nearestCeilingY = gc.minY;
+                ceilingHit = gc;
+              }
+            }
+            if (ceilingHit) {
               g.phase = 'pulling';
-              g.anchorCol = hitCol;
-              g.anchorSide = playerPos.x < hitCol.minX ? -1 : 1;
+              g.anchorCol = ceilingHit;
+              g.anchorX = Math.max(ceilingHit.minX + 0.12, Math.min(ceilingHit.maxX - 0.12, g.x));
+              g.anchorY = ceilingHit.minY - 0.06;
+              g.x = g.anchorX; g.y = g.anchorY;
+              g.activeTimer = 10.0;
+              g.swayTime = 0;
+              playerVel.x = 0; playerVel.y = 0;
               playSynth('grapple_latch');
-            } else if (Math.hypot(g.x - anchorX, g.y - anchorY) >= g.maxDist) {
+              toast('Arpão preso! Segure Espaço para subir.');
+            } else if (g.y - g.startY >= g.maxDist) {
               cancelGrappleArm(true);
-              state.leftCooldownTimer = 1.15;
+              state.leftCooldownTimer = 1.2;
+              if (playerBodySpinGroup) playerBodySpinGroup.rotation.y = 0;
+              toast('O arpão não encontrou um teto.');
             }
           } else if (g.phase === 'pulling') {
-            var dxG = g.x - playerPos.x;
-            var dyG = g.y - (playerPos.y + 0.5);
-            var distG = Math.hypot(dxG, dyG) || 1;
-            var pullSpeed = state.bodyType === 'pilot' ? 3.2 : (state.bodyType === 'tank' ? 2.1 : (state.bodyType === 'spider' ? 4.4 : 3.9));
-            playerVel.x = (dxG / distG) * pullSpeed;
-            playerVel.y = (dyG / distG) * pullSpeed;
-            playerPos.x += playerVel.x * dt;
-            playerPos.y += playerVel.y * dt;
-            state.onGround = false;
-
-            if (distG <= 0.85) {
-              if (state.bodyType === 'spider' && g.anchorCol) {
-                state.spiderAttached = true;
-                state.spiderSurface = g.anchorCol.isCeiling ? 'ceiling' : 'wall';
-                state.spiderWallSide = g.anchorSide || 1;
-                snapSpiderToSurface(state.spiderSurface, g.anchorCol, state.spiderWallSide);
+            if (g.velvet) {
+              g.activeTimer -= dt;
+              g.swayTime += dt;
+              if (g.activeTimer <= 0) {
+                // Expiração sempre solta a corda, restaura a orientação e inicia recarga.
+                cancelGrappleArm(false);
+                state.leftCooldownTimer = 15.0;
+                playerVel.x = 0;
+                playerVel.y = -1.8;
+                if (playerBodySpinGroup) {
+                  playerBodySpinGroup.rotation.y = state.facing >= 0 ? Math.PI : 0;
+                  playerBodySpinGroup.rotation.z = 0;
+                }
+              } else {
+                // Tração automática: sobe até ficar imediatamente abaixo da face inferior.
+                // A corda oscila e o corpo acompanha com balanço sutil no próprio eixo.
+                var sway = Math.sin(g.swayTime * 3.4) * 0.10;
+                var targetGX = g.anchorX + sway;
+                var dxG = targetGX - playerPos.x;
+                var targetFeetY = g.anchorCol.minY - (g.unitHeight || 2.16) - 0.06;
+                var dyG = targetFeetY - playerPos.y;
+                playerVel.x = Math.max(-1.5, Math.min(1.5, dxG * 3.2));
+                playerVel.y = Math.max(0, Math.min(6.5, dyG * 2.6));
+                playerPos.x += playerVel.x * dt;
+                playerPos.y += playerVel.y * dt;
+                if (playerPos.y >= targetFeetY) {
+                  playerPos.y = targetFeetY;
+                  playerVel.y = 0;
+                  playerVel.x = Math.sin(g.swayTime * 2.8) * 0.16;
+                }
+                state.onGround = false;
+                if (playerBodySpinGroup) {
+                  playerBodySpinGroup.rotation.y = g.originalFacing >= 0 ? Math.PI : 0;
+                  playerBodySpinGroup.rotation.z = Math.sin(g.swayTime * 2.8) * 0.055;
+                }
               }
-              cancelGrappleArm(false);
-              state.leftCooldownTimer = 1.15;
+            } else {
+              var dxG = g.x - playerPos.x;
+              var dyG = g.y - (playerPos.y + 0.5);
+              var distG = Math.hypot(dxG, dyG) || 1;
+              var pullSpeed = state.bodyType === 'pilot' ? 3.2 : (state.bodyType === 'tank' ? 2.1 : (state.bodyType === 'spider' ? 4.4 : 3.9));
+              playerVel.x = (dxG / distG) * pullSpeed;
+              playerVel.y = (dyG / distG) * pullSpeed;
+              playerPos.x += playerVel.x * dt;
+              playerPos.y += playerVel.y * dt;
+              state.onGround = false;
+              if (distG <= 0.85) {
+                if (state.bodyType === 'spider' && g.anchorCol) {
+                  state.spiderAttached = true;
+                  state.spiderSurface = g.anchorCol.isCeiling ? 'ceiling' : 'wall';
+                  state.spiderWallSide = g.anchorSide || 1;
+                  snapSpiderToSurface(state.spiderSurface, g.anchorCol, state.spiderWallSide);
+                }
+                cancelGrappleArm(false);
+                state.leftCooldownTimer = 1.15;
+              }
             }
           } else if (g.phase === 'retracting') {
             g.whipTimer -= dt;
@@ -4980,14 +5223,43 @@
             hl.staticTimer = Math.max(0, hl.staticTimer - dt);
             if (hl.staticOverlay) hl.staticOverlay.setEnabled(hl.staticTimer > 0);
           }
+          // A cópia acompanha o inimigo vivo mais próximo e gira o chassi para encará-lo.
+          var holoTarget = null, holoTargetDist = Infinity;
+          targets.forEach(function(t) {
+            if (t.hp <= 0) return;
+            var d = Math.hypot(t.x - hl.x, (t.y + 0.8) - (hl.y + 0.8));
+            if (d < holoTargetDist) { holoTargetDist = d; holoTarget = t; }
+          });
+          if (holoTarget) {
+            hl.facing = holoTarget.x >= hl.x ? 1 : -1;
+            if (hl.spinNode) hl.spinNode.rotation.y = hl.facing >= 0 ? Math.PI : 0;
+            var hAimX = holoTarget.x - hl.x;
+            var hAimY = (holoTarget.y + 0.8) - (hl.y + 0.8);
+            var hAimLocalX = Math.cos(hl.facing >= 0 ? Math.PI : 0) * hAimX;
+            var hAimAngle = Math.atan2(hAimY, hAimLocalX || 0.0001);
+            if (hl.armR) hl.armR.rotation.z = -hAimAngle;
+            if (hl.armL) hl.armL.rotation.z = hAimAngle;
+          }
           hl.fireTimer -= dt;
           if (hl.fireTimer <= 0) {
-            hl.fireTimer = 0.32;
+            hl.fireTimer = holoTarget ? 0.48 : 0.70;
+            var holoMuzzlePos = null;
+            if (hl.grp) {
+              hl.grp.position.set(hl.x, hl.y, 0);
+              hl.grp.computeWorldMatrix(true);
+              if (hl.muzzleNode) {
+                hl.muzzleNode.computeWorldMatrix(true);
+                holoMuzzlePos = hl.muzzleNode.getAbsolutePosition();
+              }
+            }
+            var holoAimX = holoTarget ? holoTarget.x : hl.x + hl.facing * 8;
+            var holoAimY = holoTarget ? holoTarget.y + 0.8 : hl.y + 1.0;
+            var holoAng = Math.atan2(holoAimY - (holoMuzzlePos ? holoMuzzlePos.y : hl.y + 1), holoAimX - (holoMuzzlePos ? holoMuzzlePos.x : hl.x));
             spawnProjectile({
-              x: hl.x + hl.facing * 0.45,
-              y: hl.y + 0.78,
-              vx: hl.facing * 17.5,
-              vy: 0,
+              x: holoMuzzlePos ? holoMuzzlePos.x : hl.x + hl.facing * 0.72,
+              y: holoMuzzlePos ? holoMuzzlePos.y : hl.y + 1.0,
+              vx: Math.cos(holoAng) * 17.5,
+              vy: Math.sin(holoAng) * 17.5,
               gravity: 0,
               radius: 0.045,
               dmg: 0,
@@ -4995,6 +5267,7 @@
               kind: 'laser',
               fromEnemy: false,
               fromHologram: true,
+              ignoreCollision: true,
               color: '#93c5fd',
               life: 0.9
             });
@@ -5021,7 +5294,7 @@
 
           for (var cpi = projectiles.length - 1; cpi >= 0; cpi--) {
             var cPrj = projectiles[cpi];
-            if (cPrj.kind === 'vortex_orb') continue;
+            if (cPrj.kind === 'vortex_orb' || cPrj.ignoreCollision) continue;
             if (Math.hypot(cPrj.x - vxObj.x, cPrj.y - vxObj.y) <= vxObj.orbitRadius) {
               vxObj.captured.push({ dmg: cPrj.dmg || 15, color: cPrj.color || '#38bdf8' });
               disposeNodeTree(cPrj.mesh);
@@ -5268,7 +5541,7 @@
           }
 
           var hitSurface = null;
-          if (p.kind !== 'energy_absorber') {
+          if (p.kind !== 'energy_absorber' && !p.ignoreCollision) {
             if (p.y <= 0) {
               hitSurface = { normalX: 0, normalY: 1, floorY: 0 };
             } else {
@@ -5293,6 +5566,13 @@
           }
 
           if (hitSurface) {
+            if (p.noRicochet) {
+              spawnImpactHole(p.x, p.y, p.z || 0, hitSurface.normalX, hitSurface.normalY, false);
+              spawnHitSparks(p.x, p.y, p.z || 0, hitSurface.normalX, hitSurface.normalY, p.color);
+              disposeNodeTree(p.mesh);
+              projectiles.splice(i, 1);
+              continue;
+            }
             if (p.kind === 'laser' || p.kind === 'paralyze') {
               spawnImpactHole(p.x, p.y, p.z || 0, hitSurface.normalX, hitSurface.normalY, p.kind === 'paralyze');
               spawnHitSparks(p.x, p.y, p.z || 0, hitSurface.normalX, hitSurface.normalY, p.color);
@@ -5377,13 +5657,39 @@
           }
 
           var consumed = false;
-          if (!p.fromEnemy) {
+          if (!p.fromEnemy && !p.ignoreCollision) {
             for (var ti = 0; ti < targets.length; ti++) {
               var tgt = targets[ti];
               if (tgt.hp <= 0) continue;
-              var tRad = tgt.isWarTank ? 0.95 : (tgt.isMech ? 0.65 : (tgt.isHuman ? 0.36 : 0.48));
-              var tCenterY = tgt.y + (tgt.isHuman ? 0.35 : 0.52);
-              if (Math.hypot(tgt.x - p.x, tCenterY - p.y) <= tRad + p.radius) {
+              var bodyHit = false;
+              if (tgt.isMech) {
+                var halfW = tgt.isWarTank ? 1.05 : (tgt.isSpiderEnemy ? 0.96 : (tgt.isFlyerEnemy ? 0.74 : 0.78));
+                var minY = tgt.y, maxY = tgt.y + (tgt.isWarTank ? 3.00 : 2.22);
+                if (tgt.mesh && tgt.mesh.getHierarchyBoundingVectors) {
+                  try {
+                    tgt.mesh.computeWorldMatrix(true);
+                    var mechBounds = tgt.mesh.getHierarchyBoundingVectors(true);
+                    if (mechBounds && mechBounds.min && mechBounds.max &&
+                        isFinite(mechBounds.min.y) && isFinite(mechBounds.max.y) &&
+                        mechBounds.max.y - mechBounds.min.y > 0.25) {
+                      minY = mechBounds.min.y;
+                      maxY = mechBounds.max.y;
+                    }
+                  } catch (e) {}
+                }
+                var mechH = Math.max(0.5, maxY - minY);
+                var localY = p.y - minY;
+                var legHit = localY >= -p.radius && localY <= mechH * 0.30 + p.radius && Math.abs(p.x - tgt.x) <= halfW * 0.78 + p.radius;
+                var torsoHit = localY >= mechH * 0.25 - p.radius && localY <= mechH * 0.82 + p.radius && Math.abs(p.x - tgt.x) <= halfW + p.radius;
+                var headHit = !tgt.isWarTank && localY >= mechH * 0.76 - p.radius && localY <= mechH + p.radius && Math.abs(p.x - tgt.x) <= (tgt.isSpiderEnemy ? 0.38 : 0.34) + p.radius;
+                var tankTopHit = tgt.isWarTank && localY >= mechH * 0.70 - p.radius && localY <= mechH + p.radius && Math.abs(p.x - tgt.x) <= 0.78 + p.radius;
+                bodyHit = legHit || torsoHit || headHit || tankTopHit;
+              } else {
+                var tRad = tgt.isHuman ? 0.36 : 0.48;
+                var tCenterY = tgt.y + (tgt.isHuman ? 0.35 : 0.52);
+                bodyHit = Math.hypot(tgt.x - p.x, tCenterY - p.y) <= tRad + p.radius;
+              }
+              if (bodyHit) {
                 if (p.kind === 'energy_absorber') {
                   if (p.phase === 'out') {
                     p.phase = 'return';
@@ -5765,8 +6071,12 @@
           if (t.isCeilingTurret) {
             if ((t.paralyzedTimer || 0) <= 0 && state.hp > 0) {
               t.aiFireTimer -= dt;
-              var dxT = playerPos.x - t.x;
-              var dyT = (playerPos.y + 0.55) - t.y;
+              var turretDecoy = null;
+              holograms.forEach(function (h) { if (!turretDecoy || Math.abs(h.x - t.x) < Math.abs(turretDecoy.x - t.x)) turretDecoy = h; });
+              var turretTargetX = turretDecoy ? turretDecoy.x : playerPos.x;
+              var turretTargetY = turretDecoy ? turretDecoy.y + 0.75 : playerPos.y + 0.55;
+              var dxT = turretTargetX - t.x;
+              var dyT = turretTargetY - t.y;
               var distT = Math.hypot(dxT, dyT);
               if (t.turretGun) {
                 t.turretGun.rotation.z = Math.atan2(dyT, dxT);
@@ -5872,15 +6182,30 @@
 
             if (state.hp > 0) {
               t.aiFireTimer -= dt;
-              var dxE = playerPos.x - t.x;
-              var dyE = (playerPos.y + 0.55) - (t.y + 0.45);
+              var enemyDecoy = null;
+              holograms.forEach(function (h) { if (!enemyDecoy || Math.abs(h.x - t.x) < Math.abs(enemyDecoy.x - t.x)) enemyDecoy = h; });
+              var enemyTargetX = enemyDecoy ? enemyDecoy.x : playerPos.x;
+              var enemyTargetY = enemyDecoy ? enemyDecoy.y + 0.78 : playerPos.y + 0.55;
+              var dxE = enemyTargetX - t.x;
+              var dyE = enemyTargetY - (t.y + 0.45);
               var distE = Math.hypot(dxE, dyE);
               if (distE < (t.isHuman ? 18.0 : 10.5) && distE > (t.isHuman ? 3.2 : 0) && t.aiFireTimer <= 0) {
                 t.aiFireTimer = t.isHuman ? (t.kind === 'human_bazooka' ? 2.15 : 1.35) : (t.isWarTank ? 2.35 : 1.75);
                 var angE = Math.atan2(dyE, dxE);
+                var enemyMuzzleX = t.x + Math.cos(angE) * 0.35;
+                var enemyMuzzleY = t.y + 0.45 + Math.sin(angE) * 0.35;
+                if (t.armR && t.armR._muzzleNode && t.mesh) {
+                  t.mesh.rotation.y = dxE >= 0 ? 0 : Math.PI;
+                  t.armR.rotation.z = Math.atan2(dyE, Math.abs(dxE) || 0.0001);
+                  t.mesh.computeWorldMatrix(true);
+                  t.armR._muzzleNode.computeWorldMatrix(true);
+                  var enemyMuzzleWorld = t.armR._muzzleNode.getAbsolutePosition();
+                  enemyMuzzleX = enemyMuzzleWorld.x;
+                  enemyMuzzleY = enemyMuzzleWorld.y;
+                }
                 spawnProjectile({
-                  x: t.x + Math.cos(angE) * 0.35,
-                  y: t.y + 0.45 + Math.sin(angE) * 0.35,
+                  x: enemyMuzzleX,
+                  y: enemyMuzzleY,
                   vx: Math.cos(angE) * (t.isWarTank ? 7.2 : 10.5),
                   vy: Math.sin(angE) * (t.isWarTank ? 7.2 : 10.5),
                   gravity: 0,
@@ -6053,8 +6378,16 @@
         } else {
           var lSpec = CATALOG.leftArms.find(function (a) { return a.id === state.leftArmId; }) || CATALOG.leftArms[0];
           var maxCd = lSpec ? Math.max(0.1, lSpec.cooldown) : 1.0;
-          if (spStatus) spStatus.textContent = state.leftCooldownTimer > 0 ? state.leftCooldownTimer.toFixed(1) + 's' : 'Pronto';
-          if (spBar) spBar.style.width = (state.leftCooldownTimer > 0 ? Math.max(0, (1 - state.leftCooldownTimer / maxCd) * 100) : 100) + '%';
+          if (lSpec && lSpec.id === 'arpao_tracao' && grappleState && grappleState.velvet) {
+            if (spStatus) spStatus.textContent = 'Arpão preso ' + Math.max(0, grappleState.activeTimer).toFixed(1) + 's';
+            if (spBar) spBar.style.width = (Math.max(0, Math.min(100, grappleState.activeTimer / 10 * 100))) + '%';
+          } else if (lSpec && lSpec.id === 'arpao_tracao' && state.leftCooldownTimer > 0) {
+            if (spStatus) spStatus.textContent = 'Recarga ' + state.leftCooldownTimer.toFixed(1) + 's';
+            if (spBar) spBar.style.width = (Math.max(0, Math.min(100, (1 - state.leftCooldownTimer / 15) * 100))) + '%';
+          } else {
+            if (spStatus) spStatus.textContent = state.leftCooldownTimer > 0 ? state.leftCooldownTimer.toFixed(1) + 's' : 'Pronto';
+            if (spBar) spBar.style.width = (state.leftCooldownTimer > 0 ? Math.max(0, (1 - state.leftCooldownTimer / maxCd) * 100) : 100) + '%';
+          }
         }
 
         if (shStatus) {
