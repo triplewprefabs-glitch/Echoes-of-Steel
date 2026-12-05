@@ -68,7 +68,7 @@ test("campaign gameplay creates a separate player rig and moves it from campaign
   gameplay.dispose();
 });
 test("campaign interaction enters an abandoned mech, exits to pilot, and can restore original",async()=>{
-  const ctx=await load(),{gameplay}=setup(ctx);
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
   gameplay.setEnabled(true);
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
@@ -83,7 +83,7 @@ test("campaign interaction enters an abandoned mech, exits to pilot, and can res
   assert.equal(gameplay.controller.mode,"pilot");
   ctx.dispatch("keyup",{code:"KeyE"});
   ctx.dispatch("keyup",{code:"KeyE"});
-  const wreckRoot=gameplay.controller.activeRig.root;
+  const wreckRoot=actors.wreck.instance.root;
   wreckRoot.position.x=8;
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
