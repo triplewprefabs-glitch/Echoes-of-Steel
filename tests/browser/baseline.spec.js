@@ -314,3 +314,55 @@ test("visual inventory lists protected and free parts and equips an owned part",
   await expect(oldHeadRow.getByRole("button")).toBeDisabled();
   expect(errors).toEqual([]);
 });
+
+
+test("garage and owned parts persist after reloading the training page", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWGarageSession && !!window.MWLoadoutStorage);
+  await page.locator('[data-quick-class="biped"]').click();
+  await page.locator("#btn-toggle-hangar").click();
+  const garage = page.locator("#garage-slots");
+  await garage.getByRole("button", { name: "Criar com montagem atual" }).first().click();
+  await garage.getByRole("button", { name: "Selecionar" }).click();
+  const before = await page.evaluate(() => {
+    const snapshot = window.MWGarageSession.getSnapshot();
+    return {
+      activeSlot: snapshot.activeSlot,
+      slots: snapshot.slots,
+      partIds: snapshot.inventory.parts.map(part => part.instanceId),
+      protected: snapshot.inventory.parts
+        .filter(part => part.protectedFromBet || part.protectedFromModification)
+        .every(part => part.protectedFromBet && part.protectedFromModification)
+    };
+  });
+  expect(before.activeSlot).toBe(1);
+  expect(before.slots[0].locked).toBe(true);
+  expect(before.protected).toBe(true);
+  await page.reload();
+  await page.waitForFunction(() => !!window.MWGarageSession);
+  const after = await page.evaluate(() => {
+    const snapshot = window.MWGarageSession.getSnapshot();
+    return {
+      activeSlot: snapshot.activeSlot,
+      slots: snapshot.slots,
+      partIds: snapshot.inventory.parts.map(part => part.instanceId),
+      protected: snapshot.inventory.parts
+        .filter(part => part.protectedFromBet || part.protectedFromModification)
+        .every(part => part.protectedFromBet && part.protectedFromModification)
+    };
+  });
+  expect(after).toEqual(before);
+  await expect(page.locator("#sel-body")).toHaveValue("biped");
+  expect(errors).toEqual([]);
+});
+
+test("garage inventory uses clear symbolic previews without pretending they are model renders", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWGarageSession && !!window.MWGarageUI);
+  await page.locator("#btn-toggle-hangar").click();
+  const previews = page.locator("#garage-inventory [aria-label^='Miniatura simbólica:']");
+  await expect(previews).toHaveCount(4);
+  await expect(page.locator("#garage-inventory")).toContainText("protegida");
+});
