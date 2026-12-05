@@ -139,6 +139,35 @@ test("garage generates a valid common starter mech and keeps six reserved slots"
   });
 });
 
+test("training hangar displays seven garage slots and protects the initial mech", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWGarageSession && !!window.MWGarageUI);
+  const result = await page.evaluate(() => {
+    const root = document.querySelector("#garage-slots");
+    const snapshot = window.MWGarageSession.getSnapshot();
+    return {
+      renderedSlots: root.children.length,
+      slotCount: snapshot.slots.length,
+      initialLocked: snapshot.slots[0].locked,
+      initialProtectedFromBet: snapshot.slots[0].protectedFromBet,
+      allInitialPartsProtected: snapshot.inventory.parts.every(part =>
+        part.protectedFromBet && part.protectedFromModification &&
+        !window.MWLoadouts.canBetPart(part).valid
+      ),
+      sixEmpty: snapshot.slots.slice(1).every(slot => slot === null),
+      label: root.textContent
+    };
+  });
+  expect(result.renderedSlots).toBe(7);
+  expect(result.slotCount).toBe(7);
+  expect(result.initialLocked).toBe(true);
+  expect(result.initialProtectedFromBet).toBe(true);
+  expect(result.allInitialPartsProtected).toBe(true);
+  expect(result.sixEmpty).toBe(true);
+  expect(result.label).toContain("Não editável");
+  expect(result.label).toContain("proibidas em apostas");
+});
+
 test("hangar adapter loads and chassis changes remain compatible", async ({ page }) => {
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
