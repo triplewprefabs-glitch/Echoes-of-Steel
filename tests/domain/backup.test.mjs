@@ -16,7 +16,8 @@ test("garage backup serializes and parses a complete seven-slot snapshot", async
   const snapshot = {
     slots: [{ slotIndex: 0, locked: true }, null, null, null, null, null, null],
     inventory: { parts: [{ instanceId: "starter-body", slot: "body", rarity: "Comum" }] },
-    activeSlot: 0
+    activeSlot: 0,
+    campaignRewards: { claimedMapIds: ["campaign-map-01"] }
   };
   const encoded = backup.serialize(snapshot);
   const record = JSON.parse(encoded);
