@@ -79,6 +79,7 @@
       var physicsRoot = createCollider('campaign-collider-' + descriptor.id, position, halfWidth, halfHeight, halfDepth);
       if (visualRoot) attachVisual(physicsRoot, visualRoot, halfHeight, isPilot);
       var maxHp = Number(stats.maxHp);
+      if (!Number.isFinite(maxHp) || maxHp <= 0) throw new TypeError('Campaign mech stats must provide a positive maxHp');
       return {
         id: descriptor.id,
         root: visualRoot || physicsRoot,
@@ -249,8 +250,9 @@
       if (!profile || rig.cooldowns[side] > 0) return;
       rig.cooldowns[side] = Math.max(0.01, profile.cooldown);
       var origin = rig.physicsRoot.position.clone();
-      origin.x += rig.facing * 0.52;
-      origin.y += 0.45;
+      var muzzle = profile.muzzleOffset || { x: 0.52, y: 0.45 };
+      origin.x += rig.facing * (Number(muzzle.x) || 0.52);
+      origin.y += Number(muzzle.y) || 0.45;
       var mesh = B.MeshBuilder.CreateSphere('campaign-shot-' + (++projectileId), {
         diameter: Number(profile.radius) > 0 ? profile.radius * 2 : 0.12,
         segments: 8
@@ -281,14 +283,15 @@
           var ray = new B.Ray(new B.Vector3(p.x, p.y, 0), new B.Vector3(dx / length, dy / length, 0), length + 0.08);
           var hit = scene.pickWithRay(ray, function (m) {
             return !!m && m !== p.mesh && m.checkCollisions === true && m.metadata &&
-              !!m.metadata.campaignStageId;
+              (!!m.metadata.campaignStageId || !!m.metadata.campaignActorId);
           });
           if (hit && hit.hit && hit.pickedMesh) {
+            var handled = false;
             if (options.campaignRuntime && typeof options.campaignRuntime.handleProjectileCollision === 'function') {
-              options.campaignRuntime.handleProjectileCollision({ mesh: hit.pickedMesh, damage: p.damage, source: p.source, projectile: p });
-            } else if (typeof options.onProjectileHit === 'function') {
-              options.onProjectileHit(hit.pickedMesh, p);
+              var impact = options.campaignRuntime.handleProjectileCollision({ mesh: hit.pickedMesh, damage: p.damage, source: p.source, projectile: p });
+              handled = !!(impact && impact.handled);
             }
+            if (!handled && typeof options.onProjectileHit === 'function') options.onProjectileHit(hit.pickedMesh, p);
             p.dispose();
             projectiles.splice(i, 1);
             continue;
@@ -374,6 +377,10 @@
       controller.applyInput(input);
       controller.step(dt);
       updateProjectiles(dt);
+      if (activeRig && options.camera && typeof options.camera.setTarget === 'function') {
+        options.camera.setTarget(new B.Vector3(activeRig.physicsRoot.position.x, activeRig.physicsRoot.position.y + 0.5, 0));
+      }
+      if (activeRig && typeof options.animateRig === 'function') options.animateRig(activeRig, lastInput, dt);
     }
     function setEnabled(value) {
       enabled = !!value;
