@@ -583,6 +583,7 @@
       try { controller.initialize(); }
       catch (error) { dispose(); throw error; }
     }
+    bindEnemyCombatAdapters();
     return Object.freeze({
       controller: controller,
       update: update,
