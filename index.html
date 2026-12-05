@@ -708,7 +708,7 @@
         var nodes = (scene.meshes || []).concat(scene.transformNodes || []);
         campaignTrainingSnapshot = {
           nodes: nodes.map(function (node) {
-            var enabled = typeof node.isEnabled === 'function' ? node.isEnabled() : true;
+            var enabled = typeof node.isEnabled === 'function' ? node.isEnabled(false) : true;
             return { node: node, enabled: enabled, visible: node.isVisible };
           }),
           cameraPosition: camera && camera.position ? camera.position.clone() : null,
