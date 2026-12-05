@@ -94,3 +94,11 @@ O módulo `src/campaign/mech-state.js` mantém a definição e o loadout do mech
 O módulo `src/campaign/actor-factory.js` oferece a fronteira para instanciar inimigos e mechs neutros por adaptadores `spawnEnemy` e `spawnMech`. Mechs neutros recebem `pilotable` e um método `claim()`; assumir um deles exige resolver seu loadout e um adaptador `transferControl`, que transfere o controle no motor do jogo e registra a definição/loadout no estado exclusivo da campanha.
 
 Esta etapa implementa contratos e testes de domínio, mas não conecta modelos reais do hangar/inimigos: o HTML atual ainda é o Modo Treino e não contém uma cena jogável de campanha. A integração real exige fornecer adaptadores que usem as rotinas concretas de spawn, animação, armas, física e controle do jogo. O estado persistido também não modifica a garagem nem promove peças abandonadas ao inventário permanente.
+
+## Ponte com os modelos 3D existentes
+
+O HTML de desenvolvimento já continha `createAbandonedUnitModel3D(loadout)`, que constrói um mech neutro usando o mesmo gerador de peças 3D do jogo. A integração agora expõe essa rotina por `window.MWCampaignVisuals.createNeutralMech(descriptor, context)` e adiciona `src/campaign/visual-adapter.js` para conectá-la à fábrica de atores.
+
+A ponte exige um loadout visual completo no descritor (tipo de corpo, cabeça e braço direito; demais peças conforme a classe), cria o modelo na cena Babylon.js atual, aplica o alinhamento geométrico ao solo e o posiciona sob a raiz da fase. O descarte libera a hierarquia criada. A fábrica pode agora instanciar somente mechs neutros sem exigir que um adaptador de inimigos já esteja pronto.
+
+**Limite desta integração:** isso conecta a geometria visual real, mas não transforma automaticamente o ator em personagem controlável. Transferência de input, movimento, colisões de personagem, HP, animações, armas e IA ainda precisam de adaptadores específicos. O Modo Treino permanece inalterado em seu fluxo de jogo e a ponte não é chamada automaticamente durante o treino.
