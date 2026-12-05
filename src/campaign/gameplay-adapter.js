@@ -319,7 +319,7 @@
     }
 
     function getPlayerRig() {
-      return controller && controller.mode === 'mech' && controller.activeRig ? controller.activeRig : pilot;
+      return activeRig || pilot;
     }
 
     function damagePlayer(amount, source) {
