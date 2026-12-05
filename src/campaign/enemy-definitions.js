@@ -87,6 +87,33 @@
   }
   function list() { return definitions.map(clone); }
 
+  // Editor drafts stay detached from the runtime registry until saveDraft succeeds.
+  function createDraft(source) {
+    if (source != null) return clone(source);
+    return {
+      id: '',
+      name: '',
+      visualId: '',
+      stats: {},
+      weapons: {},
+      behavior: {}
+    };
+  }
+  function saveDraft(draft, originalId) {
+    var normalized = validate(draft);
+    if (originalId != null) {
+      var current = byId[originalId];
+      if (!current) throw new Error('Unknown campaign enemy definition: ' + originalId);
+      if (normalized.id !== originalId) throw new Error('Campaign enemy definition id cannot be changed while editing');
+      var index = definitions.findIndex(function (item) { return item && item.id === originalId; });
+      if (index < 0) throw new Error('Campaign enemy definition registry is inconsistent: ' + originalId);
+      definitions[index] = normalized;
+      byId[originalId] = normalized;
+      return clone(normalized);
+    }
+    return register(normalized);
+  }
+
   definitions.forEach(function (definition) {
     if (definition && definition.id) byId[definition.id] = validate(definition);
   });
@@ -95,7 +122,9 @@
     register: register,
     resolve: resolve,
     list: list,
-    validate: validate
+    validate: validate,
+    createDraft: createDraft,
+    saveDraft: saveDraft
   });
   root.MWRegisterCampaignEnemyDefinition = register;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
