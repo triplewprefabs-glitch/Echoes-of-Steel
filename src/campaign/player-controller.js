@@ -95,7 +95,7 @@
     function enterMech(actorId) {
       var record = actors[actorId] || (typeof actors.getActor === 'function' ? actors.getActor(actorId) : null);
       var actor = record && record.descriptor ? record.descriptor : record;
-      if (!actor || (actor.kind && actor.kind !== 'neutral-mech') || actor.pilotable !== true || !actor.mechDefinitionId) {
+      if (!actor || (actor.kind && actor.kind !== 'neutral-mech') || actor.pilotable !== true || actor.destroyed === true || (Number.isFinite(actor.hp) && actor.hp <= 0) || !actor.mechDefinitionId) {
         throw new Error('Campaign mech actor is not available or pilotable');
       }
       var rig = (record && record.instance) || actor.instance || actor;
