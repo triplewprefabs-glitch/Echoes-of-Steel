@@ -82,6 +82,10 @@
       actors: convertActors(options.actors || [], calibration, options)
     };
     schema.validateStage(stage);
+    var actorCatalog = options.actorCatalog || root.MWCampaignActorCatalogInstance;
+    if (actorCatalog && typeof actorCatalog.validateActor === 'function') {
+      stage.actors.forEach(function (actor) { actorCatalog.validateActor(actor); });
+    }
     return schema.createStage(stage);
   }
 
