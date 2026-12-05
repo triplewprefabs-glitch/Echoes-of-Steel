@@ -53,3 +53,24 @@ test("actor catalog recognizes the hidden random-part pickup and rejects unknown
   assert.throws(() => actorCatalog.validateActor({ kind: "pickup", rewardId: "fake-reward" }), /Unknown campaign reward/);
   assert.ok(actorCatalog.resolveReward("campaign-hidden-part", "stage-01").definitionId);
 });
+
+test("actor catalog creates real catalog-backed default loadouts for every chassis", async () => {
+  const c = await setup();
+  const actorCatalog = c.MWCampaignActorCatalog.create({
+    catalog: c.MWCatalog, loadouts: c.MWLoadouts,
+    rewards: c.MWCampaignRewards.create({ catalog: c.MWCatalog })
+  });
+  for (const bodyType of ["biped", "spider", "tank", "flyer"]) {
+    const resolved = actorCatalog.resolveMech(bodyType);
+    assert.equal(resolved.loadout.bodyType, bodyType);
+    assert.ok(c.MWCatalog.heads.some(part => part.id === resolved.loadout.headId));
+    assert.ok(c.MWCatalog.rightArms.some(part => part.id === resolved.loadout.rightArmId));
+    if (bodyType === "flyer") {
+      assert.equal(resolved.loadout.leftArmId, null);
+      assert.ok(c.MWCatalog.drills.some(part => part.id === resolved.loadout.drillId));
+    } else {
+      assert.ok(c.MWCatalog.leftArms.some(part => part.id === resolved.loadout.leftArmId));
+      assert.equal(resolved.loadout.drillId, null);
+    }
+  }
+});
