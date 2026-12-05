@@ -6,7 +6,7 @@ import vm from "node:vm";
 async function setup() {
   const context = { Object, Array, Number, String, JSON, TypeError, Error, Math };
   context.window = context;
-  for (const path of ["../catalog/catalog.js", "../loadout/loadouts.js", "./rewards.js", "./actor-catalog.js"]) {
+  for (const path of ["../catalog/catalog.js", "../loadout/loadouts.js", "campaign/rewards.js", "campaign/actor-catalog.js"]) {
     const source = await readFile(new URL("../../src/" + path.replace(/^\.\.\//, ""), import.meta.url), "utf8");
     vm.runInNewContext(source, context, { filename: path });
   }
