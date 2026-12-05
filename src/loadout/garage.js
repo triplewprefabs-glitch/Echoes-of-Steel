@@ -87,23 +87,89 @@
       return clone(loadout);
     }
 
-    var initialBodyType = choose(domain.MECH_TYPES);
-    var initialLoadout = {
-      bodyType: initialBodyType,
-      headId: choose(catalog.heads).id,
-      rightArmId: choose(catalog.rightArms).id,
-      leftArmId: initialBodyType === 'flyer' ? null : choose(catalog.leftArms).id,
-      drillId: initialBodyType === 'flyer' ? choose(catalog.drills).id : null
-    };
-    validateLoadout(initialLoadout);
-    var initialParts = createLoadoutParts(initialLoadout, true);
-    slots[0] = Object.freeze({
-      slotIndex: 0,
-      locked: true,
-      protectedFromBet: true,
-      loadout: clone(initialLoadout),
-      partInstanceIds: initialParts.map(function (part) { return part.instanceId; })
-    });
+    var initialLoadout;
+    function restoreSnapshot(snapshot) {
+      if (!snapshot || !Array.isArray(snapshot.slots) || snapshot.slots.length !== 7 ||
+          !snapshot.inventory || !Array.isArray(snapshot.inventory.parts) ||
+          !Number.isInteger(snapshot.activeSlot) || snapshot.activeSlot < 0 || snapshot.activeSlot > 6) {
+        throw new Error('Invalid saved garage structure');
+      }
+      var restoredInventory = domain.createInventory(snapshot.inventory.parts);
+      var restoredSlots = clone(snapshot.slots);
+      if (!restoredSlots[0] || restoredSlots[0].slotIndex !== 0 ||
+          restoredSlots[0].locked !== true || restoredSlots[0].protectedFromBet !== true) {
+        throw new Error('Saved initial mech is not protected');
+      }
+      var usedIds = Object.create(null);
+      function verifyMech(mech, index) {
+        if (!mech || mech.slotIndex !== index || !Array.isArray(mech.partInstanceIds)) {
+          throw new Error('Invalid saved mech in slot ' + (index + 1));
+        }
+        if (index === 0) {
+          if (mech.locked !== true || mech.protectedFromBet !== true) throw new Error('Initial mech protection is missing');
+        } else if (mech.locked !== false || mech.protectedFromBet !== false) {
+          throw new Error('Additional mech has invalid lock flags');
+        }
+        var safeLoadout = validateLoadout(mech.loadout);
+        var expected = [
+          ['body', safeLoadout.bodyType],
+          ['head', safeLoadout.headId],
+          ['rightArm', safeLoadout.rightArmId],
+          ['leftArm', safeLoadout.leftArmId],
+          ['drill', safeLoadout.drillId]
+        ].filter(function (entry) { return !!entry[1]; });
+        if (mech.partInstanceIds.length !== expected.length) throw new Error('Saved mech part count does not match its loadout');
+        expected.forEach(function (entry) {
+          var id = mech.partInstanceIds.find(function (partId) {
+            var part = restoredInventory.parts.find(function (item) { return item.instanceId === partId; });
+            return part && part.slot === entry[0] && part.definitionId === entry[1];
+          });
+          if (!id || usedIds[id]) throw new Error('Saved mech has missing, mismatched, or duplicated part instances');
+          var part = restoredInventory.parts.find(function (item) { return item.instanceId === id; });
+          if (index === 0 && (!part.protectedFromBet || !part.protectedFromModification)) {
+            throw new Error('Initial mech parts must remain protected');
+          }
+          if (index > 0 && (part.protectedFromBet || part.protectedFromModification)) {
+            throw new Error('Protected parts cannot be installed in additional mechs');
+          }
+          usedIds[id] = true;
+        });
+      }
+      restoredSlots.forEach(function (mech, index) {
+        if (index === 0 || mech !== null) verifyMech(mech, index);
+      });
+      if (!restoredSlots[snapshot.activeSlot]) throw new Error('Saved active slot is empty');
+      inventory = restoredInventory;
+      slots = restoredSlots;
+      activeSlot = snapshot.activeSlot;
+      initialLoadout = clone(restoredSlots[0].loadout);
+      inventory.parts.forEach(function (part) {
+        var match = /^garage-part-(\\d+)$/.exec(part.instanceId);
+        if (match) sequence = Math.max(sequence, Number(match[1]));
+      });
+    }
+
+    if (options.initialSnapshot) {
+      restoreSnapshot(options.initialSnapshot);
+    } else {
+      var initialBodyType = choose(domain.MECH_TYPES);
+      initialLoadout = {
+        bodyType: initialBodyType,
+        headId: choose(catalog.heads).id,
+        rightArmId: choose(catalog.rightArms).id,
+        leftArmId: initialBodyType === 'flyer' ? null : choose(catalog.leftArms).id,
+        drillId: initialBodyType === 'flyer' ? choose(catalog.drills).id : null
+      };
+      validateLoadout(initialLoadout);
+      var initialParts = createLoadoutParts(initialLoadout, true);
+      slots[0] = Object.freeze({
+        slotIndex: 0,
+        locked: true,
+        protectedFromBet: true,
+        loadout: clone(initialLoadout),
+        partInstanceIds: initialParts.map(function (part) { return part.instanceId; })
+      });
+    }
 
     function getPart(instanceId) {
       return inventory.parts.find(function (part) { return part.instanceId === instanceId; }) || null;
