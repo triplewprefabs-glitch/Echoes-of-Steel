@@ -59,6 +59,7 @@
         spawn: JSON.parse(JSON.stringify(stage.spawn)),
         exit: JSON.parse(JSON.stringify(stage.exit)),
         dispose: function () {
+          meshes.forEach(function (mesh) { mesh.dispose(); });
           container.dispose();
         }
       };
