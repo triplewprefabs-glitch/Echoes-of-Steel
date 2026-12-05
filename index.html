@@ -3432,7 +3432,8 @@
           }
           var wrapper = createAbandonedUnitModel3D(loadout);
           try {
-            alignMechModelToGround(wrapper);
+            var modelRoot = wrapper.getChildren && wrapper.getChildren()[0];
+            if (modelRoot) alignMechModelToGround(modelRoot);
             wrapper.name = 'campaign-neutral-mech-' + descriptor.id;
             if (context && context.parent) wrapper.parent = context.parent;
             var p = descriptor.position || { x: 0, y: 0, z: 0 };
