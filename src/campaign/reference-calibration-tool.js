@@ -126,7 +126,18 @@
     function restoreDraft(stageIndex) {
       var draft = draftStore.load(stageIndex);
       if (!draft) return false;
-      selections = draft.selections;
+      selections = draft.selections.map(function (rect) {
+        var restored = Object.assign({}, rect);
+        if (!restored.kind) restored.kind = draft.kind || 'platform';
+        if (restored.worldDepth == null) restored.worldDepth = Number(draft.worldDepth) || 1;
+        if (restored.depth == null) restored.depth = Number(draft.layerDepth) || 0;
+        if (restored.collidable == null) restored.collidable = draft.collidable !== false;
+        if (restored.materialId == null) restored.materialId = draft.materialId || '';
+        if (restored.destructible == null && draft.destructible === true) {
+          restored.destructible = { maxHealth: Number(draft.health) || 100 };
+        }
+        return restored;
+      });
       worldWidth.value = draft.worldWidth == null ? '' : draft.worldWidth;
       worldHeight.value = draft.worldHeight == null ? '' : draft.worldHeight;
       worldDepth.value = draft.worldDepth == null ? '1' : draft.worldDepth;
@@ -145,7 +156,9 @@
       if (!selections.length) { listNode.appendChild(el('p', 'Nenhuma região marcada ainda.')); return; }
       selections.forEach(function (rect, index) {
         var row = styled(el('div'), 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #334155;');
-        row.appendChild(el('span', (index + 1) + '. x:' + Math.round(rect.x) + ' y:' + Math.round(rect.y) +
+        var detail = (rect.kind || 'platform') + (rect.destructible ? ' · destrutível' : '') +
+          (rect.collidable === false ? ' · sem colisão' : '');
+        row.appendChild(el('span', (index + 1) + '. ' + detail + ' · x:' + Math.round(rect.x) + ' y:' + Math.round(rect.y) +
           ' · ' + Math.round(rect.width) + '×' + Math.round(rect.height) + ' px'));
         var remove = el('button', 'Remover'); remove.type = 'button'; remove.className = 'btn';
         remove.addEventListener('click', function () { selections.splice(index, 1); refreshList(); draw(); updateOutput(); saveDraft(); });
@@ -156,25 +169,31 @@
       if (!activeImage) throw new Error('Carregue uma referência antes de exportar');
       if (!dimensionsReady()) throw new Error('Informe largura e altura do cenário em unidades de mundo');
       var width = Number(worldWidth.value), height = Number(worldHeight.value);
-      var pieceDepth = Number(worldDepth.value), layerZ = Number(layerDepth.value);
       if (!Number.isFinite(width) || width <= 0 || !Number.isFinite(height) || height <= 0) {
         throw new RangeError('World width and height must be positive finite numbers');
       }
-      if (!Number.isFinite(pieceDepth) || pieceDepth <= 0) throw new RangeError('3D piece thickness must be a positive finite number');
-      if (!Number.isFinite(layerZ)) throw new RangeError('Layer Z must be a finite number');
-      if (destructible.checked && !collidable.checked) throw new Error('Destructible structures must block passage');
-      if (destructible.checked && (!Number.isFinite(Number(health.value)) || Number(health.value) <= 0)) {
-        throw new RangeError('Destructible health must be a positive finite number');
-      }
       var calibration = layout.createCalibration({ imageWidth: activeImage.width, imageHeight: activeImage.height,
-        worldWidth: width, worldHeight: height, depth: layerZ });
+        worldWidth: width, worldHeight: height, depth: 0 });
       return calibration.geometry(selections.map(function (rect, index) {
+        var pieceDepth = Number(rect.worldDepth == null ? worldDepth.value : rect.worldDepth);
+        var layerZ = Number(rect.depth == null ? layerDepth.value : rect.depth);
+        var blocksPassage = rect.collidable == null ? collidable.checked : rect.collidable;
+        var destructibleConfig = rect.destructible === true
+          ? { maxHealth: Number(rect.maxHealth == null ? health.value : rect.maxHealth) }
+          : rect.destructible;
+        if (!Number.isFinite(pieceDepth) || pieceDepth <= 0) throw new RangeError('Region ' + (index + 1) + ': 3D thickness must be positive and finite');
+        if (!Number.isFinite(layerZ)) throw new RangeError('Region ' + (index + 1) + ': layer Z must be finite');
+        if (destructibleConfig && !blocksPassage) throw new Error('Region ' + (index + 1) + ': destructible structures must block passage');
+        if (destructibleConfig && (!Number.isFinite(Number(destructibleConfig.maxHealth)) || Number(destructibleConfig.maxHealth) <= 0)) {
+          throw new RangeError('Region ' + (index + 1) + ': destructible health must be positive and finite');
+        }
         var item = { id: 'stage-' + String(currentIndex).padStart(2, '0') + '-region-' + String(index + 1).padStart(2, '0'),
           x: rect.x, y: rect.y, width: rect.width, height: rect.height,
-          worldDepth: pieceDepth,
-          kind: kind.value, collidable: collidable.checked };
-        if (materialId.value.trim()) item.materialId = materialId.value.trim();
-        if (destructible.checked) item.destructible = { maxHealth: Number(health.value) };
+          worldDepth: pieceDepth, depth: layerZ,
+          kind: rect.kind || kind.value, collidable: blocksPassage };
+        var regionMaterial = rect.materialId == null ? materialId.value.trim() : String(rect.materialId).trim();
+        if (regionMaterial) item.materialId = regionMaterial;
+        if (destructibleConfig) item.destructible = { maxHealth: Number(destructibleConfig.maxHealth) };
         return item;
       }));
     }
@@ -214,7 +233,7 @@
       header.appendChild(el('strong', 'CALIBRAÇÃO VISUAL · REFERÊNCIAS DA CAMPANHA'));
       var closeButton = el('button', 'Fechar'); closeButton.className = 'btn'; closeButton.type = 'button';
       closeButton.addEventListener('click', close); header.appendChild(closeButton); card.appendChild(header);
-      card.appendChild(styled(el('p', 'Selecione uma fase e arraste sobre a imagem para marcar pisos, paredes, plataformas ou estruturas. As coordenadas são medidas em pixels da imagem original. A imagem é apenas referência; a geometria exportada será 3D.'), 'color:#cbd5e1;line-height:1.45;'));
+      card.appendChild(styled(el('p', 'Defina as propriedades padrão e arraste sobre a imagem para marcar uma região. Cada nova região guarda seu próprio tipo, material, colisão, espessura, camada Z e configuração de destruição; alterar os controles não modifica regiões já marcadas.'), 'color:#cbd5e1;line-height:1.45;'));
 
       var controls = styled(el('div'), 'display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:10px 0;');
       function field(labelText, inputNode) {
@@ -261,8 +280,20 @@
       canvas.addEventListener('pointermove', function (event) { if (dragStart) { dragEnd = imagePoint(event); draw(); } });
       canvas.addEventListener('pointerup', function (event) {
         if (!dragStart || !activeImage) return; dragEnd = imagePoint(event);
-        try { selections.push(pixelRectFromDrag(dragStart, dragEnd, activeImage.width, activeImage.height)); refreshList(); updateOutput(); saveDraft(); }
-        catch (error) { setStatus(error.message, true); }
+        try {
+          var selected = pixelRectFromDrag(dragStart, dragEnd, activeImage.width, activeImage.height);
+          if (destructible.checked && !collidable.checked) throw new Error('Estruturas destrutíveis precisam bloquear a passagem');
+          if (destructible.checked && (!Number.isFinite(Number(health.value)) || Number(health.value) <= 0)) {
+            throw new RangeError('A vida da estrutura destrutível deve ser positiva');
+          }
+          selected.kind = kind.value;
+          selected.materialId = materialId.value.trim();
+          selected.collidable = collidable.checked;
+          selected.worldDepth = Number(worldDepth.value);
+          selected.depth = Number(layerDepth.value);
+          if (destructible.checked) selected.destructible = { maxHealth: Number(health.value) };
+          selections.push(selected); refreshList(); updateOutput(); saveDraft();
+        } catch (error) { setStatus(error.message, true); }
         dragStart = null; dragEnd = null; draw();
       });
       imageWrap.appendChild(canvas); workspace.appendChild(imageWrap);
