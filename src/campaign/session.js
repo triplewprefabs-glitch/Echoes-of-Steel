@@ -74,9 +74,9 @@
       });
       gameplay.setEnabled(options.enabled !== false);
     } catch (error) {
-      if (gameplay && typeof gameplay.dispose === 'function') gameplay.dispose();
-      if (runtime && typeof runtime.dispose === 'function') runtime.dispose();
-      if (actorFactory && typeof actorFactory.dispose === 'function') actorFactory.dispose();
+      try { if (gameplay && typeof gameplay.dispose === 'function') gameplay.dispose(); } catch (_) {}
+      try { if (runtime && typeof runtime.dispose === 'function') runtime.dispose(); } catch (_) {}
+      try { if (actorFactory && typeof actorFactory.dispose === 'function') actorFactory.dispose(); } catch (_) {}
       throw error;
     }
 
@@ -102,11 +102,12 @@
     }
     function dispose() {
       if (disposed) return;
-      gameplay.saveForNextStage();
       disposed = true;
-      gameplay.dispose();
-      runtime.dispose();
-      actorFactory.dispose();
+      var cleanupError = null;
+      try { gameplay.dispose(); } catch (error) { cleanupError = error; }
+      try { runtime.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
+      try { actorFactory.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
+      if (cleanupError) throw cleanupError;
     }
 
     return Object.freeze({
