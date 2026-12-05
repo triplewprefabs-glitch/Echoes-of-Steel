@@ -40,7 +40,7 @@
       };
       if (descriptor.kind === 'enemy') {
         instance.campaignEnemyDefinition = clone(enemyDefinition);
-        instance.campaignBehaviorConfig = clone(enemyDefinition.behavior || null);
+        instance.campaignBehaviorConfig = clone(enemyDefinition && enemyDefinition.behavior || null);
       }
       actors[descriptor.id] = record;
       instance.campaignActorId = descriptor.id;
