@@ -72,6 +72,20 @@ test("campaign scene schema rejects invalid dimensions, missing collision flags 
   assert.throws(() => schema.validateStage(duplicate), /duplicate scene object id/);
 });
 
+test("campaign scene schema accepts destructible solid structures and rejects non-solid destructibles", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry.push({
+    id: "blast-door", kind: "structure",
+    position: { x: 10, y: 2, z: 0 },
+    size: { width: 1, height: 4, depth: 3 },
+    collidable: true, destructible: { maxHealth: 150 }
+  });
+  assert.equal(schema.validateStage(stage), true);
+  stage.geometry[1].collidable = false;
+  assert.throws(() => schema.validateStage(stage), /must be collidable/);
+});
+
 test("campaign scene schema requires abandoned mechs to be explicitly pilotable", async () => {
   const schema = await loadSchema();
   const stage = validStage();
