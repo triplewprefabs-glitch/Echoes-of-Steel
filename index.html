@@ -552,6 +552,7 @@
   <script src="./src/catalog/catalog.js"></script>
   <script src="./src/loadout/loadouts.js"></script>
   <script src="./src/loadout/garage.js"></script>
+  <script src="./src/loadout/storage.js"></script>
   <script src="./src/loadout/garage-ui.js"></script>
   <script src="./src/loadout/hangar-adapter.js"></script>
 
@@ -645,9 +646,38 @@
         mode2D: false
       };
 
-      // Garagem inicial separada do loadout legado do treino: esta prévia não altera o mech ativo.
-      var garage = window.MWGarage.create({ catalog: CATALOG });
+      // A garagem é restaurada somente depois de validar slots, loadouts, IDs e travas.
+      // Se o registro estiver corrompido/incompatível, inicia uma garagem nova e mantém
+      // o Modo Treino funcional; o snapshot inválido nunca é aplicado parcialmente.
+      var persistedGarageSnapshot = window.MWLoadoutStorage.load();
+      var garage;
+      try {
+        garage = window.MWGarage.create({
+          catalog: CATALOG,
+          initialSnapshot: persistedGarageSnapshot || undefined
+        });
+      } catch (restoreError) {
+        window.__MW_GARAGE_RESTORE_ERROR__ = String(restoreError && restoreError.message || restoreError);
+        garage = window.MWGarage.create({ catalog: CATALOG });
+      }
       window.MWGarageSession = garage;
+
+      function saveGarage() {
+        return window.MWLoadoutStorage.save(garage.getSnapshot());
+      }
+      saveGarage();
+      window.addEventListener('beforeunload', saveGarage);
+
+      // Ao reabrir o jogo, restaura também o mech adicional que estava selecionado.
+      var restoredActiveSlot = garage.getSnapshot().activeSlot;
+      if (restoredActiveSlot > 0) {
+        var restoredActiveLoadout = garage.getSnapshot().slots[restoredActiveSlot].loadout;
+        state.bodyType = restoredActiveLoadout.bodyType;
+        state.headId = restoredActiveLoadout.headId;
+        state.rightArmId = restoredActiveLoadout.rightArmId;
+        state.leftArmId = restoredActiveLoadout.leftArmId;
+        state.drillId = restoredActiveLoadout.drillId;
+      }
 
       // Adaptador temporário entre os seletores legados e o inventário de peças.
       // O estado do hangar é validado antes de reconstruir o modelo 3D.
@@ -673,6 +703,7 @@
         // apenas as mudanças feitas no mech atualmente selecionado.
         var activeSlot = garage.getSnapshot().activeSlot;
         if (activeSlot > 0) garage.updateMechLoadout(activeSlot, snapshot.loadout);
+        saveGarage();
       }
 
       syncStateFromHangarAdapter(hangarAdapter.snapshot());
@@ -682,6 +713,7 @@
           onCreate: function (slotIndex) {
             try {
               garage.createMech(slotIndex, hangarAdapter.snapshot().loadout);
+              saveGarage();
               toast('Mech criado no slot ' + (slotIndex + 1) + '.');
               renderGarage();
             } catch (err) {
@@ -692,6 +724,7 @@
             try {
               syncCurrentUnitHpStorage();
               var selected = garage.selectSlot(slotIndex);
+              saveGarage();
               var loadout = selected.slots[slotIndex].loadout;
               state.bodyType = loadout.bodyType;
               state.headId = loadout.headId;
@@ -723,6 +756,7 @@
             try {
               var activeSlot = garage.getSnapshot().activeSlot;
               var updated = garage.equipPart(activeSlot, instanceId);
+              saveGarage();
               var loadout = updated.slots[activeSlot].loadout;
               state.bodyType = loadout.bodyType;
               state.headId = loadout.headId;
