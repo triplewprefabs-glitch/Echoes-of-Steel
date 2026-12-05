@@ -54,7 +54,6 @@ function setup(ctx) {
       root:new FakeNode("enemy-visual"),campaignActorId:"enemy1",campaignKind:"enemy"
     }}
   };
-  actors.wreck.instance.root.position.set(4,1,0);
   actors.enemy1.instance.root.position.set(2,1,0);
   const actorFactory={getActor:id=>actors[id]||null,getActors:()=>Object.keys(actors).map(id=>actors[id].instance)};
   ctx.MWCampaignVisuals={createNeutralMech(){return {root:visualRoot,position:visualRoot.position,dispose(){visualRoot.dispose();}};}};
@@ -144,6 +143,7 @@ test("abandoned mechs receive independent damage and become unavailable when des
 });
 test("enemy combat adapter selects the nearest living abandoned mech and routes damage",async()=>{
   const ctx=await load(),{gameplay,actors}=setup(ctx);
+  actors.wreck.instance.root.position.set(4,1,0);
   const combat=actors.enemy1.instance.campaignCombat;
   assert.ok(combat);
   const target=combat.findTarget(5);
