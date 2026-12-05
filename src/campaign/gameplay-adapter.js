@@ -133,7 +133,7 @@
       if (typeof options.spawnMechVisual === 'function') {
         visual = options.spawnMechVisual(descriptor, { scene: scene });
       } else if (root.MWCampaignVisuals && typeof root.MWCampaignVisuals.createNeutralMech === 'function') {
-        visual = root.MWCampaignVisuals.createNeutralMech(descriptor, { stageId: options.stageId || null });
+        visual = root.MWCampaignVisuals.createNeutralMech(descriptor, { stageId: options.stageId || null, stageNumber: options.stageNumber || 1 });
       } else {
         throw new Error('Campaign mech visual adapter is not ready');
       }
