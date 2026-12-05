@@ -140,6 +140,23 @@
       updateOutput();
       return true;
     }
+    function restoreDraft(stageIndex) {
+      var draft = draftStore.load(stageIndex);
+      if (!draft) return false;
+      selections = draft.selections;
+      worldWidth.value = draft.worldWidth == null ? '' : draft.worldWidth;
+      worldHeight.value = draft.worldHeight == null ? '' : draft.worldHeight;
+      worldDepth.value = draft.worldDepth == null ? '1' : draft.worldDepth;
+      layerDepth.value = draft.layerDepth == null ? '0' : draft.layerDepth;
+      kind.value = draft.kind || 'platform';
+      materialId.value = draft.materialId || '';
+      collidable.checked = draft.collidable !== false;
+      destructible.checked = draft.destructible === true;
+      health.value = draft.health == null ? '100' : draft.health;
+      refreshList();
+      updateOutput();
+      return true;
+    }
     function refreshList() {
       listNode.textContent = '';
       if (!selections.length) { listNode.appendChild(el('p', 'Nenhuma região marcada ainda.')); return; }
@@ -183,7 +200,7 @@
       if (!dimensionsReady()) {
         output.value = JSON.stringify(selections.map(function (rect, index) {
           return { id: 'region-' + (index + 1), pixelRect: rect };
-        }), null, 2); return;
+        }), null, 2); saveDraft(); return;
       }
       try { output.value = JSON.stringify(buildGeometry(), null, 2); } catch (error) { output.value = error.message; }
       saveDraft();
@@ -191,13 +208,16 @@
     function loadReference(index) {
       if (activeImage) saveDraft();
       currentIndex = index; selections = []; activeImage = null; dragStart = null; dragEnd = null;
-      context.clearRect(0, 0, canvas.width, canvas.height); refreshList(); updateOutput();
+      context.clearRect(0, 0, canvas.width, canvas.height); refreshList(); output.value = '[]';
       setStatus('Carregando imagem de referência ' + index + '…');
       catalog.load(index).then(function (loaded) {
         if (currentIndex !== index) return;
         activeImage = loaded; canvas.width = loaded.width; canvas.height = loaded.height;
-        canvas.style.width = '100%'; canvas.style.height = 'auto'; draw();
-        setStatus(loaded.reference.title + ' · ' + loaded.width + ' × ' + loaded.height + ' px · ' + loaded.reference.credit + ' / VGMaps');
+        canvas.style.width = '100%'; canvas.style.height = 'auto';
+        var restored = restoreDraft(index);
+        draw();
+        setStatus(loaded.reference.title + ' · ' + loaded.width + ' × ' + loaded.height + ' px · ' + loaded.reference.credit + ' / VGMaps' +
+          (restored ? ' · marcações restauradas' : ' · nova calibração'));
       }).catch(function (error) { if (currentIndex === index) setStatus(error.message + '. Verifique a conexão com VGMaps.', true); });
     }
     function close() { if (panel && panel.parentNode) panel.parentNode.removeChild(panel); }
