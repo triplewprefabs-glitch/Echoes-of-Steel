@@ -278,7 +278,7 @@ test("enemy combat selects the active pilot as a target and applies damage",asyn
 test("enemy combat targets the piloted abandoned mech only once",async()=>{
   const ctx=await load(),{gameplay,actors}=setup(ctx);
   gameplay.controller.enterMech("wreck");
-  actors.enemy1.instance.root.position.set(5,1,0);
+  actors.enemy1.instance.root.position.set(1,1,0);
   const target=actors.enemy1.instance.campaignCombat.findTarget(5);
   assert.equal(target.actorId,gameplay.playerTargetId);
   assert.equal(target.hp,100);
