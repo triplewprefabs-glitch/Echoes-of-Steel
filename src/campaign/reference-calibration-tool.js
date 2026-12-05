@@ -99,11 +99,12 @@
     var draftStore = options.draftStore || createDraftStore(storage, options.storageKey);
     if (!doc || !catalog || !layout) throw new Error('Document, reference catalog and layout calibration are required');
     var panel = null, activeImage = null, selections = [], canvas = null, context = null;
-    var dragStart = null, dragEnd = null, status = null, listNode = null, output = null;
+    var dragStart = null, dragEnd = null, status = null, listNode = null, actorListNode = null, output = null;
     var worldWidth = null, worldHeight = null, layerDepth = null, worldDepth = null, kind = null, materialId = null;
     var collidable = null, destructible = null, health = null, currentIndex = 1;
     var stageId = null, stageTitle = null, stageDepth = null;
     var spawnX = null, spawnY = null, exitX = null, exitY = null, markerMode = null;
+    var actors = [], actorKind = null, actorDefinition = null, actorZ = null, actorPilotable = null;
 
     function el(tag, text) { var node = doc.createElement(tag); if (text != null) node.textContent = text; return node; }
     function styled(node, css) { node.style.cssText = css; return node; }
@@ -140,6 +141,14 @@
       }
       drawMarker(spawnX && spawnX.value, spawnY && spawnY.value, '#22c55e', 'ENTRADA');
       drawMarker(exitX && exitX.value, exitY && exitY.value, '#f97316', 'SAÍDA');
+      actors.forEach(function (actor, index) {
+        var x = Number(actor.pixel.x), y = Number(actor.pixel.y);
+        context.save(); context.fillStyle = actor.kind === 'enemy' ? '#ef4444' :
+          actor.kind === 'neutral-mech' ? '#a78bfa' : actor.kind === 'pickup' ? '#facc15' : '#38bdf8';
+        context.beginPath(); context.arc(x, y, Math.max(7, canvas.width / 110), 0, Math.PI * 2); context.fill();
+        context.fillStyle = '#020617'; context.font = 'bold ' + Math.max(11, canvas.width / 100) + 'px sans-serif';
+        context.fillText(String(index + 1), x - 4, y + 4); context.restore();
+      });
       if (dragStart && dragEnd) {
         context.save(); context.strokeStyle = '#facc15'; context.lineWidth = Math.max(2, canvas.width / 1200);
         context.setLineDash([8, 5]);
@@ -168,12 +177,16 @@
         stageDepth: stageDepth ? stageDepth.value : '',
         spawnX: spawnX ? spawnX.value : '', spawnY: spawnY ? spawnY.value : '',
         exitX: exitX ? exitX.value : '', exitY: exitY ? exitY.value : '',
-        selections: selections
+        selections: selections,
+        actors: actors
       });
     }
     function restoreDraft(stageIndex) {
       var draft = draftStore.load(stageIndex);
       if (!draft) return false;
+      actors = Array.isArray(draft.actors) ? draft.actors.map(function (actor) {
+        return JSON.parse(JSON.stringify(actor));
+      }) : [];
       selections = draft.selections.map(function (rect) {
         var restored = Object.assign({}, rect);
         if (!restored.kind) restored.kind = draft.kind || 'platform';
@@ -203,8 +216,25 @@
       if (exitX) exitX.value = draft.exitX == null ? '' : draft.exitX;
       if (exitY) exitY.value = draft.exitY == null ? '' : draft.exitY;
       refreshList();
+      refreshActorList();
       updateOutput();
       return true;
+    }
+    function refreshActorList() {
+      if (!actorListNode) return;
+      actorListNode.textContent = '';
+      if (!actors.length) { actorListNode.appendChild(el('p', 'Nenhum ator marcado ainda.')); return; }
+      actors.forEach(function (actor, index) {
+        var row = styled(el('div'), 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #334155;');
+        row.appendChild(el('span', (index + 1) + '. ' + actor.kind + ' · ' +
+          (actor.enemyDefinitionId || actor.mechDefinitionId || actor.rewardId || actor.id) +
+          ' · x:' + actor.pixel.x + ' y:' + actor.pixel.y + ' px'));
+        var remove = el('button', 'Remover'); remove.type = 'button'; remove.className = 'btn';
+        remove.addEventListener('click', function () {
+          actors.splice(index, 1); refreshActorList(); draw(); updateOutput(); saveDraft();
+        });
+        row.appendChild(remove); actorListNode.appendChild(row);
+      });
     }
     function refreshList() {
       listNode.textContent = '';
@@ -273,15 +303,13 @@
         spawnZ: 0,
         exitZ: 0,
         selections: selections,
-        actors: []
+        actors: actors
       });
     }
     function updateOutput() {
-      if (!selections.length) { output.value = '[]'; saveDraft(); return; }
+      if (!selections.length && !actors.length) { output.value = '[]'; saveDraft(); return; }
       if (!dimensionsReady()) {
-        output.value = JSON.stringify(selections.map(function (rect, index) {
-          return { id: 'region-' + (index + 1), pixelRect: rect };
-        }), null, 2); saveDraft(); return;
+        output.value = JSON.stringify({ regions: selections, actors: actors }, null, 2); saveDraft(); return;
       }
       try {
         if (stageDepth && stageDepth.value.trim() && spawnX && spawnX.value.trim() &&
@@ -295,7 +323,7 @@
     }
     function loadReference(index) {
       if (activeImage) saveDraft();
-      currentIndex = index; selections = []; activeImage = null; dragStart = null; dragEnd = null; markerMode = null;
+      currentIndex = index; selections = []; actors = []; activeImage = null; dragStart = null; dragEnd = null; markerMode = null;
       context.clearRect(0, 0, canvas.width, canvas.height); refreshList(); output.value = '[]';
       setStatus('Carregando imagem de referência ' + index + '…');
       catalog.load(index).then(function (loaded) {
