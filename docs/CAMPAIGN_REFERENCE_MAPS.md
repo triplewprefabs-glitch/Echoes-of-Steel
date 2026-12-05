@@ -64,6 +64,10 @@ Cada seleção registra coordenadas e dimensões em pixels da imagem original. A
 
 A ferramenta não presume a escala de nenhuma fase: os campos de dimensões do mundo começam vazios e precisam ser definidos após medição. A imagem remota é exibida em canvas, mas não há leitura de pixels nem exportação de textura; o resultado é geometria independente.
 
+### Propriedades independentes por região
+
+Cada retângulo marcado captura os valores atuais dos controles no momento do arraste: tipo de geometria, material, bloqueio de passagem, espessura 3D, posição Z e, quando aplicável, vida/destrutibilidade. Assim, uma mesma fase pode combinar pisos, paredes, tetos, plataformas e estruturas destrutíveis com configurações distintas. Alterar os controles afeta apenas as próximas regiões; para mudar uma região já criada, remova-a e marque-a novamente com os novos valores. Os parâmetros específicos de cada região também são preservados no rascunho local.
+
 ### Persistência das marcações
 
 As marcações da ferramenta são salvas automaticamente no armazenamento local do navegador, separadas por fase, na chave `metal-warriors.campaign-calibration.v1`. Ao reabrir a ferramenta ou trocar de fase, as regiões e os parâmetros de escala, espessura, camada Z, tipo, material, colisão e destrutibilidade são restaurados. Isso permite trabalhar sem criar ou enviar arquivos auxiliares. A persistência depende de o navegador permitir armazenamento local; se estiver bloqueado ou sem espaço, a ferramenta continua funcionando durante a sessão, mas não consegue garantir restauração após fechar a página.
