@@ -14,7 +14,12 @@ class FakeNode {
   constructor(name){this.name=name;this.position=new Vector3();this.scaling=new Vector3(1,1,1);this.enabled=true;this.children=[];}
   setEnabled(v){this.enabled=v;}
   isEnabled(){return this.enabled;}
-  getAbsolutePosition(){return this.position.clone();}
+  getAbsolutePosition(){
+    const p=this.position.clone();
+    let parent=this.parent;
+    while(parent){if(parent.position){p.x+=parent.position.x;p.y+=parent.position.y;p.z+=parent.position.z;}parent=parent.parent;}
+    return p;
+  }
   dispose(){this.disposed=true;}
 }
 class FakeMesh extends FakeNode {
@@ -185,7 +190,8 @@ test("enemy behavior patrols, chases, attacks and respects its cooldown",async()
   assert.equal(attacks,1);
   behavior.update(.1);
   assert.equal(actors.wreck.instance.hp,85);
-  behavior.update(.5);
+  behavior.update(.25);
+  behavior.update(.1);
   assert.equal(actors.wreck.instance.hp,70);
   actors.wreck.instance.hp=0;
   actors.wreck.descriptor.destroyed=true;
