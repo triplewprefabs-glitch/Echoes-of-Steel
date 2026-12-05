@@ -86,7 +86,7 @@ O módulo `src/loadout/garage.js` cria a estrutura inicial da garagem sem depend
 
 A aleatoriedade pode ser injetada para que os testes sejam reproduzíveis.
 
-**Importante:** esta garagem é a fundação de domínio e ainda não substitui o mech atualmente controlado no protótipo. A seleção visual dos sete espaços, a instalação das peças da garagem no modelo 3D e a persistência entre sessões ainda serão integradas em etapas próprias.
+A primeira prévia visual foi adicionada ao hangar por `src/loadout/garage-ui.js`: ela mostra os sete espaços, identifica o slot inicial como bloqueado e informa que suas peças não podem ser editadas nem apostadas. Os seis slots adicionais aparecem vazios e reservados. A prévia é somente leitura; clicar/visualizar a garagem ainda não troca o mech controlado.\n\n**Importante:** esta garagem é a fundação de domínio e ainda não substitui o mech atualmente controlado no protótipo. A seleção efetiva de mechs, a instalação das peças da garagem no modelo 3D e a persistência entre sessões ainda serão integradas em etapas próprias.
 
 O protótipo continua abrindo diretamente no **Modo Treino**. A pista, os seletores de classe, o hangar, o avanço manual de fase, o spawn de alvos e os controles de diagnóstico permanecem disponíveis para testar mudanças sem depender de campanha ou multiplayer. O modo treino não será removido quando a campanha for adicionada.
 
