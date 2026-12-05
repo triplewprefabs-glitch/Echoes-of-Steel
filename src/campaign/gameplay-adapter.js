@@ -364,8 +364,57 @@
             return { handled: false, ignored: true, reason: 'enemy-unavailable' };
           }
           return damageActor(targetActorId, amount, 'enemy:' + enemyActorId);
+        },
+        attackTarget: function (targetActorId, config) {
+          return fireEnemyWeapon(enemyActorId, targetActorId, config || {});
         }
       });
+    }
+
+    function fireEnemyWeapon(enemyActorId, targetActorId, config) {
+      var record = actorFactory.getActor(enemyActorId);
+      if (!record || record.kind !== 'enemy' || !record.instance) {
+        return { handled: false, ignored: true, reason: 'enemy-unavailable' };
+      }
+      var definition = record.enemyDefinition || record.instance.campaignEnemyDefinition || {};
+      var side = config && config.weaponSide || 'right';
+      var profile = definition.weapons && definition.weapons[side];
+      var callbacks = record.instance.campaignWeaponCallbacks;
+      if (!profile || !callbacks || typeof callbacks.getMuzzlePosition !== 'function') {
+        return { handled: false, ignored: true, reason: 'enemy-weapon-adapter-unavailable' };
+      }
+      var muzzle = callbacks.getMuzzlePosition(side, record.instance);
+      if (!muzzle || !Number.isFinite(muzzle.x) || !Number.isFinite(muzzle.y)) {
+        return { handled: false, ignored: true, reason: 'enemy-weapon-muzzle-unavailable' };
+      }
+      var targetRecord = actorFactory.getActor(targetActorId);
+      var targetPosition = targetRecord && targetRecord.instance ? actorPosition(targetRecord.instance) : null;
+      if (!targetPosition) return { handled: false, ignored: true, reason: 'enemy-target-unavailable' };
+      var dx = targetPosition.x - muzzle.x;
+      var dy = targetPosition.y - muzzle.y;
+      var distance = Math.hypot(dx, dy);
+      if (distance < 0.0001) return { handled: false, ignored: true, reason: 'invalid-aim-vector' };
+      var directionX = dx / distance, directionY = dy / distance;
+      var mesh = B.MeshBuilder.CreateSphere('campaign-enemy-shot-' + (++projectileId), {
+        diameter: Number(profile.radius) > 0 ? profile.radius * 2 : 0.12, segments: 8
+      }, scene);
+      mesh.position.set(muzzle.x, muzzle.y, Number(muzzle.z) || 0);
+      mesh.isPickable = false;
+      mesh.checkCollisions = false;
+      var material = new B.StandardMaterial('campaign-enemy-shot-mat-' + projectileId, scene);
+      material.emissiveColor = profile.color ? B.Color3.FromHexString(profile.color) : new B.Color3(1, 0.35, 0.2);
+      mesh.material = material;
+      var disposedShot = false;
+      projectiles.push({
+        mesh: mesh, x: muzzle.x, y: muzzle.y,
+        vx: directionX * profile.speed, vy: directionY * profile.speed,
+        damage: profile.damage, life: Number(profile.life) || 2,
+        source: 'campaign-enemy:' + enemyActorId, targetActorId: targetActorId,
+        dispose: function () {
+          if (!disposedShot) { disposedShot = true; if (mesh && !mesh.isDisposed()) mesh.dispose(); }
+        }
+      });
+      return { handled: true, projectileId: projectileId, targetActorId: targetActorId };
     }
 
     function bindEnemyCombatAdapters() {
@@ -389,7 +438,11 @@
           };
           if (actor.campaignBehaviorConfig && actor.campaignBehaviorCallbacks &&
               typeof actor.campaignBehaviorCallbacks.moveToward === 'function') {
-            actor.createCampaignBehavior(actor.campaignBehaviorConfig, actor.campaignBehaviorCallbacks);
+            var behaviorConfig = Object.assign({}, actor.campaignBehaviorConfig);
+            var weaponProfile = behaviorConfig.weaponSide && actor.campaignEnemyDefinition &&
+              actor.campaignEnemyDefinition.weapons && actor.campaignEnemyDefinition.weapons[behaviorConfig.weaponSide];
+            if (weaponProfile) behaviorConfig.attackCooldown = Math.max(behaviorConfig.attackCooldown, weaponProfile.cooldown);
+            actor.createCampaignBehavior(behaviorConfig, actor.campaignBehaviorCallbacks);
           }
         }
       });
@@ -440,8 +493,9 @@
         if (length > 0.0001) {
           var ray = new B.Ray(new B.Vector3(p.x, p.y, 0), new B.Vector3(dx / length, dy / length, 0), length + 0.08);
           var hit = scene.pickWithRay(ray, function (m) {
-            return !!m && m !== p.mesh && m.checkCollisions === true && m.metadata &&
-              (!!m.metadata.campaignStageId || !!m.metadata.campaignActorId);
+            if (!m || m === p.mesh || m.checkCollisions !== true || !m.metadata) return false;
+            if (p.targetActorId && m.metadata.campaignActorId && m.metadata.campaignActorId !== p.targetActorId) return false;
+            return !!m.metadata.campaignStageId || !!m.metadata.campaignActorId;
           });
           if (hit && hit.hit && hit.pickedMesh) {
             var handled = false;
@@ -648,9 +702,14 @@
         if (!root.MWCampaignEnemyBehavior || typeof root.MWCampaignEnemyBehavior.create !== 'function') {
           throw new Error('Campaign enemy behavior module is not loaded');
         }
+        var normalizedConfig = Object.assign({}, config || {});
+        var enemyRecord = actorFactory.getActor(enemyActorId);
+        var weaponProfile = normalizedConfig.weaponSide && enemyRecord && enemyRecord.enemyDefinition &&
+          enemyRecord.enemyDefinition.weapons && enemyRecord.enemyDefinition.weapons[normalizedConfig.weaponSide];
+        if (weaponProfile) normalizedConfig.attackCooldown = Math.max(normalizedConfig.attackCooldown || 0, weaponProfile.cooldown);
         var behavior = root.MWCampaignEnemyBehavior.create({
           combat: createEnemyCombatAdapter(enemyActorId),
-          config: config,
+          config: normalizedConfig,
           callbacks: callbacks || {}
         });
         enemyBehaviors.push(behavior);
