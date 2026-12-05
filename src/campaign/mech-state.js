@@ -13,7 +13,8 @@
       mechDefinitionId: value.mechDefinitionId,
       loadout: clone(value.loadout),
       source: value.source === 'abandoned' ? 'abandoned' : 'original',
-      sourceActorId: typeof value.sourceActorId === 'string' ? value.sourceActorId : null
+      sourceActorId: typeof value.sourceActorId === 'string' ? value.sourceActorId : null,
+      playerMode: value.playerMode === 'pilot' ? 'pilot' : 'mech'
     };
     if (Number.isFinite(value.hp) && value.hp >= 0) result.hp = value.hp;
     if (Number.isFinite(value.maxHp) && value.maxHp > 0) result.maxHp = value.maxHp;
@@ -55,7 +56,7 @@
       if (typeof actorId !== 'string' || !actorId.trim()) throw new TypeError('Neutral mech actor ID is required');
       vitals = vitals || {};
       return set({ mechDefinitionId: mechDefinitionId, loadout: loadout, source: 'abandoned',
-        sourceActorId: actorId, hp: vitals.hp, maxHp: vitals.maxHp });
+        sourceActorId: actorId, hp: vitals.hp, maxHp: vitals.maxHp, playerMode: 'mech' });
     }
     function updateVitals(hp, maxHp) {
       if (!current) throw new Error('Campaign mech state has not been initialized');
