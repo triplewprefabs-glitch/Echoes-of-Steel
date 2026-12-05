@@ -233,7 +233,7 @@
         var d = Math.hypot(p.x - pilot.position.x, p.y - pilot.position.y);
         if (d < best) { best = d; nearest = actor.campaignActorId; }
       });
-      if (nearest) controller.enterMech(nearest);
+      if (nearest && nearest !== controller.getSnapshot().sourceActorId) controller.enterMech(nearest);
       else controller.switchToOriginal();
     }
 
