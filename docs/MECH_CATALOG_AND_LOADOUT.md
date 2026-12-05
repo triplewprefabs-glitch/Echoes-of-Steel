@@ -68,7 +68,7 @@ Foi acrescentado `src/loadout/hangar-adapter.js`, carregado antes de `runGame()`
 - Os seletores continuam sendo os controles existentes. A reconstrução 3D só acontece depois da validação do loadout.
 - O loadout do mech permanece separado do modo Piloto, para que a sincronização das peças não force o jogador a sair do piloto.
 
-**Limites desta etapa:** o inventário ainda existe somente em memória durante a sessão. Ainda não há gravação em `localStorage`, banco online, transferência de apostas, geração aleatória de peças iniciais, bloqueio por propriedade/inventário ou tela visual de coleção. Os seletores legados ainda mostram opções do catálogo conforme a fase; esta ponte técnica não transforma todo o catálogo em recompensas desbloqueadas.
+**Limites desta etapa:** o inventário local é salvo em `localStorage` com versão de esquema e validação ao restaurar. Ainda não há banco online, transferência de apostas ou sincronização entre dispositivos. Os seletores legados ainda mostram opções do catálogo conforme a fase; esta ponte técnica não transforma todo o catálogo em recompensas desbloqueadas.
 
 
 ## Garagem de sete mechs e Modo Treino
@@ -106,4 +106,19 @@ O painel `INVENTÁRIO DE PEÇAS` apresenta cada instância com seu tipo, nome, r
 - Após equipar, o loadout, os seletores do hangar e o modelo 3D são sincronizados; instâncias inalteradas são preservadas.
 - O corpo/chassi aparece no inventário para identificação, mas sua troca é feita pelo seletor de classe, pois precisa ocorrer junto com braço esquerdo ou broca compatível.
 
-O inventário continua em memória durante a sessão. Não há ainda persistência entre sessões nem peças recebidas de campanha/apostas. Os seletores antigos do Modo Treino ainda podem criar instâncias a partir das opções liberadas do catálogo; a montagem definitiva baseada exclusivamente em propriedade será consolidada quando esses controles legados forem substituídos.
+O inventário e os sete slots agora persistem entre sessões no navegador. Ainda não há peças recebidas de campanha/apostas nem sincronização online. Os seletores antigos do Modo Treino ainda podem criar instâncias a partir das opções liberadas do catálogo; a montagem definitiva baseada exclusivamente em propriedade será consolidada quando esses controles legados forem substituídos.
+
+
+## Miniaturas e persistência local
+
+O inventário agora apresenta miniaturas simbólicas por categoria de peça (corpo, cabeça, braços e broca), com cores e glifos distintos. Elas são indicadores visuais de categoria, não renders fiéis dos modelos 3D. Quando os assets reais de cada peça forem fornecidos/organizados, essas miniaturas poderão ser substituídas por imagens correspondentes sem alterar o sistema de inventário.
+
+O módulo `src/loadout/storage.js` grava o snapshot da garagem em `localStorage` sob a chave `metal-warriors.garage`, com versão de esquema. São persistidos:
+- os sete slots e o slot ativo;
+- os IDs únicos das instâncias;
+- modelos, raridade, atributos e pintura de cada peça;
+- flags de proteção do mech inicial.
+
+Na inicialização, `src/loadout/garage.js` valida a estrutura, os loadouts, a correspondência entre peças e slots, a unicidade das instâncias e a proteção do slot inicial antes de aceitar o snapshot. Dados corrompidos ou incompatíveis não são aplicados parcialmente; o jogo inicia uma garagem nova para manter o Modo Treino acessível.
+
+A persistência é local ao navegador/dispositivo e não substitui armazenamento de servidor. Limpar os dados do site ou trocar de navegador/dispositivo remove o acesso a essa cópia local. A transferência de apostas online continuará dependendo de backend autoritativo.
