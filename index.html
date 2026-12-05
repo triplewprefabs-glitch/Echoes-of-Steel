@@ -847,9 +847,22 @@
         return campaignDirector.getSnapshot();
       };
       window.MWStartCampaign = function () {
-        if (!campaignDirector) throw new Error('Configure os mapas e adaptadores da campanha primeiro.');
-        var progress = campaignDirector.getSnapshot().progress;
-        return progress.started ? campaignDirector.continueCampaign() : campaignDirector.start();
+        if (campaignDirector) {
+          var progress = campaignDirector.getSnapshot().progress;
+          return progress.started ? campaignDirector.continueCampaign() : campaignDirector.start();
+        }
+        if (window.MWCampaignProgressSession) return window.MWCampaignProgressSession.start();
+        throw new Error('Configure os mapas e adaptadores da campanha primeiro.');
+      };
+      window.MWCompleteCampaignStage = function (stageId) {
+        if (campaignDirector) {
+          if (stageId && stageId !== campaignDirector.activeStageId) {
+            throw new Error('Only the active campaign stage can be completed');
+          }
+          return campaignDirector.completeCurrent();
+        }
+        if (window.MWCampaignProgressSession) return window.MWCampaignProgressSession.completeStage(stageId);
+        throw new Error('A progressão da campanha ainda não foi configurada.');
       };
       window.MWContinueCampaign = function () {
         if (!campaignDirector) throw new Error('O diretor da campanha ainda não foi configurado.');
