@@ -9,11 +9,17 @@
     }
     var stages = new Map();
 
+    function deepFreeze(value) {
+      if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
+      Object.keys(value).forEach(function (key) { deepFreeze(value[key]); });
+      return Object.freeze(value);
+    }
+
     function register(stage) {
       schema.validateStage(stage);
       if (stages.has(stage.id)) throw new Error('Campaign stage already registered: ' + stage.id);
       var copy = JSON.parse(JSON.stringify(stage));
-      stages.set(copy.id, Object.freeze(copy));
+      stages.set(copy.id, deepFreeze(copy));
       return get(copy.id);
     }
     function get(id) { return stages.get(id) || null; }
