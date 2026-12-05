@@ -50,3 +50,11 @@ test("campaign cinematic module exposes intro and ending scenes", async ({ page 
   await page.evaluate(() => window.MWCinematics.close());
   await expect(page.locator("#mw-cinematic-overlay")).toBeHidden();
 });
+
+test("UI notifications module displays toast messages", async ({ page }) => {
+  await page.goto("/index.html");
+  await page.waitForFunction(() => !!window.MWUI);
+  await page.evaluate(() => window.MWUI.toast("Teste de notificação"));
+  await expect(page.locator("#toast-banner")).toHaveText("Teste de notificação");
+  await expect(page.locator("#toast-banner")).not.toHaveClass(/hidden/);
+});
