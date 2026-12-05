@@ -6244,6 +6244,84 @@
       }
 
       function bindUIEvents() {
+        var exportGarageButton = document.getElementById('btn-garage-export');
+        var importGarageButton = document.getElementById('btn-garage-import');
+        var importGarageFile = document.getElementById('garage-import-file');
+
+        if (exportGarageButton) {
+          exportGarageButton.addEventListener('click', function () {
+            try {
+              var backupText = window.MWGarageBackup.serialize(garage.getSnapshot());
+              var backupBlob = new Blob([backupText], { type: 'application/json' });
+              var backupUrl = URL.createObjectURL(backupBlob);
+              var downloadLink = document.createElement('a');
+              downloadLink.href = backupUrl;
+              downloadLink.download = 'metal-warriors-garage-backup.json';
+              document.body.appendChild(downloadLink);
+              downloadLink.click();
+              downloadLink.remove();
+              URL.revokeObjectURL(backupUrl);
+              toast('Backup da garagem exportado.');
+            } catch (backupError) {
+              toast('Não foi possível exportar o backup: ' + backupError.message);
+            }
+          });
+        }
+
+        if (importGarageButton && importGarageFile) {
+          importGarageButton.addEventListener('click', function () {
+            importGarageFile.click();
+          });
+          importGarageFile.addEventListener('change', function () {
+            var file = importGarageFile.files && importGarageFile.files[0];
+            if (!file) return;
+            var reader = new FileReader();
+            reader.onload = function () {
+              try {
+                var importedSnapshot = window.MWGarageBackup.parse(reader.result);
+                // Constrói e valida uma garagem isolada antes de substituir a atual.
+                // Qualquer falha mantém intactos o inventário e o mech em uso.
+                var importedGarage = window.MWGarage.create({
+                  catalog: CATALOG,
+                  initialSnapshot: importedSnapshot
+                });
+                var importedState = importedGarage.getSnapshot();
+                var importedSlot = importedState.activeSlot;
+                var importedLoadout = importedState.slots[importedSlot].loadout;
+                garage = importedGarage;
+                state.bodyType = importedLoadout.bodyType;
+                state.headId = importedLoadout.headId;
+                state.rightArmId = importedLoadout.rightArmId;
+                state.leftArmId = importedLoadout.leftArmId;
+                state.drillId = importedLoadout.drillId;
+                hangarAdapter = window.MWHangarAdapter.create({
+                  catalog: CATALOG,
+                  initialLoadout: importedLoadout
+                });
+                var importedBodySelect = document.getElementById('sel-body');
+                if (importedBodySelect) importedBodySelect.value = state.bodyType;
+                populateCatalogSelectors();
+                document.querySelectorAll('.quick-class-btn').forEach(function (btn) {
+                  btn.classList.toggle('btn-primary', btn.dataset.quickClass === state.bodyType);
+                });
+                saveGarage();
+                buildProceduralUnit(true);
+                renderGarage();
+                toast('Backup importado e validado com sucesso.');
+              } catch (importError) {
+                toast('Backup recusado; garagem atual preservada: ' + importError.message);
+              } finally {
+                importGarageFile.value = '';
+              }
+            };
+            reader.onerror = function () {
+              importGarageFile.value = '';
+              toast('Não foi possível ler o arquivo de backup.');
+            };
+            reader.readAsText(file);
+          });
+        }
+
         window.addEventListener('keydown', function (e) {
           keys[e.code] = true;
           if (e.code === 'Digit1') { selectQuickClass('biped'); }
