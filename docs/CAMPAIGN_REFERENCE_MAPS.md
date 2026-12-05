@@ -30,6 +30,32 @@ Mapas de *Metal Warriors* para SNES disponibilizados pelo VGMaps. Criador indica
 | 11 | Final Mission 1 | https://vgmaps.de/maps/view?m=10222 | https://vgmaps.de/files/snes/maps/metal-warriors-final-mission-1-snes-map.webp | 102 KiB |
 | 12 | Final Mission 2 | https://vgmaps.de/maps/view?m=10223 | https://vgmaps.de/files/snes/maps/metal-warriors-final-mission-2-snes-map.webp | 100 KiB |
 
+## Catálogo remoto no jogo
+
+Foi adicionado `src/campaign/reference-catalog.js`, carregado pelo `index.html`. Ele registra os 12 links diretos WebP verificados no VGMaps, preserva a ordem das fases e atribui crédito a Spanettone. O catálogo não copia nem hospeda os binários: carrega a imagem sob demanda pelo navegador e obtém `naturalWidth`/`naturalHeight` somente depois do carregamento.
+
+API disponível:
+
+- `MWCampaignReferenceCatalog.list()` — lista as 12 referências.
+- `MWCampaignReferenceCatalog.get(1..12)` — consulta uma referência por ordem de campanha.
+- `MWCampaignReferenceCatalog.load(index)` — carrega a imagem remota e retorna imagem, dimensões e proporção.
+- `MWCampaignReferenceCatalog.loadAndCalibrate(index, { worldWidth, worldHeight, depth })` — carrega a imagem e cria a calibração pixel→mundo usando as dimensões reais recebidas.
+
+Exemplo:
+
+```js
+const reference = await MWCampaignReferenceCatalog.load(1);
+console.log(reference.width, reference.height, reference.aspectRatio);
+
+const calibrated = await MWCampaignReferenceCatalog.loadAndCalibrate(1, {
+  worldWidth: 180,
+  worldHeight: 45,
+  depth: 0
+});
+```
+
+O carregamento remoto depende de conexão com VGMaps e pode falhar se o host estiver indisponível ou bloquear a requisição. A imagem é usada para inspeção/referência; não é aplicada como plano de fundo jogável nem usada para extrair pixels por canvas. O cenário continua sendo construído com geometria 3D própria. As dimensões de mundo do exemplo são ilustrativas e não representam escala aprovada da fase.
+
 ## Pendências para a implementação
 
 1. Os 12 links diretos para os WebP originais foram identificados e abertos no VGMaps. Ainda falta copiar e versionar os binários no repositório: o ambiente de execução desta etapa não conseguiu resolver o domínio `vgmaps.de` para download direto. Os tamanhos da tabela são os informados nas páginas, não medições locais.
@@ -37,4 +63,4 @@ Mapas de *Metal Warriors* para SNES disponibilizados pelo VGMaps. Criador indica
 3. Criar as definições oficiais de cenário no schema da campanha, incluindo dimensões, colisões, profundidade, destrutibilidade e pontos de spawn/saída.
 4. Validar cada cenário com o gameplay lateral 2.5D e com o Modo Treino preservado e independente.
 
-**Estado:** as 12 referências foram verificadas visualmente no VGMaps e seus links diretos WebP estão registrados; os arquivos ainda não estão armazenados no repositório, e os mapas não foram reconstruídos nem cadastrados como fases jogáveis.
+**Estado:** as 12 referências e o catálogo remoto estão registrados; os binários não estão armazenados no repositório. O carregamento remoto e a leitura de dimensões estão implementados, mas dependem de conexão com VGMaps. Os mapas ainda não foram reconstruídos nem cadastrados como fases jogáveis.
