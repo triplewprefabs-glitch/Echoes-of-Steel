@@ -58,3 +58,62 @@ test("garage exposes only read snapshots and cannot mutate its stored inventory"
   assert.equal(second.inventory.parts.length, 4);
   assert.notEqual(second.slots[0].loadout.headId, "corrupted");
 });
+
+test("additional garage slots can be created and selected without unlocking the starter", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  const loadout = garage.getInitialLoadout();
+  const created = garage.createMech(1, loadout);
+  assert.ok(created.slots[1]);
+  assert.equal(created.slots[1].locked, false);
+  assert.equal(created.slots[1].protectedFromBet, false);
+  assert.equal(created.slots[1].partInstanceIds.length, 4);
+  assert.equal(created.inventory.parts.length, 8);
+  assert.ok(created.inventory.parts.slice(4).every(part => !part.protectedFromBet && !part.protectedFromModification));
+  assert.equal(created.slots[0].locked, true);
+  assert.equal(garage.selectSlot(1).activeSlot, 1);
+  assert.throws(() => garage.createMech(0, loadout), /slots 2 through 7/);
+  assert.throws(() => garage.selectSlot(2), /empty/);
+  assert.throws(() => garage.createMech(1, loadout), /already occupied/);
+});
+
+test("initial mech cannot be edited or equipped, and its parts cannot be wagered", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  const initial = garage.getSnapshot();
+  const protectedPartId = initial.slots[0].partInstanceIds[1];
+  const ordinaryPartId = initial.inventory.parts.find(part => !part.protectedFromBet);
+  assert.equal(garage.canBet(protectedPartId).valid, false);
+  assert.match(garage.canBet(protectedPartId).reason, /protected initial mech/i);
+  assert.throws(() => garage.editMech(0, garage.getInitialLoadout()), /initial mech slot cannot be edited/);
+  assert.throws(() => garage.equipPart(0, protectedPartId), /initial mech slot cannot be edited/);
+  assert.throws(() => garage.equipPart(0, ordinaryPartId), /initial mech slot cannot be edited/);
+});
+
+test("mechs created in additional slots use independent, wager-eligible part instances", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  garage.createMech(1, garage.getInitialLoadout());
+  const snapshot = garage.getSnapshot();
+  const additionalParts = snapshot.inventory.parts.filter(part => !part.protectedFromBet);
+  assert.equal(additionalParts.length, 4);
+  assert.ok(additionalParts.every(part => garage.canBet(part.instanceId).valid));
+  assert.equal(new Set(snapshot.slots[1].partInstanceIds).size, 4);
+  assert.ok(snapshot.slots[1].partInstanceIds.every(id => !snapshot.slots[0].partInstanceIds.includes(id)));
+});
+
+test("garage rejects invalid loadouts and never edits a protected slot through editMech", async () => {
+  const context = await createContext();
+  const garage = context.MWGarage.create({ random: () => 0 });
+  const invalidFlyer = {
+    bodyType: "flyer",
+    headId: "visor_tatico",
+    rightArmId: "metralhadora_laser",
+    leftArmId: "sabre_plasma",
+    drillId: null
+  };
+  assert.throws(() => garage.createMech(1, invalidFlyer), /cannot equip a left arm|require a drill/i);
+  garage.createMech(1, garage.getInitialLoadout());
+  assert.throws(() => garage.editMech(1, invalidFlyer), /cannot equip a left arm|require a drill/i);
+  assert.equal(garage.getSnapshot().slots[1].loadout.leftArmId, garage.getInitialLoadout().leftArmId);
+});
