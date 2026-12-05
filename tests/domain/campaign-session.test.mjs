@@ -34,7 +34,7 @@ test("campaign session wires stage runtime, actor factory, gameplay and progress
   session.completeStage();
   session.dispose();
   assert.equal(session.active,false);
-  assert.deepEqual(calls,["validate","factory-create","runtime-create","load:stage-1","actor:neutral","gameplay-create:stage-1","enabled:true","update:0.016","save","save","complete:stage-1","save","gameplay-dispose","runtime-dispose","factory-dispose"]);
+  assert.deepEqual(calls,["factory-create","runtime-create","validate","load:stage-1","actor:neutral","gameplay-create:stage-1","enabled:true","update:0.016","save","save","complete:stage-1","save","gameplay-dispose","runtime-dispose","factory-dispose"]);
 });
 test("campaign session cleans up actor factory when stage construction fails",async()=>{
   const ctx=await load(),calls=setup(ctx,true);
