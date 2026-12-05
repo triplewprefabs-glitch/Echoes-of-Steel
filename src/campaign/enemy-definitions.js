@@ -44,6 +44,12 @@
       if (behavior.attackRange > behavior.detectionRange) {
         throw new RangeError('Enemy behavior.attackRange cannot exceed detectionRange');
       }
+      if (behavior.weaponSide != null && behavior.weaponSide !== 'right' && behavior.weaponSide !== 'left') {
+        throw new TypeError('Enemy behavior.weaponSide must be right or left');
+      }
+      if (behavior.weaponSide && !weapons[behavior.weaponSide]) {
+        throw new TypeError('Enemy behavior.weaponSide must reference a registered weapon profile');
+      }
     }
     return clone(definition);
   }
