@@ -431,6 +431,7 @@ test("enemy targeting and directed projectiles account for depth and hit the 3D 
   const ctx=await load(),{gameplay,actors,scene}=setup(ctx);
   gameplay.controller.exitMech();
   gameplay.pilot.physicsRoot.position.set(4,1,3);
+  actors.wreck.instance.root.position.set(30,1,0);
   const enemy=actors.enemy1;
   enemy.instance.root.position.set(2,1,0);
   enemy.enemyDefinition={weapons:{right:{speed:20,damage:17,cooldown:0.4}}};
