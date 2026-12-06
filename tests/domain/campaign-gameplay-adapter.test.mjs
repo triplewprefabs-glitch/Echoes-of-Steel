@@ -246,6 +246,36 @@ test("enemy weapon uses a collider-based muzzle fallback when no visual weapon a
   behavior.dispose();
   gameplay.dispose();
 });
+test("campaign enemies receive damage, visual hit callbacks, and a death event",async()=>{
+  const ctx=await load();
+  const visualEvents=[];
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    const enemy=records.enemy1;
+    enemy.enemyDefinition={id:"grunt",visualId:"grunt-model",stats:{maxHp:40}};
+    enemy.instance.campaignEnemyDefinition=enemy.enemyDefinition;
+    enemy.instance.campaignDamageCallbacks={
+      onDamage:event=>visualEvents.push({type:"damage",health:event.health,damage:event.damage}),
+      onDeath:event=>visualEvents.push({type:"death",health:event.health})
+    };
+  });
+  const enemy=actors.enemy1.instance;
+  assert.ok(enemy.physicsRoot,"enemy collider should be registered for projectile impacts");
+  assert.equal(enemy.hp,undefined);
+  const first=gameplay.damageEnemy("enemy1",15,"campaign-player",{x:2,y:1,z:0});
+  assert.equal(first.handled,true);
+  assert.equal(first.health,25);
+  assert.equal(enemy.hp,25);
+  assert.equal(actors.enemy1.descriptor.hp,25);
+  assert.deepEqual(visualEvents[0],{type:"damage",health:25,damage:15});
+  const last=gameplay.damageEnemy("enemy1",25,"campaign-player");
+  assert.equal(last.destroyed,true);
+  assert.equal(enemy.hp,0);
+  assert.equal(actors.enemy1.descriptor.destroyed,true);
+  assert.equal(enemy.physicsRoot.isEnabled(),false);
+  assert.deepEqual(visualEvents[1],{type:"death",health:0});
+  assert.equal(gameplay.damageEnemy("enemy1",10,"campaign-player").ignored,true);
+  gameplay.dispose();
+});
 test("campaign elevator carries a grounded mech upward",async()=>{
   const ctx=await load();
   const campaignRuntime={update(){return [{
