@@ -202,3 +202,32 @@ test("campaign scene schema validates segment shapes and safe detach thresholds"
   stage.geometry[1].segments[0].detachAtHealth = 50;
   assert.throws(() => schema.validateStage(stage), /detachAtHealth/);
 });
+
+
+test("campaign scene schema validates structural support references and rejects unknown ids and cycles", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry.push(
+    {
+      id: "support-pillar", kind: "structure",
+      position: { x: 5, y: 2, z: 0 }, size: { width: 1, height: 4, depth: 1 },
+      collidable: true, destructible: { maxHealth: 50 }
+    },
+    {
+      id: "upper-platform", kind: "platform",
+      position: { x: 5, y: 5, z: 0 }, size: { width: 5, height: 0.5, depth: 3 },
+      collidable: true, supportedBy: ["support-pillar", "floor-main"]
+    }
+  );
+  assert.equal(schema.validateStage(stage), true);
+  stage.geometry[2].supportedBy = ["missing-pillar"];
+  assert.throws(() => schema.validateStage(stage), /references unknown collidable geometry/);
+  stage.geometry[2].supportedBy = ["upper-platform"];
+  assert.throws(() => schema.validateStage(stage), /cannot reference itself/);
+  stage.geometry[2].supportedBy = ["support-pillar"];
+  stage.geometry[0].supportedBy = ["upper-platform"];
+  assert.throws(() => schema.validateStage(stage), /cannot contain cycles/);
+  stage.geometry[0].supportedBy = undefined;
+  stage.geometry[2].supportedBy = ["support-pillar", "support-pillar"];
+  assert.throws(() => schema.validateStage(stage), /duplicate ids/);
+});
