@@ -26,6 +26,25 @@
       'aerial-mech': 'aerial',
       'sphere-drone': 'drone'
     });
+    // Spawn adapters receive a complete tactical preset so each aerial class
+    // can select its own movement, altitude band, and attack spacing.
+    var ENEMY_PROFILES = Object.freeze({
+      'flying-biped-mech': Object.freeze({
+        movementMode: 'flying', tactic: 'intercept', attackStyle: 'close-burst',
+        preferredRange: 2.8, retreatRange: 1.1, chaseSpeed: 3.2,
+        minAltitude: 2.2, maxAltitude: 4.2, burstCount: 2, burstInterval: 0.16
+      }),
+      'aerial-mech': Object.freeze({
+        movementMode: 'flying', tactic: 'standoff-strafe', attackStyle: 'ranged-volley',
+        preferredRange: 7, retreatRange: 4.5, chaseSpeed: 2.2,
+        minAltitude: 4, maxAltitude: 7, burstCount: 3, burstInterval: 0.22
+      }),
+      'sphere-drone': Object.freeze({
+        movementMode: 'flying', tactic: 'swarm-dive', attackStyle: 'rapid-contact',
+        preferredRange: 1.5, retreatRange: 0, chaseSpeed: 4.6,
+        minAltitude: 1.1, maxAltitude: 2.8, burstCount: 1, burstInterval: 0.1
+      })
+    });
 
     function buildSpawnQueue(wave) {
       var queue = [];
@@ -140,8 +159,8 @@
             spawnLane: nextSpawn.spawnLane,
             targetSector: nextSpawn.targetSector,
             spawnAltitude: nextSpawn.spawnAltitude,
-            movementMode: nextSpawn.type === 'flying-biped-mech' || nextSpawn.type === 'aerial-mech' ||
-              nextSpawn.type === 'sphere-drone' ? 'flying' : 'ground'
+            movementMode: ENEMY_PROFILES[nextSpawn.type] ? ENEMY_PROFILES[nextSpawn.type].movementMode : 'ground',
+            behaviorProfile: ENEMY_PROFILES[nextSpawn.type] || null
           });
           if (enemyId == null) break;
           alive.push(enemyId);
@@ -165,7 +184,8 @@
       start: start, update: update, reportEnemyDefeated: reportEnemyDefeated,
       enemyReachedBase: enemyReachedBase, dispose: dispose,
       getSnapshot: snapshot,
-      getEnemyTypes: function () { return ENEMY_TYPES; }
+      getEnemyTypes: function () { return ENEMY_TYPES; },
+      getEnemyProfiles: function () { return ENEMY_PROFILES; }
     });
   }
 
