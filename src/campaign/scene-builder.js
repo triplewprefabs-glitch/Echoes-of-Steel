@@ -358,7 +358,6 @@
 
       function startStructuralCollapse(node) {
         if (!node || !node.active || node.falling) return;
-        node.active = false;
         node.falling = true;
         node.mesh.metadata = node.mesh.metadata || {};
         node.mesh.metadata.structuralCollapse = true;
