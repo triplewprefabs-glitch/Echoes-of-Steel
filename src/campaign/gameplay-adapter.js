@@ -371,7 +371,7 @@
       return { handled: true, ignored: false, actorId: actorId, applied: before - health, health: health, maxHp: maxHp, destroyed: destroyed };
     }
 
-    function detachEnemyPart(mesh, event, callbacks) {
+    function detachEnemyPart(mesh, event) {
       if (!mesh || !mesh.position || typeof mesh.position.x !== 'number') return null;
       var world = typeof mesh.getAbsolutePosition === 'function'
         ? mesh.getAbsolutePosition().clone() : mesh.position.clone();
@@ -393,7 +393,6 @@
         disposed: false
       };
       detachedParts.push(detached);
-      if (typeof callbacks.onPartDetached === 'function') callbacks.onPartDetached(detached);
       return detached;
     }
 
@@ -468,7 +467,7 @@
       if (destroyed) {
         part.destroyed = true;
         var mesh = part.mesh || part.root || part.node;
-        var detached = detachEnemyPart(mesh, event, callbacks);
+        var detached = detachEnemyPart(mesh, event);
         if (typeof callbacks.onPartDestroyed === 'function') callbacks.onPartDestroyed(event);
         if (detached && typeof callbacks.onPartDetached === 'function') callbacks.onPartDetached(detached);
         if (typeof part.onDestroyed === 'function') part.onDestroyed(event);
