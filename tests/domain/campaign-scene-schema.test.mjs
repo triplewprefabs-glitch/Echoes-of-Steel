@@ -135,6 +135,25 @@ test("campaign scene schema validates optional independently destructible struct
 });
 
 
+test("campaign scene schema validates blast resistance bounds", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry.push({
+    id: "resistant-wall", kind: "structure",
+    position: { x: 10, y: 2, z: 0 }, size: { width: 4, height: 4, depth: 3 }, collidable: true,
+    blastResistance: 0.35,
+    segments: [
+      { id: "panel", offset: { x: 0, y: 0, z: 0 }, size: { width: 2, height: 4, depth: 3 }, blastResistance: 0.8, destructible: { maxHealth: 100 } }
+    ]
+  });
+  assert.equal(schema.validateStage(stage), true);
+  stage.geometry[1].segments[0].blastResistance = 1.1;
+  assert.throws(() => schema.validateStage(stage), /blastResistance must be between 0 and 1/);
+  stage.geometry[1].segments[0].blastResistance = 0.5;
+  stage.geometry[1].blastResistance = -0.1;
+  assert.throws(() => schema.validateStage(stage), /blastResistance must be between 0 and 1/);
+});
+
 test("campaign scene schema validates segment shapes and safe detach thresholds", async () => {
   const schema = await loadSchema();
   const stage = validStage();
