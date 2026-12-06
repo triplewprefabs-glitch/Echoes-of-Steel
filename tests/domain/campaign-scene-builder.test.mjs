@@ -318,6 +318,9 @@ test("area damage reaches nearby destructible segments with distance falloff and
   assert.equal(constant.length, 2);
   assert.equal(constant[0].applied, 10);
   assert.equal(constant[1].applied, 5);
+  const excluded = built.applyAreaDamage({ position: { x: 10, y: 2, z: 0 }, radius: 4, damage: 10, excludeIds: ["blast-wall--near"] });
+  assert.equal(excluded.length, 1);
+  assert.equal(excluded[0].segmentId, "resistant");
   assert.throws(() => built.applyAreaDamage({ position: { x: 0, y: 0 }, radius: 2, damage: 10 }), /position/);
   assert.throws(() => built.applyAreaDamage({ position: { x: 0, y: 0, z: 0 }, radius: 0, damage: 10 }), /radius/);
   built.dispose();
