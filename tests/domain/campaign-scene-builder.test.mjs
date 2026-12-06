@@ -335,6 +335,43 @@ test("destroying an explosive structure section triggers a bounded multi-section
   bounded.dispose();
 });
 
+test("one chain cannot apply repeated damage to a section reached by multiple secondary blasts", async () => {
+  const Builder = await loadBuilder();
+  const input = stage();
+  input.geometry = input.geometry.filter(item => item.id !== "door");
+  input.geometry.push({
+    id: "branching-wall", kind: "structure",
+    position: { x: 10, y: 2, z: 0 },
+    size: { width: 6, height: 4, depth: 3 }, collidable: true,
+    segments: [
+      {
+        id: "charge-left", offset: { x: 0, y: 0, z: 0 },
+        size: { width: 1, height: 3, depth: 2 }, destructible: { maxHealth: 10 },
+        chainReaction: { radius: 4, damage: 10, falloff: "constant", maxDepth: 2 }
+      },
+      {
+        id: "charge-right", offset: { x: 2, y: 0, z: 0 },
+        size: { width: 1, height: 3, depth: 2 }, destructible: { maxHealth: 10 },
+        chainReaction: { radius: 4, damage: 10, falloff: "constant", maxDepth: 2 }
+      },
+      {
+        id: "shared-panel", offset: { x: 4, y: 0, z: 0 },
+        size: { width: 1, height: 3, depth: 2 }, destructible: { maxHealth: 10 }
+      }
+    ]
+  });
+  const built = Builder.create({ BABYLON: fakeBabylon(), scene: {} }).build(input);
+  const results = built.applyAreaDamage({
+    position: { x: 11, y: 2, z: 0 }, radius: 1.1, damage: 10, falloff: "constant"
+  });
+  assert.equal(results.length, 3);
+  assert.equal(new Set(results.map(item => item.id)).size, 3);
+  assert.equal(results.find(item => item.segmentId === "shared-panel").chainDepth, 1);
+  assert.equal(results.find(item => item.segmentId === "shared-panel").applied, 10);
+  assert.equal(built.destructibles.find(item => item.id === "branching-wall--shared-panel").health, 0);
+  built.dispose();
+});
+
 test("area damage reaches nearby destructible segments with distance falloff and blast resistance", async () => {
   const Builder = await loadBuilder();
   const BABYLON = fakeBabylon();
