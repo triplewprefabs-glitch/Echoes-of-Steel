@@ -101,6 +101,14 @@
       if (disposed) throw new Error('Campaign session is disposed');
       return runtime.applyAreaDamage(blast);
     }
+    function damageDebris(mesh, amount, source) {
+      if (disposed) throw new Error('Campaign session is disposed');
+      return runtime.damageDebris(mesh, amount, source);
+    }
+    function pushDebris(push) {
+      if (disposed) return 0;
+      return runtime.pushDebris(push);
+    }
     function setEnabled(value) {
       if (disposed) return;
       gameplay.setEnabled(value);
@@ -123,6 +131,8 @@
       update: update,
       setEnabled: setEnabled,
       applyAreaDamage: applyAreaDamage,
+      damageDebris: damageDebris,
+      pushDebris: pushDebris,
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
       dispose: dispose,
