@@ -109,6 +109,10 @@
       if (disposed) return 0;
       return runtime.pushDebris(push);
     }
+    function getDebrisState() {
+      if (disposed) return [];
+      return runtime.getDebrisState();
+    }
     function setEnabled(value) {
       if (disposed) return;
       gameplay.setEnabled(value);
@@ -133,6 +137,7 @@
       applyAreaDamage: applyAreaDamage,
       damageDebris: damageDebris,
       pushDebris: pushDebris,
+      getDebrisState: getDebrisState,
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
       dispose: dispose,
