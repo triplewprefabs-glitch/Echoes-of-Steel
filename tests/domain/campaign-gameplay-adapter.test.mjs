@@ -932,3 +932,56 @@ test("enemies with jump speed escape a collapsing campaign platform once",async(
   assert.ok(enemy.velocityY>0,"collapse should trigger the configured escape impulse");
   gameplay.dispose();
 });
+
+
+test("ground enemy routes toward a reachable elevator when the player is on another level",async()=>{
+  const lift=new FakeMesh("reachable-lift");
+  lift.position.set(4,0,0);
+  lift.checkCollisions=true;
+  const runtime={
+    getElevatorState(){return [{id:"lift",mesh:lift,startY:0,travelY:5,halfWidth:1.5,halfHeight:.2,halfDepth:1.2,falling:false}];},
+    update(){return [{id:"lift",mesh:lift,previousX:4,previousY:0,previousZ:0,deltaX:0,deltaY:.1,deltaZ:0,halfWidth:1.5,halfHeight:.2,halfDepth:1.2}];}
+  };
+  const {gameplay,actors}=setup(await load(),runtime);
+  const enemy=actors.enemy1.instance;
+  enemy.physicsRoot=new FakeMesh("enemy-route-physics");
+  enemy.physicsRoot.position.set(2,1.1,0);
+  enemy.physicsRoot.ellipsoid=new Vector3(.4,.9,.3);
+  enemy.grounded=true;
+  gameplay.activeRig.physicsRoot.position.set(8,5,0);
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:12,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
+  });
+  behavior.update(.25);
+  assert.ok(enemy.physicsRoot.position.x>2 && enemy.physicsRoot.position.x<8,
+    "the enemy should move toward the elevator instead of chasing directly toward the upper-level target");
+  assert.ok(enemy.physicsRoot.position.x<4.01);
+  behavior.dispose();
+  gameplay.dispose();
+});
+
+test("ground enemy refuses unreachable or collapsing elevators for a different-level target",async()=>{
+  for (const liftState of [
+    {travelY:1,falling:false},
+    {travelY:5,falling:true}
+  ]) {
+    const lift=new FakeMesh("invalid-lift");
+    lift.position.set(4,0,0);
+    lift.checkCollisions=true;
+    const runtime={getElevatorState(){return [{id:"lift",mesh:lift,startY:0,travelY:liftState.travelY,halfWidth:2,halfHeight:.2,halfDepth:2,falling:liftState.falling}];},update(){return [];}};
+    const {gameplay,actors}=setup(await load(),runtime);
+    const enemy=actors.enemy1.instance;
+    enemy.physicsRoot=new FakeMesh("enemy-no-route-physics");
+    enemy.physicsRoot.position.set(2,1.1,0);
+    enemy.physicsRoot.ellipsoid=new Vector3(.4,.9,.3);
+    enemy.grounded=true;
+    gameplay.activeRig.physicsRoot.position.set(8,5,0);
+    const behavior=gameplay.createEnemyBehavior("enemy1",{
+      detectionRange:12,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
+    });
+    behavior.update(.25);
+    assert.equal(enemy.physicsRoot.position.x,2,"without a valid lift, the enemy must not push into an impossible horizontal chase");
+    behavior.dispose();
+    gameplay.dispose();
+  }
+});
