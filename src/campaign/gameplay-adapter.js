@@ -929,6 +929,15 @@
       }
       return {
         updatePhysics: updatePhysics,
+        onSurfaceCollapse: function () {
+          var jumpSpeed = Number(stats.jumpSpeed);
+          if (Number.isFinite(jumpSpeed) && jumpSpeed > 0) {
+            velocityY = jumpSpeed;
+            actor.velocityY = jumpSpeed;
+            actor.grounded = false;
+            actor.campaignSurfaceEscaping = true;
+          }
+        },
         moveToward: moveToward,
         patrol: function (dt) {
           if (!patrolPoints.length) return;
@@ -1238,6 +1247,55 @@
       });
     }
 
+    function carryEnemiesOnMovingSurfaces(displacements) {
+      if (!Array.isArray(displacements) || typeof actorFactory.getActors !== 'function') return;
+      var enemies = actorFactory.getActors().filter(function (actor) {
+        return actor && actor.campaignKind === 'enemy' && actor.destroyed !== true && actor.hp !== 0;
+      });
+      enemies.forEach(function (actor) {
+        var physics = ensureEnemyPhysics(actor);
+        if (!physics || !physics.position || typeof physics.moveWithCollisions !== 'function') return;
+        var half = physics.ellipsoid || actor.campaignCollider || {};
+        var halfWidth = Number(half.x != null ? half.x : half.halfWidth) || 0.38;
+        var halfHeight = Number(half.y != null ? half.y : half.halfHeight) || 0.78;
+        var halfDepth = Number(half.z != null ? half.z : half.halfDepth) || 0.32;
+        var wasGrounded = actor.grounded === true;
+        var riding = false;
+        displacements.forEach(function (surface) {
+          if (!surface || !surface.mesh) return;
+          var dx = Number(surface.deltaX) || 0;
+          var dy = Number(surface.deltaY) || 0;
+          var dz = Number(surface.deltaZ) || 0;
+          var previousX = Number.isFinite(surface.previousX) ? surface.previousX : surface.mesh.position.x - dx;
+          var previousY = Number.isFinite(surface.previousY) ? surface.previousY : surface.mesh.position.y - dy;
+          var previousZ = Number.isFinite(surface.previousZ) ? surface.previousZ : surface.mesh.position.z - dz;
+          var footY = physics.position.y - halfHeight;
+          var previousTop = previousY + (Number(surface.halfHeight) || 0);
+          var overlapsX = Math.abs(physics.position.x - previousX) <= (Number(surface.halfWidth) || 0) + halfWidth;
+          var overlapsZ = Math.abs(physics.position.z - previousZ) <= (Number(surface.halfDepth) || 0) + halfDepth;
+          if (!overlapsX || !overlapsZ || Math.abs(footY - previousTop) > 0.22) return;
+          riding = true;
+          actor.campaignRidingSurfaceId = surface.id || surface.mesh.name || null;
+          actor.campaignSurfaceCollapsing = surface.collapsing === true;
+          if (surface.collapsing === true) {
+            if (typeof actor.campaignOnSurfaceCollapse === 'function') actor.campaignOnSurfaceCollapse(surface);
+            // Enemies without an authored jump impulse stay on the falling platform
+            // and naturally fall with it until its collider is removed.
+            if (actor.campaignSurfaceEscaping === true) return;
+          }
+          if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) > 0.000001) {
+            physics.moveWithCollisions(new B.Vector3(dx, dy, dz));
+            actor.velocityY = 0;
+            actor.grounded = true;
+          }
+        });
+        if (!riding) {
+          actor.campaignRidingSurfaceId = null;
+          actor.campaignSurfaceCollapsing = false;
+        }
+      });
+    }
+
     var debrisEnemyContacts = Object.create(null);
 
     function collideDebrisWithEnemies() {
@@ -1290,6 +1348,7 @@
       var elevatorDeltas = options.campaignRuntime && typeof options.campaignRuntime.update === 'function'
         ? options.campaignRuntime.update(dt) : [];
       carryRiderOnMovingSurfaces(elevatorDeltas);
+      carryEnemiesOnMovingSurfaces(elevatorDeltas);
       var input = readInput();
       if (input.interact && !lastInput.interact) interact();
       lastInput = input;
@@ -1391,6 +1450,9 @@
           enemyRecord.enemyDefinition.weapons && enemyRecord.enemyDefinition.weapons[normalizedConfig.weaponSide];
         if (weaponProfile) normalizedConfig.attackCooldown = Math.max(normalizedConfig.attackCooldown || 0, weaponProfile.cooldown);
         var movementCallbacks = createEnemyMovementCallbacks(enemyRecord.instance);
+        if (movementCallbacks && typeof movementCallbacks.onSurfaceCollapse === 'function') {
+          enemyRecord.instance.campaignOnSurfaceCollapse = movementCallbacks.onSurfaceCollapse;
+        }
         var behaviorCallbacks = Object.assign({}, movementCallbacks || {},
           enemyRecord.instance.campaignBehaviorCallbacks || {}, callbacks || {});
         var behavior = root.MWCampaignEnemyBehavior.create({
