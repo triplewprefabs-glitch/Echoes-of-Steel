@@ -3773,8 +3773,13 @@
                 smokeMaterial.alpha = 0.42;
               }
               var puff = B.MeshBuilder.CreateSphere('campaign-enemy-smoke-puff', { diameter: 0.22, segments: 5 }, scene);
-              puff.parent = visualRoot;
-              puff.position.set((Math.random() - 0.5) * 0.34, 0.65 + Math.random() * 0.28, (Math.random() - 0.5) * 0.24);
+              var smokeOrigin = typeof visualRoot.getAbsolutePosition === 'function'
+                ? visualRoot.getAbsolutePosition() : visualRoot.position;
+              puff.position.set(
+                smokeOrigin.x + (Math.random() - 0.5) * 0.34,
+                smokeOrigin.y + 0.65 + Math.random() * 0.28,
+                smokeOrigin.z + (Math.random() - 0.5) * 0.24
+              );
               puff.scaling.set(0.55, 0.55, 0.55);
               puff.material = smokeMaterial;
               puff.isPickable = false;
