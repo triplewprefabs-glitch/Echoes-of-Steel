@@ -948,7 +948,7 @@
         } else if (Math.abs(detourOffset) > 0.01) {
           var zDirection = targetZDirection(pursuit, physics.position.z);
           moveAxisZ(zDirection * Math.min(step, Math.abs(detourOffset)));
-          detourOffset = physics.position.z - (Number.isFinite(position.z) ? position.z : 0);
+          detourOffset = physics.position.z - (Number.isFinite(pursuit.z) ? pursuit.z : 0);
           if (Math.abs(detourOffset) <= 0.01) detourOffset = 0;
         }
         actor.facing = direction;
