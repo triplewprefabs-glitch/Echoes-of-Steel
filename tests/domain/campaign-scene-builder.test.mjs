@@ -157,16 +157,23 @@ test("physical debris can block, be pushed when small, and be destroyed by direc
   const physical = built.debris.filter(mesh => mesh.metadata && mesh.metadata.campaignDebris);
   assert.ok(physical.length >= 4);
   assert.equal(physical.every(mesh => mesh.checkCollisions === true), true);
-  const small = physical.find(mesh => {
-    const entry = built.debris;
-    return mesh.metadata && mesh.metadata.campaignDebris &&
-      Math.max(mesh.options.width || 0, mesh.options.height || 0, mesh.options.depth || 0) <= 0.4;
-  }) || physical[0];
+  const small = physical.find(mesh =>
+    Math.max(mesh.options.width || 0, mesh.options.height || 0, mesh.options.depth || 0) <= 0.4
+  );
+  const large = physical.find(mesh =>
+    Math.max(mesh.options.width || 0, mesh.options.height || 0, mesh.options.depth || 0) > 0.4
+  );
+  assert.ok(small);
+  assert.ok(large);
   const pushed = built.pushDebris({
     position: { x: small.position.x, y: small.position.y, z: small.position.z },
     direction: { x: 1, z: 0 }, radius: 1, halfHeight: 2, strength: 1
   });
-  assert.ok(pushed >= 0);
+  assert.ok(pushed > 0);
+  assert.equal(built.pushDebris({
+    position: { x: large.position.x, y: large.position.y, z: large.position.z },
+    direction: { x: 1, z: 0 }, radius: 1, halfHeight: 2, strength: 1
+  }), 0);
   const hit = built.damageDebris(small, 10, "test-shot");
   assert.equal(hit.handled, true);
   assert.equal(hit.health, 25);
