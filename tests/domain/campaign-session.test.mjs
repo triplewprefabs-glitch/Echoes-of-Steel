@@ -5,6 +5,7 @@ import vm from "node:vm";
 async function load(){
   const ctx={Object,Array,Error,TypeError,Number};
   ctx.window=ctx;
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/wave-defense.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/session.js",import.meta.url),"utf8"),ctx);
   return ctx;
 }
@@ -40,4 +41,25 @@ test("campaign session cleans up actor factory when stage construction fails",as
   const ctx=await load(),calls=setup(ctx,true);
   assert.throws(()=>ctx.MWCampaignSession.create({BABYLON:{},scene:{},stage:{id:"broken"},originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){}}),/load failed/);
   assert.ok(calls.includes("factory-dispose"));
+});
+
+
+test("campaign session updates and exposes the optional wave defense lifecycle",async()=>{
+  const ctx=await load(),calls=setup(ctx);
+  let next=0;
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},stage:{id:"defense-ship"},
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
+    waveDefense:{baseHealth:50,waves:[{count:1,spawnInterval:0}]},
+    spawnWaveEnemy(type,meta){calls.push("wave-spawn:"+type+":"+meta.wave);return "wave-enemy-"+(++next);}
+  });
+  assert.equal(session.getWaveDefenseSnapshot().state,"ready");
+  assert.equal(session.startWaveDefense(),true);
+  session.update(.016);
+  assert.equal(session.getWaveDefenseSnapshot().alive,1);
+  assert.equal(session.reportWaveEnemyDefeated("wave-enemy-1"),true);
+  assert.equal(session.getWaveDefenseSnapshot().state,"victory");
+  assert.equal(session.reportWaveEnemyDefeated("wave-enemy-1"),false);
+  session.dispose();
+  assert.equal(session.getWaveDefenseSnapshot().state,"disposed");
 });
