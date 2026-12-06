@@ -335,6 +335,37 @@ test("enemy components can be destroyed independently without killing the whole 
   assert.deepEqual(events[5],["death",0]);
   gameplay.dispose();
 });
+test("detached enemy parts bounce, tumble, and settle with ground friction",async()=>{
+  const ctx=await load();
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    const enemy=records.enemy1.instance;
+    const arm=new FakeMesh("tumbling-arm");
+    arm.position.set(.2,1,0);
+    enemy.campaignParts={rightArm:{hp:1,maxHp:1,mesh:arm}};
+  });
+  gameplay.damageEnemyPart("enemy1","rightArm",1,"player-shot");
+  const part=gameplay.getDetachedParts()[0];
+  part.mesh.rotation=new Vector3();
+  part.mesh.position.y=.21;
+  part.vy=-4;
+  part.vx=2;
+  part.wx=3;
+  gameplay.setEnabled(true);
+  gameplay.update(.1);
+  assert.equal(part.bounceCount,1);
+  assert.ok(part.vy>0,"a strong floor impact should rebound");
+  assert.ok(part.mesh.rotation.x>0,"the fragment should tumble while airborne");
+  part.mesh.position.y=.21;
+  part.vy=-.5;
+  gameplay.update(.05);
+  assert.equal(part.grounded,true);
+  assert.equal(part.vy,0,"a weak impact should settle instead of bouncing forever");
+  const speedAfterLanding=Math.hypot(part.vx,part.vz);
+  gameplay.update(.25);
+  assert.ok(Math.hypot(part.vx,part.vz)<speedAfterLanding,"ground friction should slow horizontal movement");
+  gameplay.dispose();
+});
+
 test("destroyed enemy parts detach, fall, and are removed after their lifetime",async()=>{
   const ctx=await load();
   const detachedEvents=[];
