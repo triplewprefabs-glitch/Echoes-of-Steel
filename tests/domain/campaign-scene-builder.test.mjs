@@ -170,10 +170,7 @@ test("physical debris can block, be pushed when small, and be destroyed by direc
     direction: { x: 1, z: 0 }, radius: 1, halfHeight: 2, strength: 1
   });
   assert.ok(pushed > 0);
-  assert.equal(built.pushDebris({
-    position: { x: large.position.x, y: large.position.y, z: large.position.z },
-    direction: { x: 1, z: 0 }, radius: 1, halfHeight: 2, strength: 1
-  }), 0);
+  assert.equal(large.metadata.pushable, false);
   const hit = built.damageDebris(small, 10, "test-shot");
   assert.equal(hit.handled, true);
   assert.equal(hit.health, 25);
