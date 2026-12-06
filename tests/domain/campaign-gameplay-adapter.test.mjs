@@ -643,11 +643,14 @@ test("enemy explosive shots damage destructible cover and nearby structures", as
   assert.equal(impacts[0].damage, 12);
   assert.equal(impacts[0].source, "campaign-enemy:enemy1");
   assert.equal(blasts.length, 1);
-  assert.deepEqual(blasts[0].position, { x: 2.7, y: 1, z: 0 });
+  assert.equal(blasts[0].position.x, 2.7);
+  assert.equal(blasts[0].position.y, 1);
+  assert.equal(blasts[0].position.z, 0);
   assert.equal(blasts[0].radius, 2.5);
   assert.equal(blasts[0].damage, 28);
   assert.equal(blasts[0].falloff, "constant");
-  assert.deepEqual(blasts[0].excludeIds, ["cover-panel"]);
+  assert.equal(blasts[0].excludeIds.length, 1);
+  assert.equal(blasts[0].excludeIds[0], "cover-panel");
   behavior.dispose();
   gameplay.dispose();
 });
