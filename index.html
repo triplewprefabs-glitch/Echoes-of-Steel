@@ -3754,6 +3754,24 @@
             var stats = definition.stats || {};
             var visualBehaviorCallbacks = created &&
               (created.campaignBehaviorCallbacks || created.behaviorCallbacks) || {};
+            var visualDamageCallbacks = created &&
+              (created.campaignDamageCallbacks || created.damageCallbacks) || {};
+            var campaignDamageCallbacks = {
+              onDamage: function (event) {
+                if (typeof visualDamageCallbacks.onDamage === 'function') {
+                  visualDamageCallbacks.onDamage(event);
+                } else if (created && typeof created.playHit === 'function') {
+                  created.playHit(event);
+                }
+              },
+              onDeath: function (event) {
+                if (typeof visualDamageCallbacks.onDeath === 'function') {
+                  visualDamageCallbacks.onDeath(event);
+                } else if (created && typeof created.playDeath === 'function') {
+                  created.playDeath(event);
+                }
+              }
+            };
             var campaignBehaviorCallbacks = {
               onStateChange: function (event) {
                 if (typeof visualBehaviorCallbacks.onStateChange === 'function') {
@@ -3785,6 +3803,7 @@
               facing: descriptor.facing < 0 ? -1 : 1,
               campaignWeaponCallbacks: created && (created.campaignWeaponCallbacks || created.weaponCallbacks) || null,
               campaignBehaviorCallbacks: campaignBehaviorCallbacks,
+              campaignDamageCallbacks: campaignDamageCallbacks,
               dispose: function () {
                 if (created && created !== visualRoot && typeof created.dispose === 'function') created.dispose();
                 else disposeNodeTree(visualRoot);
