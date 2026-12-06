@@ -11,6 +11,7 @@
     var destroyed = false;
     var mesh = options.mesh;
     var onDestroyed = typeof options.onDestroyed === 'function' ? options.onDestroyed : function () {};
+    var onDamage = typeof options.onDamage === 'function' ? options.onDamage : function () {};
 
     function applyDamage(amount, source) {
       if (destroyed) return { applied: 0, health: 0, destroyed: true };
@@ -19,6 +20,7 @@
       }
       var applied = Math.min(amount, health);
       health = Math.max(0, health - applied);
+      onDamage({ id: options.id || null, mesh: mesh, source: source || null, applied: applied, health: health, maxHealth: options.maxHealth, destroyed: health === 0 });
       if (health === 0) {
         destroyed = true;
         mesh.checkCollisions = false;
