@@ -73,7 +73,7 @@ test("campaign runtime exposes area damage and safely ignores calls without an a
   assert.equal(result[0].applied, 15);
   assert.equal(result[0].health, 15);
   runtime.dispose();
-  assert.deepEqual(runtime.applyAreaDamage({}), []);
+  assert.equal(runtime.applyAreaDamage({}).length, 0);
 });
 
 test("campaign runtime delegates enemy and neutral mech creation to actor factory", async () => {
