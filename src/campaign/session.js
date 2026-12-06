@@ -50,6 +50,7 @@
           return actorFactory.create(descriptor, context);
         },
         onStructureDestroyed: options.onStructureDestroyed,
+        onStructureImpact: options.onStructureImpact,
         onImpact: options.onImpact,
         parent: options.parent
       });
