@@ -272,7 +272,8 @@ test("campaign enemies receive damage, visual hit callbacks, and a death event",
   assert.equal(enemy.hp,0);
   assert.equal(actors.enemy1.descriptor.destroyed,true);
   assert.equal(enemy.physicsRoot.isEnabled(),false);
-  assert.deepEqual(visualEvents[1],{type:"death",health:0});
+  assert.deepEqual(visualEvents[1],{type:"damage",health:0,damage:25});
+  assert.deepEqual(visualEvents[2],{type:"death",health:0});
   assert.equal(gameplay.damageEnemy("enemy1",10,"campaign-player").ignored,true);
   gameplay.dispose();
 });
