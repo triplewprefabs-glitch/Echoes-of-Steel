@@ -278,6 +278,7 @@
           };
           var halfWidth = sx / 2, halfHeight = sy / 2, halfDepth = sz / 2;
           var pushable = Math.max(sx, sy, sz) <= 0.4;
+          shard.metadata.pushable = pushable;
           debris.push({
             id: debrisId, mesh: shard, halfWidth: halfWidth, halfHeight: halfHeight, halfDepth: halfDepth,
             health: 35, maxHealth: 35, pushable: pushable, mass: Math.max(0.15, sx * sy * sz * 2),
