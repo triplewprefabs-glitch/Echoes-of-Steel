@@ -59,6 +59,23 @@ test("campaign runtime loads isolated stage and routes solid projectile hits to 
   assert.equal(runtime.active, false);
 });
 
+test("campaign runtime exposes area damage and safely ignores calls without an active stage", async () => {
+  const Runtime = await loadRuntime();
+  const BABYLON = fakeBabylon();
+  const runtime = Runtime.create({ BABYLON, scene: {} });
+  assert.deepEqual(runtime.applyAreaDamage({}), []);
+  runtime.load(makeStage());
+  const result = runtime.applyAreaDamage({
+    position: { x: 5, y: 2, z: 0 }, radius: 4, damage: 20
+  });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].id, "door");
+  assert.equal(result[0].applied, 15);
+  assert.equal(result[0].health, 15);
+  runtime.dispose();
+  assert.deepEqual(runtime.applyAreaDamage({}), []);
+});
+
 test("campaign runtime delegates enemy and neutral mech creation to actor factory", async () => {
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
