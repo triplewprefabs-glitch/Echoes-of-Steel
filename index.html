@@ -3756,20 +3756,96 @@
               (created.campaignBehaviorCallbacks || created.behaviorCallbacks) || {};
             var visualDamageCallbacks = created &&
               (created.campaignDamageCallbacks || created.damageCallbacks) || {};
+            var smokePuffs = [];
+            var smokeMaterial = null;
+            var smokeObserver = null;
+            var smokeAccumulator = 0;
+            var smokeSeverity = 0;
+            var smokeEnabled = !!(B.ParticleSystem || B.MeshBuilder && B.MeshBuilder.CreateSphere);
+            function spawnEnemySmoke() {
+              if (!smokeEnabled || !B.MeshBuilder || typeof B.MeshBuilder.CreateSphere !== 'function') return;
+              if (!smokeMaterial) {
+                smokeMaterial = new B.StandardMaterial('campaign-enemy-smoke-' + descriptor.id, scene);
+                smokeMaterial.diffuseColor = new B.Color3(0.24, 0.27, 0.3);
+                smokeMaterial.emissiveColor = new B.Color3(0.08, 0.08, 0.08);
+                smokeMaterial.alpha = 0.42;
+              }
+              var puff = B.MeshBuilder.CreateSphere('campaign-enemy-smoke-puff', { diameter: 0.22, segments: 5 }, scene);
+              puff.parent = visualRoot;
+              puff.position.set((Math.random() - 0.5) * 0.34, 0.65 + Math.random() * 0.28, (Math.random() - 0.5) * 0.24);
+              puff.scaling.set(0.55, 0.55, 0.55);
+              puff.material = smokeMaterial;
+              puff.isPickable = false;
+              puff.checkCollisions = false;
+              puff.visibility = 0.42;
+              smokePuffs.push({ mesh: puff, age: 0, life: 0.9 + Math.random() * 0.65, drift: 0.35 + Math.random() * 0.4 });
+              while (smokePuffs.length > 18) {
+                var oldest = smokePuffs.shift();
+                if (oldest.mesh && typeof oldest.mesh.dispose === 'function') oldest.mesh.dispose();
+              }
+            }
+            if (smokeEnabled && scene.onBeforeRenderObservable &&
+                typeof scene.onBeforeRenderObservable.add === 'function') {
+              smokeObserver = scene.onBeforeRenderObservable.add(function () {
+                var delta = scene.getEngine && scene.getEngine().getDeltaTime
+                  ? Math.min(0.05, scene.getEngine().getDeltaTime() / 1000) : 1 / 60;
+                smokeAccumulator += delta;
+                var interval = 0.62 - smokeSeverity * 0.43;
+                if (smokeSeverity > 0 && smokeAccumulator >= interval) {
+                  smokeAccumulator = 0;
+                  spawnEnemySmoke();
+                }
+                for (var i = smokePuffs.length - 1; i >= 0; i--) {
+                  var puff = smokePuffs[i];
+                  puff.age += delta;
+                  if (puff.age >= puff.life || !puff.mesh || puff.mesh.isDisposed && puff.mesh.isDisposed()) {
+                    if (puff.mesh && typeof puff.mesh.dispose === 'function') puff.mesh.dispose();
+                    smokePuffs.splice(i, 1);
+                    continue;
+                  }
+                  var progress = puff.age / puff.life;
+                  puff.mesh.position.y += puff.drift * delta;
+                  var scale = 0.55 + progress * 2.1;
+                  puff.mesh.scaling.set(scale, scale, scale);
+                  puff.mesh.visibility = 0.42 * (1 - progress);
+                }
+              });
+            }
+            function cleanupEnemySmoke() {
+              if (smokeObserver && scene.onBeforeRenderObservable &&
+                  typeof scene.onBeforeRenderObservable.remove === 'function') {
+                scene.onBeforeRenderObservable.remove(smokeObserver);
+              }
+              smokeObserver = null;
+              smokePuffs.forEach(function (puff) {
+                if (puff.mesh && typeof puff.mesh.dispose === 'function') puff.mesh.dispose();
+              });
+              smokePuffs.length = 0;
+              if (smokeMaterial && typeof smokeMaterial.dispose === 'function') smokeMaterial.dispose();
+              smokeMaterial = null;
+            }
             var campaignDamageCallbacks = {
               onDamage: function (event) {
-                if (typeof visualDamageCallbacks.onDamage === 'function') {
-                  visualDamageCallbacks.onDamage(event);
-                } else if (created && typeof created.playHit === 'function') {
-                  created.playHit(event);
-                }
+                var maxHp = Number(event.maxHp) || Number(stats.maxHp) || 1;
+                smokeSeverity = Math.max(0, Math.min(1, 1 - Number(event.health) / maxHp));
+                if (typeof visualDamageCallbacks.onDamage === 'function') visualDamageCallbacks.onDamage(event);
+                else if (created && typeof created.playHit === 'function') created.playHit(event);
+              },
+              onPartDamage: function (event) {
+                if (typeof visualDamageCallbacks.onPartDamage === 'function') visualDamageCallbacks.onPartDamage(event);
+              },
+              onPartDestroyed: function (event) {
+                if (typeof visualDamageCallbacks.onPartDestroyed === 'function') visualDamageCallbacks.onPartDestroyed(event);
+                else if (created && typeof created.playPartDestroyed === 'function') created.playPartDestroyed(event);
+              },
+              onPartDetached: function (event) {
+                if (typeof visualDamageCallbacks.onPartDetached === 'function') visualDamageCallbacks.onPartDetached(event);
+                else if (created && typeof created.playPartDetached === 'function') created.playPartDetached(event);
               },
               onDeath: function (event) {
-                if (typeof visualDamageCallbacks.onDeath === 'function') {
-                  visualDamageCallbacks.onDeath(event);
-                } else if (created && typeof created.playDeath === 'function') {
-                  created.playDeath(event);
-                }
+                smokeSeverity = 0;
+                if (typeof visualDamageCallbacks.onDeath === 'function') visualDamageCallbacks.onDeath(event);
+                else if (created && typeof created.playDeath === 'function') created.playDeath(event);
               }
             };
             var campaignBehaviorCallbacks = {
@@ -3805,6 +3881,7 @@
               campaignBehaviorCallbacks: campaignBehaviorCallbacks,
               campaignDamageCallbacks: campaignDamageCallbacks,
               dispose: function () {
+                cleanupEnemySmoke();
                 if (created && created !== visualRoot && typeof created.dispose === 'function') created.dispose();
                 else disposeNodeTree(visualRoot);
               }
