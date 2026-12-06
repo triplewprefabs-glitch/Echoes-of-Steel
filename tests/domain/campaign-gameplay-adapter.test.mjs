@@ -889,3 +889,44 @@ test("ground campaign enemy probes a lateral 2.5D route when its direct lane is 
   behavior.dispose();
   gameplay.dispose();
 });
+
+
+test("campaign enemies ride moving elevators using the platform displacement",async()=>{
+  const lift=new FakeMesh("enemy-lift");
+  lift.position.set(2,0,0);
+  const runtime={update(){return [{
+    id:"enemy-lift",mesh:lift,previousX:2,previousY:0,previousZ:0,
+    deltaX:0,deltaY:.1,deltaZ:0,halfWidth:3,halfHeight:.2,halfDepth:2
+  }];}};
+  const {gameplay,actors}=setup(await load(),runtime);
+  const enemy=actors.enemy1.instance;
+  enemy.physicsRoot=new FakeMesh("enemy-physics");
+  enemy.physicsRoot.position.set(2,1.1,0);
+  enemy.grounded=true;
+  gameplay.update(.1);
+  assert.ok(Math.abs(enemy.physicsRoot.position.y-1.2)<1e-9);
+  assert.equal(enemy.campaignRidingSurfaceId,"enemy-lift");
+  gameplay.dispose();
+});
+
+test("enemies with jump speed escape a collapsing campaign platform once",async()=>{
+  const lift=new FakeMesh("collapsing-enemy-lift");
+  lift.position.set(2,-.1,0);
+  const runtime={update(){return [{
+    id:"collapsing-enemy-lift",mesh:lift,previousX:2,previousY:0,previousZ:0,
+    deltaX:0,deltaY:-.1,deltaZ:0,halfWidth:3,halfHeight:.2,halfDepth:2,collapsing:true
+  }];}};
+  const {gameplay,actors}=setup(await load(),runtime);
+  const enemy=actors.enemy1.instance;
+  enemy.campaignEnemyDefinition={stats:{jumpSpeed:4}};
+  enemy.physicsRoot=new FakeMesh("jumping-enemy-physics");
+  enemy.physicsRoot.position.set(2,1.1,0);
+  enemy.grounded=true;
+  gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:6,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
+  });
+  gameplay.update(.1);
+  assert.equal(enemy.campaignSurfaceEscaping,true);
+  assert.ok(enemy.velocityY>0,"collapse should trigger the configured escape impulse");
+  gameplay.dispose();
+});
