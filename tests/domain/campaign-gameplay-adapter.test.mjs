@@ -442,7 +442,7 @@ test("campaign mech is carried in three axes by a collapsing platform",async()=>
   rig.gravity=0;
   gameplay.update(0.016);
   assert.equal(rig.physicsRoot.position.x,0.3);
-  assert.equal(rig.physicsRoot.position.y,0.96);
+  assert.ok(Math.abs(rig.physicsRoot.position.y - 0.96) < 1e-9);
   assert.equal(rig.physicsRoot.position.z,0.2);
   assert.equal(rig.velocityY,0);
   gameplay.dispose();
