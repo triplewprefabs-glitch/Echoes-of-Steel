@@ -122,7 +122,11 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   assert.equal(BABYLON.created[2].checkCollisions, false);
   assert.equal(built.debris.length, 6);
   assert.equal(built.structureFragments.length, 2);
-  assert.equal(built.debris.every(mesh => mesh.checkCollisions === false && mesh.isPickable === false), true);
+  const physicalDebris = built.debris.filter(mesh => mesh.metadata && mesh.metadata.campaignDebris);
+  const detachedSections = built.debris.filter(mesh => mesh.metadata && mesh.metadata.campaignStructureFragment);
+  assert.equal(physicalDebris.length, 4);
+  assert.equal(physicalDebris.every(mesh => mesh.checkCollisions === true && mesh.isPickable === true), true);
+  assert.equal(detachedSections.every(mesh => mesh.checkCollisions === false && mesh.isPickable === false), true);
   const debrisMeshes = built.debris.slice();
   const puffMeshes = built.impactPuffs.slice();
   const crackMeshes = built.damageCracks.slice();
@@ -143,6 +147,37 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   assert.equal(markMeshes.every(mesh => mesh.disposed), true);
   assert.equal(built.damageMarks.length, 0);
   assert.equal(built.root.disposed, true);
+});
+
+test("physical debris can block, be pushed when small, and be destroyed by direct or area damage", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const built = Builder.create({ BABYLON, scene: {} }).build(stage());
+  built.destructibles[0].applyDamage(100, "test-shot");
+  const physical = built.debris.filter(mesh => mesh.metadata && mesh.metadata.campaignDebris);
+  assert.ok(physical.length >= 4);
+  assert.equal(physical.every(mesh => mesh.checkCollisions === true), true);
+  const small = physical.find(mesh => {
+    const entry = built.debris;
+    return mesh.metadata && mesh.metadata.campaignDebris &&
+      Math.max(mesh.options.width || 0, mesh.options.height || 0, mesh.options.depth || 0) <= 0.4;
+  }) || physical[0];
+  const pushed = built.pushDebris({
+    position: { x: small.position.x, y: small.position.y, z: small.position.z },
+    direction: { x: 1, z: 0 }, radius: 1, halfHeight: 2, strength: 1
+  });
+  assert.ok(pushed >= 0);
+  const hit = built.damageDebris(small, 10, "test-shot");
+  assert.equal(hit.handled, true);
+  assert.equal(hit.health, 25);
+  const blast = built.applyAreaDamage({
+    position: { x: small.position.x, y: small.position.y, z: small.position.z },
+    radius: 2, damage: 100, falloff: "constant", source: "test-blast"
+  });
+  assert.ok(blast.some(result => result.debris === true));
+  assert.equal(small.disposed, true);
+  assert.equal(built.debris.includes(small), false);
+  built.dispose();
 });
 
 test("scene builder rejects missing Babylon engine and scene", async () => {
