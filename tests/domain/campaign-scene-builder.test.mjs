@@ -456,3 +456,90 @@ test("segmented structure sections detach as full physical pieces and support di
   built.dispose();
   assert.equal(detached.disposed, true);
 });
+
+
+test("supported platforms keep their collider until every support is lost, then collapse in a cascade", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const input = stage();
+  input.geometry = input.geometry.filter(item => item.id !== "door");
+  input.geometry.push(
+    {
+      id: "pillar-left", kind: "structure",
+      position: { x: 5, y: 2, z: 0 }, size: { width: 0.6, height: 4, depth: 0.8 },
+      collidable: true, destructible: { maxHealth: 10 }
+    },
+    {
+      id: "pillar-right", kind: "structure",
+      position: { x: 7, y: 2, z: 0 }, size: { width: 0.6, height: 4, depth: 0.8 },
+      collidable: true, destructible: { maxHealth: 10 }
+    },
+    {
+      id: "upper-platform", kind: "platform",
+      position: { x: 6, y: 4.5, z: 0 }, size: { width: 4, height: 0.5, depth: 3 },
+      collidable: true, supportedBy: ["pillar-left", "pillar-right"]
+    },
+    {
+      id: "upper-bridge", kind: "platform",
+      position: { x: 9, y: 5, z: 0 }, size: { width: 3, height: 0.5, depth: 3 },
+      collidable: true, supportedBy: ["upper-platform"]
+    }
+  );
+  const built = Builder.create({ BABYLON, scene: {} }).build(input);
+  const left = built.destructibles.find(item => item.id === "pillar-left");
+  const right = built.destructibles.find(item => item.id === "pillar-right");
+  const platform = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.sceneObjectId === "upper-platform");
+  const bridge = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.sceneObjectId === "upper-bridge");
+  assert.equal(platform.checkCollisions, true);
+  left.applyDamage(10, "first-pillar-hit");
+  assert.equal(built.structuralCollapses.length, 0);
+  assert.equal(platform.checkCollisions, true);
+  right.applyDamage(10, "last-pillar-hit");
+  assert.equal(built.structuralCollapses.length, 2);
+  assert.equal(built.structuralCollapses.includes(platform), true);
+  assert.equal(built.structuralCollapses.includes(bridge), true);
+  assert.equal(platform.checkCollisions, true);
+  assert.equal(bridge.checkCollisions, true);
+  const platformY = platform.position.y;
+  const bridgeY = bridge.position.y;
+  built.update(0.1);
+  assert.ok(platform.position.y < platformY);
+  assert.ok(bridge.position.y < bridgeY);
+  assert.equal(platform.checkCollisions, true);
+  assert.equal(bridge.checkCollisions, true);
+  built.dispose();
+  assert.equal(platform.disposed, true);
+  assert.equal(bridge.disposed, true);
+  assert.equal(built.structuralCollapses.length, 0);
+});
+
+test("a support segment can release a dependent platform when detached before destruction", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const input = stage();
+  input.geometry = input.geometry.filter(item => item.id !== "door");
+  input.geometry.push({
+    id: "support-frame", kind: "structure",
+    position: { x: 5, y: 2, z: 0 }, size: { width: 2, height: 4, depth: 1 }, collidable: true,
+    segments: [{
+      id: "weak-column", offset: { x: 0, y: 0, z: 0 },
+      size: { width: 0.6, height: 4, depth: 0.8 }, detachAtHealth: 50,
+      destructible: { maxHealth: 100 }
+    }]
+  });
+  input.geometry.push({
+    id: "supported-lift", kind: "platform",
+    position: { x: 5, y: 4.5, z: 0 }, size: { width: 3, height: 0.5, depth: 3 },
+    collidable: true, supportedBy: ["support-frame--weak-column"]
+  });
+  const built = Builder.create({ BABYLON, scene: {} }).build(input);
+  const column = built.destructibles.find(item => item.id === "support-frame--weak-column");
+  const lift = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.sceneObjectId === "supported-lift");
+  column.applyDamage(50, "column-break");
+  assert.equal(lift.checkCollisions, true);
+  assert.equal(built.structuralCollapses.includes(lift), true);
+  const startY = lift.position.y;
+  built.update(0.1);
+  assert.ok(lift.position.y < startY);
+  built.dispose();
+});
