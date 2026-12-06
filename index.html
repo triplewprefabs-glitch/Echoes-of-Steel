@@ -6821,9 +6821,33 @@
           addField(behavior, 'VELOCIDADE DE PERSEGUIÇÃO', 'behavior.chaseSpeed');
           addField(behavior, 'DISTÂNCIA PREFERIDA (OPCIONAL)', 'behavior.preferredRange', { optional: true });
           addField(behavior, 'DISTÂNCIA DE RECUO (OPCIONAL)', 'behavior.retreatRange', { optional: true });
+          addField(behavior, 'PADRÃO DE ATAQUE', 'behavior.weaponSide', { optional: true, choices: [
+            { value: '', label: 'Corpo a corpo' },
+            { value: 'right', label: 'Arma do lado direito' },
+            { value: 'left', label: 'Arma do lado esquerdo' }
+          ] });
           formHost.appendChild(behavior);
+          var weaponsTitle = document.createElement('div');
+          weaponsTitle.style.cssText = 'margin:8px 0 6px;padding-top:10px;border-top:1px solid #334155;font-size:10px;font-weight:800;letter-spacing:.08em;color:#a5b4fc;';
+          weaponsTitle.textContent = 'PERFIS DE ARMAS · OPCIONAIS';
+          formHost.appendChild(weaponsTitle);
+          var weapons = document.createElement('div');
+          weapons.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;';
+          ['right', 'left'].forEach(function (side) {
+            var profile = document.createElement('div');
+            profile.style.cssText = 'padding:10px;border:1px solid #334155;border-radius:9px;';
+            var profileTitle = document.createElement('div');
+            profileTitle.textContent = side === 'right' ? 'BRAÇO DIREITO' : 'BRAÇO ESQUERDO';
+            profileTitle.style.cssText = 'font-size:10px;font-weight:800;color:#cbd5e1;margin-bottom:8px;';
+            profile.appendChild(profileTitle);
+            addField(profile, 'VELOCIDADE DO PROJÉTIL', 'weapons.' + side + '.speed', { optional: true });
+            addField(profile, 'DANO DA ARMA', 'weapons.' + side + '.damage', { optional: true });
+            addField(profile, 'RECARGA (s)', 'weapons.' + side + '.cooldown', { optional: true });
+            weapons.appendChild(profile);
+          });
+          formHost.appendChild(weapons);
           var note = document.createElement('p');
-          note.textContent = 'Esta primeira versão cadastra atributos e IA corpo a corpo. Perfis de armas, animações, modelos 3D e variantes serão conectados em etapas posteriores. O editor não cria spawns nem altera mapas.';
+          note.textContent = 'Perfis de armas são opcionais. Para usar um deles, selecione o lado correspondente em Padrão de ataque. A conexão com modelos 3D, animações, efeitos e variantes será feita em etapas posteriores. O editor não cria spawns nem altera mapas.';
           note.style.cssText = 'font-size:10px;color:#94a3b8;line-height:1.5;margin:8px 0 0;';
           formHost.appendChild(note);
         }
@@ -6861,7 +6885,7 @@
             dirty = false;
             renderForm();
             renderList();
-            setStatus('Inimigo validado e salvo no cadastro desta sessão.', false);
+            setStatus(registry.lastSavePersisted() ? 'Inimigo validado e salvo no cadastro e neste dispositivo.' : 'Inimigo salvo nesta sessão; armazenamento local indisponível.', false);
             toast('Definição de inimigo salva: ' + saved.name);
           } catch (error) {
             setStatus('Não foi possível salvar: ' + error.message, true);
