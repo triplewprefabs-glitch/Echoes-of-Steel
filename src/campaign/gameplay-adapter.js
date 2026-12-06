@@ -888,6 +888,7 @@
         if (!position || !Number.isFinite(position.x) || !Number.isFinite(speed) || speed <= 0 ||
             !Number.isFinite(dt) || dt <= 0) return;
         var pursuit = position;
+        var routingToElevator = false;
         var verticalGap = Number(position.y) - physics.position.y;
         var elevatorApi = options.campaignRuntime && options.campaignRuntime.getElevatorState;
         if (Math.abs(verticalGap) > Math.max(0.9, halfHeight * 1.25) && typeof elevatorApi === 'function') {
@@ -911,6 +912,7 @@
               Math.abs(physics.position.z - chosen.mesh.position.z) <= chosen.halfDepth + halfDepth * 0.55;
             if (onLift) return; // Wait for the elevator to carry the enemy to the target level.
             pursuit = { x: chosen.mesh.position.x, y: physics.position.y, z: chosen.mesh.position.z };
+            routingToElevator = true;
             var withinLiftFootprint = Math.abs(physics.position.x - chosen.mesh.position.x) <= chosen.halfWidth - halfWidth * 0.15 &&
               Math.abs(physics.position.z - chosen.mesh.position.z) <= chosen.halfDepth - halfDepth * 0.15;
             if (withinLiftFootprint) return; // The lift is not at this floor yet; wait for it to arrive.
@@ -920,7 +922,7 @@
         }
         var dx = pursuit.x - physics.position.x;
         var direction = dx >= 0 ? 1 : -1;
-        if (actor.grounded === true && !hasSupportAhead(direction)) return;
+        if (!routingToElevator && actor.grounded === true && !hasSupportAhead(direction)) return;
         var step = speed * Math.min(0.25, Math.max(0, dt));
         if (Math.abs(dx) >= 0.035) {
           var travel = Math.min(Math.abs(dx), step);
