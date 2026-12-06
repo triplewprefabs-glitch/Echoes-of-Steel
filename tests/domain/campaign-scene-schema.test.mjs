@@ -135,6 +135,29 @@ test("campaign scene schema validates optional independently destructible struct
 });
 
 
+test("campaign scene schema validates chain reaction settings and depth limits", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry.push({
+    id: "explosive-wall", kind: "structure",
+    position: { x: 10, y: 2, z: 0 }, size: { width: 4, height: 4, depth: 3 }, collidable: true,
+    segments: [{
+      id: "charge", offset: { x: 0, y: 0, z: 0 }, size: { width: 2, height: 4, depth: 3 },
+      destructible: { maxHealth: 100 },
+      chainReaction: { radius: 6, damage: 80, falloff: "constant", maxDepth: 4 }
+    }]
+  });
+  assert.equal(schema.validateStage(stage), true);
+  stage.geometry[1].segments[0].chainReaction.radius = 0;
+  assert.throws(() => schema.validateStage(stage), /chainReaction.radius/);
+  stage.geometry[1].segments[0].chainReaction.radius = 6;
+  stage.geometry[1].segments[0].chainReaction.falloff = "quadratic";
+  assert.throws(() => schema.validateStage(stage), /falloff must be linear or constant/);
+  stage.geometry[1].segments[0].chainReaction.falloff = "linear";
+  stage.geometry[1].segments[0].chainReaction.maxDepth = 17;
+  assert.throws(() => schema.validateStage(stage), /maxDepth must be an integer from 1 to 16/);
+});
+
 test("campaign scene schema validates blast resistance bounds", async () => {
   const schema = await loadSchema();
   const stage = validStage();
