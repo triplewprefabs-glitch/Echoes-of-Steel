@@ -35,12 +35,25 @@
             throw new TypeError('wave unit requires an enemy type');
           }
           var count = Math.max(0, Math.floor(Number(unit.count) || 0));
-          for (var i = 0; i < count; i++) queue.push({ type: unit.type, unitIndex: i + 1 });
+          for (var i = 0; i < count; i++) queue.push({
+              type: unit.type,
+              unitIndex: i + 1,
+              spawnLane: unit.spawnLane || wave.spawnLane || 'front',
+              targetSector: unit.targetSector || wave.targetSector || 'core',
+              spawnAltitude: Number.isFinite(unit.spawnAltitude) ? unit.spawnAltitude :
+                (Number.isFinite(wave.spawnAltitude) ? wave.spawnAltitude : null)
+            });
         });
       } else {
         var count = Math.max(0, Math.floor(Number(wave.count) || 0));
         var type = wave.enemyType || 'default';
-        for (var j = 0; j < count; j++) queue.push({ type: type, unitIndex: j + 1 });
+        for (var j = 0; j < count; j++) queue.push({
+            type: type,
+            unitIndex: j + 1,
+            spawnLane: wave.spawnLane || 'front',
+            targetSector: wave.targetSector || 'core',
+            spawnAltitude: Number.isFinite(wave.spawnAltitude) ? wave.spawnAltitude : null
+          });
       }
       return queue;
     }
@@ -123,7 +136,12 @@
             index: spawnIndex,
             unitIndex: nextSpawn.unitIndex,
             enemyType: nextSpawn.type,
-            enemyClass: ENEMY_TYPES[nextSpawn.type] || 'custom'
+            enemyClass: ENEMY_TYPES[nextSpawn.type] || 'custom',
+            spawnLane: nextSpawn.spawnLane,
+            targetSector: nextSpawn.targetSector,
+            spawnAltitude: nextSpawn.spawnAltitude,
+            movementMode: nextSpawn.type === 'flying-biped-mech' || nextSpawn.type === 'aerial-mech' ||
+              nextSpawn.type === 'sphere-drone' ? 'flying' : 'ground'
           });
           if (enemyId == null) break;
           alive.push(enemyId);
