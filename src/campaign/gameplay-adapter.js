@@ -721,6 +721,10 @@
         mesh: mesh, x: muzzle.x, y: muzzle.y, z: Number(muzzle.z) || 0,
         vx: directionX * profile.speed, vy: directionY * profile.speed, vz: directionZ * profile.speed,
         damage: profile.damage, life: Number(profile.life) || 2,
+        explosionRadius: Number(profile.explosionRadius || profile.blastRadius) > 0
+          ? Number(profile.explosionRadius || profile.blastRadius) : 0,
+        explosionDamage: Number(profile.explosionDamage) > 0 ? Number(profile.explosionDamage) : profile.damage,
+        explosionFalloff: profile.explosionFalloff === 'constant' ? 'constant' : 'linear',
         source: 'campaign-enemy:' + enemyActorId, targetActorId: targetActorId,
         dispose: function () {
           if (!disposedShot) { disposedShot = true; if (mesh && !mesh.isDisposed()) mesh.dispose(); }
