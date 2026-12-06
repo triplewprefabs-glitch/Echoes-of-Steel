@@ -3752,6 +3752,31 @@
               visualId: definition.visualId
             });
             var stats = definition.stats || {};
+            var visualBehaviorCallbacks = created &&
+              (created.campaignBehaviorCallbacks || created.behaviorCallbacks) || {};
+            var campaignBehaviorCallbacks = {
+              onStateChange: function (event) {
+                if (typeof visualBehaviorCallbacks.onStateChange === 'function') {
+                  visualBehaviorCallbacks.onStateChange(event);
+                } else if (created && typeof created.setAnimationState === 'function') {
+                  created.setAnimationState(event.state, event);
+                }
+              },
+              onAttack: function (event) {
+                if (typeof visualBehaviorCallbacks.onAttack === 'function') {
+                  visualBehaviorCallbacks.onAttack(event);
+                } else if (created && typeof created.playAttack === 'function') {
+                  created.playAttack(event);
+                }
+              },
+              updateAnimation: function (dt, snapshot) {
+                if (typeof visualBehaviorCallbacks.updateAnimation === 'function') {
+                  visualBehaviorCallbacks.updateAnimation(dt, snapshot);
+                } else if (created && typeof created.updateAnimation === 'function') {
+                  created.updateAnimation(dt, snapshot);
+                }
+              }
+            };
             return {
               root: visualRoot,
               position: visualRoot.position,
@@ -3759,6 +3784,7 @@
               maxHp: stats.maxHp,
               facing: descriptor.facing < 0 ? -1 : 1,
               campaignWeaponCallbacks: created && (created.campaignWeaponCallbacks || created.weaponCallbacks) || null,
+              campaignBehaviorCallbacks: campaignBehaviorCallbacks,
               dispose: function () {
                 if (created && created !== visualRoot && typeof created.dispose === 'function') created.dispose();
                 else disposeNodeTree(visualRoot);
