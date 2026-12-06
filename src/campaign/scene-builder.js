@@ -820,6 +820,7 @@
         },
         damageDebris: damageDebris,
         pushDebris: pushDebris,
+        getDebrisState: function () { return debris.filter(function (entry) { return entry.mesh && !(typeof entry.mesh.isDisposed === 'function' && entry.mesh.isDisposed()); }).map(function (entry) { return { id: entry.id, mesh: entry.mesh, vx: entry.vx, vy: entry.vy, vz: entry.vz, halfWidth: entry.halfWidth, halfHeight: entry.halfHeight, halfDepth: entry.halfDepth, health: entry.health }; }); },
         update: function (deltaTime) {
           var dt = Number(deltaTime);
           if (!Number.isFinite(dt) || dt <= 0) return [];
