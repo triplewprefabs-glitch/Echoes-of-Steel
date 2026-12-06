@@ -225,9 +225,9 @@ test("campaign scene schema validates structural support references and rejects 
   stage.geometry[2].supportedBy = ["upper-platform"];
   assert.throws(() => schema.validateStage(stage), /cannot reference itself/);
   stage.geometry[2].supportedBy = ["support-pillar"];
-  stage.geometry[0].supportedBy = ["upper-platform"];
+  stage.geometry[1].supportedBy = ["upper-platform"];
   assert.throws(() => schema.validateStage(stage), /cannot contain cycles/);
-  stage.geometry[0].supportedBy = undefined;
+  stage.geometry[1].supportedBy = undefined;
   stage.geometry[2].supportedBy = ["support-pillar", "support-pillar"];
   assert.throws(() => schema.validateStage(stage), /duplicate ids/);
 });
