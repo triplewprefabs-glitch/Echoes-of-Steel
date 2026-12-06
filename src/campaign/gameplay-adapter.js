@@ -1259,8 +1259,8 @@
         var halfWidth = Number(half.x != null ? half.x : half.halfWidth) || 0.38;
         var halfHeight = Number(half.y != null ? half.y : half.halfHeight) || 0.78;
         var halfDepth = Number(half.z != null ? half.z : half.halfDepth) || 0.32;
-        var wasGrounded = actor.grounded === true;
         var riding = false;
+        var wasCollapsing = actor.campaignSurfaceCollapsing === true;
         displacements.forEach(function (surface) {
           if (!surface || !surface.mesh) return;
           var dx = Number(surface.deltaX) || 0;
@@ -1278,7 +1278,9 @@
           actor.campaignRidingSurfaceId = surface.id || surface.mesh.name || null;
           actor.campaignSurfaceCollapsing = surface.collapsing === true;
           if (surface.collapsing === true) {
-            if (typeof actor.campaignOnSurfaceCollapse === 'function') actor.campaignOnSurfaceCollapse(surface);
+            if (!wasCollapsing && typeof actor.campaignOnSurfaceCollapse === 'function') {
+              actor.campaignOnSurfaceCollapse(surface);
+            }
             // Enemies without an authored jump impulse stay on the falling platform
             // and naturally fall with it until its collider is removed.
             if (actor.campaignSurfaceEscaping === true) return;
@@ -1292,6 +1294,7 @@
         if (!riding) {
           actor.campaignRidingSurfaceId = null;
           actor.campaignSurfaceCollapsing = false;
+          actor.campaignSurfaceEscaping = false;
         }
       });
     }
