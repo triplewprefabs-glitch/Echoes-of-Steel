@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 
-async function loadRegistry() {
+async function loadRegistry(storage) {
   const context = { Object, Array, JSON, Number, TypeError, Error, RangeError };
+  if (storage) context.localStorage = storage;
   context.window = context;
   const source = await readFile(new URL("../../src/campaign/enemy-definitions.js", import.meta.url), "utf8");
   vm.runInNewContext(source, context);
@@ -110,3 +111,46 @@ test("enemy editor drafts are isolated until saved and can update a stable regis
   assert.throws(() => registry.saveDraft({ ...revision, id: "renamed-scout" }, "test-scout"), /id cannot be changed/);
   assert.equal(registry.resolve("test-scout").id, "test-scout");
 });
+
+test("enemy editor persists saved definitions and restores them in a fresh registry", async () => {
+  const values = new Map();
+  const storage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); }
+  };
+  const first = await loadRegistry(storage);
+  const registry = first.MWCampaignEnemyRegistry;
+  const draft = registry.createDraft(definition({
+    id: "persistent-scout",
+    name: "Persistent scout",
+    weapons: {
+      right: { speed: 14, damage: 18, cooldown: 0.4 }
+    },
+    behavior: {
+      detectionRange: 16,
+      attackRange: 8,
+      attackCooldown: 0.4,
+      damage: 18,
+      chaseSpeed: 3,
+      weaponSide: "right"
+    }
+  }));
+  registry.saveDraft(draft);
+  assert.equal(registry.lastSavePersisted(), true);
+  assert.equal(values.has(registry.storageKey), true);
+
+  const second = await loadRegistry(storage);
+  const restored = second.MWCampaignEnemyRegistry.resolve("persistent-scout");
+  assert.equal(restored.name, "Persistent scout");
+  assert.equal(restored.weapons.right.damage, 18);
+  assert.equal(restored.behavior.weaponSide, "right");
+});
+
+test("enemy editor remains usable when browser storage is unavailable", async () => {
+  const ctx = await loadRegistry();
+  const registry = ctx.MWCampaignEnemyRegistry;
+  registry.saveDraft(definition({ id: "session-only-scout" }));
+  assert.equal(registry.resolve("session-only-scout").id, "session-only-scout");
+  assert.equal(registry.lastSavePersisted(), false);
+});
+
