@@ -508,3 +508,37 @@ test("flying ranged behavior holds preferred distance, offsets altitude, and fir
   assert.equal(behavior.getSnapshot().burstRemaining,0);
   behavior.dispose();
 });
+
+test("enemy behavior forwards state, attack, and per-frame animation events", async () => {
+  const ctx = await load();
+  const states = [], frames = [], attacks = [];
+  let distance = 4;
+  const behavior = ctx.MWCampaignEnemyBehavior.create({
+    combat: {
+      findTarget() {
+        return distance <= 10
+          ? { actorId: "pilot", distance, position: { x: 4, y: 1, z: 0 } }
+          : null;
+      },
+      damageTarget(id, damage) { return { handled: true, id, damage }; }
+    },
+    config: { detectionRange: 10, attackRange: 5, attackCooldown: 1, damage: 6, chaseSpeed: 2 },
+    callbacks: {
+      moveToward() {},
+      updateAnimation(dt, snapshot) { frames.push({ dt, state: snapshot.state }); },
+      onStateChange(event) { states.push(event.state); },
+      onAttack(event) { attacks.push(event); }
+    }
+  });
+  behavior.update(0.1);
+  distance = 8;
+  behavior.update(0.1);
+  distance = 12;
+  behavior.update(0.1);
+  assert.deepEqual(states, ["attack", "chase", "patrol"]);
+  assert.deepEqual(frames.map(frame => frame.state), ["attack", "chase", "patrol"]);
+  assert.equal(frames.length, 3);
+  assert.equal(attacks.length, 1);
+  assert.equal(attacks[0].result.handled, true);
+  behavior.dispose();
+});
