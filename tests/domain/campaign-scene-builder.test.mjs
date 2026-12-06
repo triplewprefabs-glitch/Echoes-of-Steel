@@ -280,6 +280,49 @@ test("segmented structures create independent colliders and destroying one panel
 });
 
 
+test("area damage reaches nearby destructible segments with distance falloff and blast resistance", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const input = stage();
+  input.geometry = input.geometry.filter(item => item.id !== "door");
+  input.geometry.push({
+    id: "blast-wall", kind: "structure",
+    position: { x: 12, y: 2, z: 0 },
+    size: { width: 8, height: 4, depth: 3 }, collidable: true,
+    segments: [
+      { id: "near", offset: { x: -1, y: 0, z: 0 }, size: { width: 1, height: 3, depth: 2 }, destructible: { maxHealth: 100 } },
+      { id: "resistant", offset: { x: 1, y: 0, z: 0 }, size: { width: 1, height: 3, depth: 2 }, blastResistance: 0.5, destructible: { maxHealth: 100 } },
+      { id: "outside", offset: { x: 5, y: 0, z: 0 }, size: { width: 1, height: 3, depth: 2 }, destructible: { maxHealth: 100 } }
+    ]
+  });
+  const built = Builder.create({ BABYLON, scene: {} }).build(input);
+  assert.equal(built.destructibles.length, 3);
+  const results = built.applyAreaDamage({
+    position: { x: 10, y: 2, z: 0 }, radius: 4, damage: 100, source: "test-explosion"
+  });
+  assert.equal(results.length, 2);
+  assert.equal(results[0].segmentId, "blast-wall--near");
+  assert.equal(results[0].distance, 1);
+  assert.equal(results[0].multiplier, 0.75);
+  assert.equal(results[0].applied, 75);
+  assert.equal(results[0].health, 25);
+  assert.equal(results[1].segmentId, "blast-wall--resistant");
+  assert.equal(results[1].distance, 3);
+  assert.equal(results[1].multiplier, 0.125);
+  assert.equal(results[1].applied, 12.5);
+  assert.equal(results[1].health, 87.5);
+  assert.equal(built.destructibles[2].health, 100);
+  const constant = built.applyAreaDamage({
+    position: { x: 10, y: 2, z: 0 }, radius: 4, damage: 10, falloff: "constant"
+  });
+  assert.equal(constant.length, 2);
+  assert.equal(constant[0].applied, 10);
+  assert.equal(constant[1].applied, 5);
+  assert.throws(() => built.applyAreaDamage({ position: { x: 0, y: 0 }, radius: 2, damage: 10 }), /position/);
+  assert.throws(() => built.applyAreaDamage({ position: { x: 0, y: 0, z: 0 }, radius: 0, damage: 10 }), /radius/);
+  built.dispose();
+});
+
 test("segmented structure sections detach as full physical pieces and support distinct panel shapes", async () => {
   const Builder = await loadBuilder();
   const BABYLON = fakeBabylon();
