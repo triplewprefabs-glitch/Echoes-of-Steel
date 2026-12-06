@@ -133,3 +133,23 @@ test("campaign scene schema validates optional independently destructible struct
   invalid.geometry[1].segments[0].destructible.maxHealth = 0;
   assert.throws(() => schema.validateStage(invalid), /maxHealth/);
 });
+
+
+test("campaign scene schema validates segment shapes and safe detach thresholds", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry.push({
+    id: "mixed-wall", kind: "structure",
+    position: { x: 10, y: 2, z: 0 }, size: { width: 4, height: 4, depth: 3 }, collidable: true,
+    segments: [
+      { id: "cylinder", offset: { x: -1, y: 0, z: 0 }, size: { width: 2, height: 3, depth: 2 }, shape: "cylinder", detachAtHealth: 20, destructible: { maxHealth: 50 } },
+      { id: "sphere", offset: { x: 1, y: 0, z: 0 }, size: { width: 2, height: 2, depth: 2 }, shape: "sphere", destructible: { maxHealth: 40 } }
+    ]
+  });
+  assert.equal(schema.validateStage(stage), true);
+  stage.geometry[1].segments[0].shape = "triangle";
+  assert.throws(() => schema.validateStage(stage), /shape must be box, sphere or cylinder/);
+  stage.geometry[1].segments[0].shape = "box";
+  stage.geometry[1].segments[0].detachAtHealth = 50;
+  assert.throws(() => schema.validateStage(stage), /detachAtHealth/);
+});
