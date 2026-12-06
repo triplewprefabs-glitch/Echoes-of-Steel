@@ -797,6 +797,23 @@
           actor.velocityY = 0;
           if (visual && visual.rotation && Math.abs(dx) > 0.01) visual.rotation.y = dx < 0 ? Math.PI : 0;
         }
+        function strafeFlyingAroundTarget(position, preferredRange, speed, dt, direction) {
+          if (!position || !Number.isFinite(position.x) || !Number.isFinite(preferredRange) || preferredRange <= 0) return;
+          var dx = physics.position.x - position.x;
+          var dz = physics.position.z - (Number.isFinite(position.z) ? position.z : physics.position.z);
+          var radialLength = Math.hypot(dx, dz);
+          if (radialLength < 0.001) { dx = actor.facing || 1; dz = 0; radialLength = 1; }
+          var nx = dx / radialLength, nz = dz / radialLength;
+          var tangentX = -nz * (Number(direction) < 0 ? -1 : 1);
+          var tangentZ = nx * (Number(direction) < 0 ? -1 : 1);
+          var correction = Math.max(-1.5, Math.min(1.5, radialLength - preferredRange));
+          var targetPoint = {
+            x: physics.position.x + tangentX * 1.8 - nx * correction,
+            y: Number.isFinite(position.y) ? position.y : physics.position.y,
+            z: physics.position.z + tangentZ * 1.8 - nz * correction
+          };
+          moveFlyingToward(targetPoint, speed, dt);
+        }
         function moveFlyingAwayFrom(position, speed, dt) {
           if (!position || !Number.isFinite(position.x) || !Number.isFinite(speed) || speed <= 0 ||
               !Number.isFinite(dt) || dt <= 0) return;
@@ -816,6 +833,7 @@
           updatePhysics: function () { actor.grounded = false; actor.velocityY = 0; },
           moveToward: moveFlyingToward,
           moveAway: moveFlyingAwayFrom,
+          strafeAroundTarget: strafeFlyingAroundTarget,
           patrol: function (dt) {
             if (!patrolPoints.length) return;
             var point = patrolPoints[patrolIndex];
@@ -1480,7 +1498,14 @@
         if (!root.MWCampaignEnemyBehavior || typeof root.MWCampaignEnemyBehavior.create !== 'function') {
           throw new Error('Campaign enemy behavior module is not loaded');
         }
-        var normalizedConfig = Object.assign({}, config || {});
+        var suppliedConfig = Object.assign({}, config || {});
+        var behaviorProfile = suppliedConfig.behaviorProfile || {};
+        delete suppliedConfig.behaviorProfile;
+        var normalizedConfig = Object.assign({}, behaviorProfile, suppliedConfig);
+        if (!normalizedConfig.weaponSide && normalizedConfig.attackStyle &&
+            ['close-burst', 'ranged-volley'].indexOf(normalizedConfig.attackStyle) >= 0) {
+          normalizedConfig.weaponSide = 'right';
+        }
         var enemyRecord = actorFactory.getActor(enemyActorId);
         var weaponProfile = normalizedConfig.weaponSide && enemyRecord && enemyRecord.enemyDefinition &&
           enemyRecord.enemyDefinition.weapons && enemyRecord.enemyDefinition.weapons[normalizedConfig.weaponSide];
