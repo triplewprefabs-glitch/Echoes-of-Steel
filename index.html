@@ -3757,6 +3757,8 @@
             var visualDamageCallbacks = created &&
               (created.campaignDamageCallbacks || created.damageCallbacks) || {};
             var smokePuffs = [];
+            var deathDebris = [];
+            var deathSmokeRemaining = 0;
             var smokeMaterial = null;
             var smokeObserver = null;
             var smokeAccumulator = 0;
@@ -3784,12 +3786,51 @@
                 if (oldest.mesh && typeof oldest.mesh.dispose === 'function') oldest.mesh.dispose();
               }
             }
+            function spawnEnemyDeathBurst() {
+              if (!visualRoot || typeof visualRoot.getChildMeshes !== 'function') return;
+              var children = visualRoot.getChildMeshes(true).filter(function (mesh) {
+                return mesh && mesh !== visualRoot && mesh.isVisible !== false &&
+                  !(typeof mesh.isDisposed === 'function' && mesh.isDisposed()) &&
+                  typeof mesh.clone === 'function';
+              }).slice(0, 10);
+              var center = typeof visualRoot.getAbsolutePosition === 'function'
+                ? visualRoot.getAbsolutePosition() : visualRoot.position;
+              children.forEach(function (source, index) {
+                var fragment = source.clone('campaign-enemy-debris-' + descriptor.id + '-' + index, null, true);
+                if (!fragment) return;
+                var world = typeof source.getAbsolutePosition === 'function'
+                  ? source.getAbsolutePosition() : source.position;
+                fragment.parent = null;
+                fragment.position.set(world.x, world.y, world.z);
+                fragment.isVisible = true;
+                fragment.isPickable = false;
+                fragment.checkCollisions = true;
+                var dx = world.x - center.x + (Math.random() - 0.5) * 0.8;
+                var dy = world.y - center.y + 0.45 + Math.random() * 0.8;
+                var dz = world.z - center.z + (Math.random() - 0.5) * 0.8;
+                var length = Math.hypot(dx, dy, dz) || 1;
+                var impulse = 2.2 + Math.random() * 2.4;
+                deathDebris.push({
+                  mesh: fragment, vx: dx / length * impulse,
+                  vy: Math.max(1.4, dy / length * impulse),
+                  vz: dz / length * impulse, age: 0,
+                  life: 2.2 + Math.random() * 1.2, spin: (Math.random() - 0.5) * 5
+                });
+              });
+              deathSmokeRemaining = 2.2;
+              smokeSeverity = Math.max(smokeSeverity, 0.85);
+              smokeAccumulator = 1;
+            }
             if (smokeEnabled && scene.onBeforeRenderObservable &&
                 typeof scene.onBeforeRenderObservable.add === 'function') {
               smokeObserver = scene.onBeforeRenderObservable.add(function () {
                 var delta = scene.getEngine && scene.getEngine().getDeltaTime
                   ? Math.min(0.05, scene.getEngine().getDeltaTime() / 1000) : 1 / 60;
                 smokeAccumulator += delta;
+                if (deathSmokeRemaining > 0) {
+                  deathSmokeRemaining = Math.max(0, deathSmokeRemaining - delta);
+                  smokeSeverity = Math.max(0, deathSmokeRemaining / 2.2 * 0.85);
+                }
                 var interval = 0.62 - smokeSeverity * 0.43;
                 if (smokeSeverity > 0 && smokeAccumulator >= interval) {
                   smokeAccumulator = 0;
@@ -3809,6 +3850,28 @@
                   puff.mesh.scaling.set(scale, scale, scale);
                   puff.mesh.visibility = 0.42 * (1 - progress);
                 }
+                for (var j = deathDebris.length - 1; j >= 0; j--) {
+                  var debris = deathDebris[j];
+                  debris.age += delta;
+                  if (debris.age >= debris.life || !debris.mesh ||
+                      debris.mesh.isDisposed && debris.mesh.isDisposed()) {
+                    if (debris.mesh && typeof debris.mesh.dispose === 'function') debris.mesh.dispose(false, false);
+                    deathDebris.splice(j, 1);
+                    continue;
+                  }
+                  debris.vy -= 9.8 * delta;
+                  var motion = new B.Vector3(debris.vx * delta, debris.vy * delta, debris.vz * delta);
+                  if (typeof debris.mesh.moveWithCollisions === 'function') debris.mesh.moveWithCollisions(motion);
+                  else debris.mesh.position.addInPlace(motion);
+                  if (debris.mesh.position.y < 0) {
+                    debris.mesh.position.y = 0;
+                    debris.vy = Math.max(0, -debris.vy * 0.18);
+                    debris.vx *= 0.72;
+                    debris.vz *= 0.72;
+                  }
+                  if (debris.mesh.rotation) debris.mesh.rotation.y += debris.spin * delta;
+                  debris.mesh.visibility = Math.max(0, 1 - Math.max(0, debris.age - debris.life * 0.65) / (debris.life * 0.35));
+                }
               });
             }
             function cleanupEnemySmoke() {
@@ -3821,6 +3884,11 @@
                 if (puff.mesh && typeof puff.mesh.dispose === 'function') puff.mesh.dispose();
               });
               smokePuffs.length = 0;
+              deathDebris.forEach(function (debris) {
+                if (debris.mesh && typeof debris.mesh.dispose === 'function') debris.mesh.dispose(false, false);
+              });
+              deathDebris.length = 0;
+              deathSmokeRemaining = 0;
               if (smokeMaterial && typeof smokeMaterial.dispose === 'function') smokeMaterial.dispose();
               smokeMaterial = null;
             }
@@ -3845,7 +3913,7 @@
                 else if (created && typeof created.playPartDetached === 'function') created.playPartDetached(event);
               },
               onDeath: function (event) {
-                smokeSeverity = 0;
+                spawnEnemyDeathBurst();
                 if (typeof visualDamageCallbacks.onDeath === 'function') visualDamageCallbacks.onDeath(event);
                 else if (created && typeof created.playDeath === 'function') created.playDeath(event);
               }
