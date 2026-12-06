@@ -116,6 +116,7 @@
       return active.built.pushDebris(push);
     }
     function getDebrisState() { return active ? active.built.getDebrisState() : []; }
+    function getElevatorState() { return active && typeof active.built.getElevatorState === 'function' ? active.built.getElevatorState() : []; }
 
     function dispose() { disposeActive(); }
 
@@ -127,6 +128,7 @@
       damageDebris: damageDebris,
       pushDebris: pushDebris,
       getDebrisState: getDebrisState,
+      getElevatorState: getElevatorState,
       dispose: dispose,
       get active() { return !!active; },
       get stageId() { return active ? active.built.stageId : null; },
