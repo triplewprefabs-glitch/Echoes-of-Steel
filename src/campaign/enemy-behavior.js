@@ -108,6 +108,9 @@
         callbacks.moveAway(target.position, config.chaseSpeed, dt);
         return finishFrame(dt);
       }
+      if (tactic === 'standoff-strafe' && typeof callbacks.strafeAroundTarget === 'function') {
+        callbacks.strafeAroundTarget(target.position, preferredRange, config.chaseSpeed, dt, strafeDirection);
+      }
       transition('attack', target);
       if (burstRemaining <= 0 && cooldown <= 1e-9) {
         burstRemaining = burstCount;
