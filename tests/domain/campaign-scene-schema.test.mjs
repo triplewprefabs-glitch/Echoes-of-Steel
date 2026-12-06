@@ -156,6 +156,13 @@ test("campaign scene schema validates chain reaction settings and depth limits",
   stage.geometry[1].segments[0].chainReaction.falloff = "linear";
   stage.geometry[1].segments[0].chainReaction.maxDepth = 17;
   assert.throws(() => schema.validateStage(stage), /maxDepth must be an integer from 1 to 16/);
+  const invalidRoot = validStage();
+  invalidRoot.geometry.push({
+    id: "unarmed-wall", kind: "structure",
+    position: { x: 10, y: 2, z: 0 }, size: { width: 2, height: 2, depth: 2 }, collidable: true,
+    chainReaction: { radius: 3, damage: 20 }
+  });
+  assert.throws(() => schema.validateStage(invalidRoot), /chainReaction requires destructible geometry/);
 });
 
 test("campaign scene schema validates blast resistance bounds", async () => {
