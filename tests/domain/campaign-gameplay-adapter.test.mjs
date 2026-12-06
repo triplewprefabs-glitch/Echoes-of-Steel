@@ -230,6 +230,22 @@ test("enemy behavior fires its configured weapon from the supplied muzzle adapte
   behavior.dispose();
   gameplay.dispose();
 });
+test("enemy weapon uses a collider-based muzzle fallback when no visual weapon adapter exists",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  gameplay.controller.enterMech("wreck");
+  const enemy=actors.enemy1;
+  enemy.enemyDefinition={weapons:{left:{speed:9,damage:13,cooldown:0.5}}};
+  enemy.instance.campaignEnemyDefinition=enemy.enemyDefinition;
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:8,attackRange:4,attackCooldown:0.1,damage:1,chaseSpeed:2,weaponSide:"left"
+  },{moveToward(){}});
+  assert.ok(enemy.instance.physicsRoot,"enemy collider should be available for the fallback muzzle");
+  const shot=enemy.instance.campaignCombat.attackTarget("wreck",{weaponSide:"left"});
+  assert.equal(shot.handled,true);
+  assert.equal(shot.targetActorId,"wreck");
+  behavior.dispose();
+  gameplay.dispose();
+});
 test("campaign elevator carries a grounded mech upward",async()=>{
   const ctx=await load();
   const campaignRuntime={update(){return [{
