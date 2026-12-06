@@ -388,9 +388,13 @@
       var detached = {
         actorId: event.actorId, partId: event.partId, mesh: mesh,
         vx: dx / magnitude * 2.4, vy: Math.max(1.5, dy / magnitude * 2.4),
-        vz: dz / magnitude * 2.4, gravity: Number(options.detachedPartGravity) > 0 ? Number(options.detachedPartGravity) : 12,
+        vz: dz / magnitude * 2.4, wx: (Math.random() - 0.5) * 7,
+        wy: (Math.random() - 0.5) * 7, wz: (Math.random() - 0.5) * 7,
+        gravity: Number(options.detachedPartGravity) > 0 ? Number(options.detachedPartGravity) : 12,
+        restitution: Number.isFinite(Number(options.detachedPartRestitution))
+          ? Math.max(0, Math.min(0.8, Number(options.detachedPartRestitution))) : 0.28,
         remaining: Number(options.detachedPartLifetime) > 0 ? Number(options.detachedPartLifetime) : 6,
-        disposed: false
+        bounceCount: 0, grounded: false, disposed: false
       };
       detachedParts.push(detached);
       return detached;
@@ -402,27 +406,72 @@
       dt = Math.min(dt, 0.25);
       for (var i = detachedParts.length - 1; i >= 0; i--) {
         var part = detachedParts[i];
-        if (!part.mesh || part.disposed) {
+        var mesh = part.mesh;
+        if (!mesh || part.disposed || (typeof mesh.isDisposed === 'function' && mesh.isDisposed())) {
           detachedParts.splice(i, 1);
           continue;
         }
         part.remaining -= dt;
         part.vy -= part.gravity * dt;
+        var before = mesh.position.clone();
         var movement = new B.Vector3(part.vx * dt, part.vy * dt, part.vz * dt);
-        if (typeof part.mesh.moveWithCollisions === 'function') part.mesh.moveWithCollisions(movement);
-        else {
-          part.mesh.position.x += movement.x;
-          part.mesh.position.y += movement.y;
-          part.mesh.position.z += movement.z;
+        if (typeof mesh.moveWithCollisions === 'function') mesh.moveWithCollisions(movement);
+        else mesh.position.addInPlace
+          ? mesh.position.addInPlace(movement)
+          : (mesh.position.set(mesh.position.x + movement.x, mesh.position.y + movement.y, mesh.position.z + movement.z));
+        var movedX = mesh.position.x - before.x;
+        var movedY = mesh.position.y - before.y;
+        var movedZ = mesh.position.z - before.z;
+        if (Math.abs(movedX - movement.x) > 0.001) {
+          part.vx = -part.vx * 0.32;
+          part.wy += (part.vz || 0) * 0.12;
         }
-        if (part.mesh.position.y < 0) {
-          part.mesh.position.y = 0;
-          part.vy = 0;
+        if (Math.abs(movedZ - movement.z) > 0.001) {
+          part.vz = -part.vz * 0.32;
+          part.wx -= (part.vx || 0) * 0.12;
+        }
+        if (Math.abs(movedY - movement.y) > 0.001 && movement.y < 0) {
+          part.vy = Math.abs(part.vy) * part.restitution;
+          part.bounceCount += 1;
+        }
+        var halfHeight = 0.2;
+        if (typeof mesh.getBoundingInfo === 'function') {
+          var bounds = mesh.getBoundingInfo();
+          if (bounds && bounds.boundingBox && bounds.boundingBox.extendSize) {
+            halfHeight = Math.max(0.05, Number(bounds.boundingBox.extendSize.y) || halfHeight);
+          }
+        }
+        var floorY = halfHeight;
+        if (mesh.position.y <= floorY) {
+          mesh.position.y = floorY;
+          if (part.vy < 0) {
+            if (Math.abs(part.vy) > 1.25 && part.bounceCount < 3) {
+              part.vy = -part.vy * part.restitution;
+              part.bounceCount += 1;
+            } else {
+              part.vy = 0;
+              part.grounded = true;
+            }
+          }
+        } else {
+          part.grounded = false;
+        }
+        var friction = part.grounded ? Math.pow(0.055, dt) : Math.pow(0.985, dt);
+        part.vx *= friction;
+        part.vz *= friction;
+        var spinDamping = part.grounded ? Math.pow(0.12, dt) : Math.pow(0.94, dt);
+        part.wx *= spinDamping;
+        part.wy *= spinDamping;
+        part.wz *= spinDamping;
+        if (mesh.rotation) {
+          mesh.rotation.x += part.wx * dt;
+          mesh.rotation.y += part.wy * dt;
+          mesh.rotation.z += part.wz * dt;
         }
         if (part.remaining <= 0) {
           part.disposed = true;
-          if (typeof part.mesh.setEnabled === 'function') part.mesh.setEnabled(false);
-          if (typeof part.mesh.dispose === 'function') part.mesh.dispose();
+          if (typeof mesh.setEnabled === 'function') mesh.setEnabled(false);
+          if (typeof mesh.dispose === 'function') mesh.dispose();
           detachedParts.splice(i, 1);
         }
       }
