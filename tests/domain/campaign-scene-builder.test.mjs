@@ -280,6 +280,54 @@ test("segmented structures create independent colliders and destroying one panel
 });
 
 
+test("destroying an explosive structure section triggers a bounded multi-section chain reaction", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const input = stage();
+  input.geometry = input.geometry.filter(item => item.id !== "door");
+  input.geometry.push({
+    id: "chain-wall", kind: "structure",
+    position: { x: 10, y: 2, z: 0 },
+    size: { width: 10, height: 4, depth: 3 }, collidable: true,
+    segments: [
+      {
+        id: "charge-a", offset: { x: 0, y: 0, z: 0 },
+        size: { width: 1, height: 3, depth: 2 }, destructible: { maxHealth: 10 },
+        chainReaction: { radius: 4.5, damage: 20, falloff: "constant", maxDepth: 3 }
+      },
+      {
+        id: "charge-b", offset: { x: 4, y: 0, z: 0 },
+        size: { width: 1, height: 3, depth: 2 }, destructible: { maxHealth: 10 },
+        chainReaction: { radius: 4.5, damage: 20, falloff: "constant", maxDepth: 3 }
+      },
+      {
+        id: "panel-c", offset: { x: 8, y: 0, z: 0 },
+        size: { width: 1, height: 3, depth: 2 }, destructible: { maxHealth: 10 }
+      }
+    ]
+  });
+  const destroyed = [];
+  const built = Builder.create({
+    BABYLON, scene: {},
+    onStructureDestroyed: event => destroyed.push(event)
+  }).build(input);
+  const chargeA = built.destructibles.find(item => item.id === "chain-wall--charge-a");
+  const chargeB = built.destructibles.find(item => item.id === "chain-wall--charge-b");
+  const panelC = built.destructibles.find(item => item.id === "chain-wall--panel-c");
+  chargeA.applyDamage(10, "direct-hit");
+  assert.equal(chargeA.destroyed, true);
+  assert.equal(chargeB.destroyed, true);
+  assert.equal(panelC.destroyed, true);
+  assert.equal(destroyed.length, 3);
+  assert.equal(destroyed[0].source, "direct-hit");
+  assert.equal(destroyed[1].source, "chain-reaction:chain-wall--charge-a");
+  assert.equal(destroyed[2].source, "chain-reaction:chain-wall--charge-b");
+  assert.equal(destroyed[0].mesh.checkCollisions, false);
+  assert.equal(destroyed[1].mesh.checkCollisions, false);
+  assert.equal(destroyed[2].mesh.checkCollisions, false);
+  built.dispose();
+});
+
 test("area damage reaches nearby destructible segments with distance falloff and blast resistance", async () => {
   const Builder = await loadBuilder();
   const BABYLON = fakeBabylon();
