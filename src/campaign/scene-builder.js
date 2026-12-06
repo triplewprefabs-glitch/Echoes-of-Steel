@@ -204,6 +204,20 @@
 
       function settleFragmentOnPlatforms(entry, dt) {
         var mesh = entry.mesh;
+        if (entry.grounded && entry.supportMesh) {
+          var support = entry.supportMesh;
+          if (support.disposed || support.checkCollisions === false) {
+            entry.supportMesh = null;
+            entry.supportLastPosition = null;
+            entry.grounded = false;
+          } else if (entry.supportLastPosition) {
+            mesh.position.x += support.position.x - entry.supportLastPosition.x;
+            mesh.position.y += support.position.y - entry.supportLastPosition.y;
+            mesh.position.z += support.position.z - entry.supportLastPosition.z;
+            entry.supportLastPosition = { x: support.position.x, y: support.position.y, z: support.position.z };
+          }
+        }
+
         var previousY = mesh.position.y;
         var nextY = previousY + entry.vy * dt;
         var landing = null;
@@ -213,9 +227,23 @@
           var withinZ = Math.abs(mesh.position.z - platform.position.z) <= surface.halfDepth + 0.08;
           var top = platform.position.y + surface.halfHeight;
           if (withinX && withinZ && previousY - entry.halfHeight >= top - 0.02 && nextY - entry.halfHeight <= top && (!landing || top > landing.top)) {
-            landing = { top: top };
+            landing = { top: top, mesh: platform };
           }
         });
+
+        function considerDynamicSupport(candidate) {
+          if (!candidate || candidate === entry || !candidate.grounded || !candidate.mesh || candidate.mesh.disposed) return;
+          var other = candidate.mesh;
+          var withinX = Math.abs(mesh.position.x - other.position.x) <= entry.halfWidth + candidate.halfWidth + 0.04;
+          var withinZ = Math.abs(mesh.position.z - other.position.z) <= entry.halfDepth + candidate.halfDepth + 0.04;
+          var top = other.position.y + candidate.halfHeight;
+          if (withinX && withinZ && previousY - entry.halfHeight >= top - 0.02 && nextY - entry.halfHeight <= top && (!landing || top > landing.top)) {
+            landing = { top: top, mesh: other };
+          }
+        }
+        debris.forEach(considerDynamicSupport);
+        structureFragments.forEach(considerDynamicSupport);
+
         if (landing) {
           mesh.position.y = landing.top + entry.halfHeight;
           if (entry.vy < -0.45 && !entry.grounded) {
@@ -228,6 +256,14 @@
           } else {
             entry.vy = 0;
             entry.grounded = true;
+            entry.supportMesh = landing.mesh;
+            entry.supportLastPosition = {
+              x: landing.mesh.position.x, y: landing.mesh.position.y, z: landing.mesh.position.z
+            };
+            mesh.metadata = mesh.metadata || {};
+            mesh.metadata.supportSurface = landing.mesh.metadata && landing.mesh.metadata.sceneObjectId
+              ? landing.mesh.metadata.sceneObjectId
+              : landing.mesh.name || 'dynamic-debris';
             entry.vx *= Math.max(0, 1 - dt * 3.5);
             entry.vz *= Math.max(0, 1 - dt * 3.5);
             entry.rx *= Math.max(0, 1 - dt * 4);
@@ -237,6 +273,9 @@
         } else {
           mesh.position.y = nextY;
           entry.grounded = false;
+          entry.supportMesh = null;
+          entry.supportLastPosition = null;
+          if (mesh.metadata) delete mesh.metadata.supportSurface;
         }
         mesh.position.x += entry.vx * dt;
         mesh.position.z += entry.vz * dt;
