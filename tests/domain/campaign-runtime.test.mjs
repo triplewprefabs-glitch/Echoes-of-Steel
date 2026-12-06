@@ -76,6 +76,15 @@ test("campaign runtime exposes area damage and safely ignores calls without an a
   assert.equal(runtime.applyAreaDamage({}).length, 0);
 });
 
+test("campaign runtime exposes physical debris damage and push operations", async () => {
+  const Runtime = await loadRuntime();
+  const BABYLON = fakeBabylon();
+  const runtime = Runtime.create({ BABYLON, scene: {} });
+  assert.equal(runtime.pushDebris({ position: { x: 0, y: 0, z: 0 }, direction: { x: 1, z: 0 } }), 0);
+  assert.equal(runtime.damageDebris("missing", 10).handled, false);
+  runtime.dispose();
+});
+
 test("campaign runtime delegates enemy and neutral mech creation to actor factory", async () => {
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
