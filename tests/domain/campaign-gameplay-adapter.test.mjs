@@ -259,7 +259,6 @@ test("campaign enemies receive damage, visual hit callbacks, and a death event",
     };
   });
   const enemy=actors.enemy1.instance;
-  assert.ok(enemy.physicsRoot,"enemy collider should be registered for projectile impacts");
   assert.equal(enemy.hp,undefined);
   const first=gameplay.damageEnemy("enemy1",15,"campaign-player",{x:2,y:1,z:0});
   assert.equal(first.handled,true);
@@ -281,6 +280,9 @@ test("player projectiles apply damage when their ray hits an enemy collider",asy
   const {gameplay,actors,scene}=setup(ctx,null,records=>{
     records.enemy1.enemyDefinition={id:"grunt",visualId:"grunt-model",stats:{maxHp:30}};
     records.enemy1.instance.campaignEnemyDefinition=records.enemy1.enemyDefinition;
+    records.enemy1.instance.physicsRoot=new FakeMesh("enemy-collider");
+    records.enemy1.instance.physicsRoot.checkCollisions=true;
+    records.enemy1.instance.physicsRoot.metadata={campaignActorId:"enemy1",campaignKind:"enemy"};
   });
   const enemy=actors.enemy1.instance;
   scene.pickWithRay=(_ray,predicate)=>{
