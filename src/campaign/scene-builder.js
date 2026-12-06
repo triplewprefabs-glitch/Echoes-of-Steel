@@ -21,6 +21,9 @@
       var activeDamageChain = null;
       var elevators = [];
       var floorSurfaces = [];
+      var supportNodes = [];
+      var supportNodesById = Object.create(null);
+      var structuralCollapses = [];
       var debris = [];
       var structureFragments = [];
       var impactPuffs = [];
@@ -339,6 +342,73 @@
         return true;
       }
 
+      function notifySupportLost(supportId) {
+        var lost = supportNodesById[supportId];
+        if (!lost || !lost.active) return;
+        lost.active = false;
+        supportNodes.forEach(function (dependent) {
+          if (!dependent.active || dependent.falling || !dependent.supportedBy.length) return;
+          var hasRemainingSupport = dependent.supportedBy.some(function (id) {
+            var support = supportNodesById[id];
+            return support && support.active;
+          });
+          if (!hasRemainingSupport) startStructuralCollapse(dependent);
+        });
+      }
+
+      function startStructuralCollapse(node) {
+        if (!node || !node.active || node.falling) return;
+        node.active = false;
+        node.falling = true;
+        node.mesh.metadata = node.mesh.metadata || {};
+        node.mesh.metadata.structuralCollapse = true;
+        var elevator = elevators.find(function (entry) { return entry.id === node.id; });
+        if (elevator) elevator.falling = true;
+        structuralCollapses.push({
+          node: node,
+          vx: 0,
+          vy: 0,
+          vz: 0,
+          rx: 0.22,
+          ry: 0.08,
+          rz: node.mesh.position.x % 2 === 0 ? 0.16 : -0.16,
+          age: 0,
+          lifetime: 15
+        });
+        notifySupportLost(node.id);
+      }
+
+      function updateStructuralCollapses(dt) {
+        structuralCollapses.slice().forEach(function (entry) {
+          var mesh = entry.node.mesh;
+          entry.age += dt;
+          entry.vy -= 9.8 * dt;
+          var dx = entry.vx * dt;
+          var dy = entry.vy * dt;
+          var dz = entry.vz * dt;
+          if (typeof mesh.moveWithCollisions === 'function' && BABYLON.Vector3) {
+            mesh.moveWithCollisions(new BABYLON.Vector3(dx, dy, dz));
+          } else {
+            mesh.position.x += dx;
+            mesh.position.y += dy;
+            mesh.position.z += dz;
+          }
+          mesh.rotation.x += entry.rx * dt;
+          mesh.rotation.y += entry.ry * dt;
+          mesh.rotation.z += entry.rz * dt;
+          entry.rx *= Math.max(0, 1 - dt * 0.12);
+          entry.ry *= Math.max(0, 1 - dt * 0.12);
+          entry.rz *= Math.max(0, 1 - dt * 0.12);
+          if (mesh.position.y < -10 || entry.age >= entry.lifetime) {
+            mesh.checkCollisions = false;
+            if (typeof mesh.setEnabled === 'function') mesh.setEnabled(false);
+            else mesh.isVisible = false;
+            if (typeof mesh.dispose === 'function') mesh.dispose();
+            structuralCollapses.splice(structuralCollapses.indexOf(entry), 1);
+          }
+        });
+      }
+
       function targetPosition(target) {
         return typeof target.mesh.getAbsolutePosition === 'function'
           ? target.mesh.getAbsolutePosition()
@@ -466,6 +536,17 @@
           materialId: item.materialId || null,
           collidable: item.collidable
         };
+        if (item.collidable) {
+          var supportNode = {
+            id: sceneObjectId,
+            mesh: mesh,
+            supportedBy: Array.isArray(item.supportedBy) ? item.supportedBy.slice() : [],
+            active: true,
+            falling: false
+          };
+          supportNodes.push(supportNode);
+          supportNodesById[sceneObjectId] = supportNode;
+        }
         var material = item.materialId ? resolveMaterial(item.materialId, item, scene) : null;
         if (material) mesh.material = material;
         if (item.kind === 'elevator') {
@@ -477,6 +558,7 @@
             travelY: item.elevator.travelY,
             speed: item.elevator.speed,
             direction: 1,
+            falling: false,
             halfWidth: item.size.width / 2,
             halfDepth: item.size.depth / 2,
             halfHeight: item.size.height / 2
@@ -493,6 +575,7 @@
             mesh: mesh,
             onDamage: function (event) {
               var detached = detachStructureSegment(event, item, mesh, damageVisualState);
+              if (detached) notifySupportLost(sceneObjectId);
               if (!detached) {
                 spawnStructureDamageVisual(event, item, mesh, damageVisualState);
                 spawnPartialStructureFragments(event, item, mesh, damageVisualState);
@@ -507,6 +590,7 @@
               if (typeof options.onStructureDestroyed === 'function') {
                 options.onStructureDestroyed(Object.assign({}, event, { structureId: structureId || item.id, segmentId: segmentId || null }));
               }
+              notifySupportLost(sceneObjectId);
               enqueueChainReaction(areaTarget);
             }
           });
@@ -536,6 +620,7 @@
                 detachAtHealth: segment.detachAtHealth,
                 blastResistance: segment.blastResistance,
                 chainReaction: segment.chainReaction,
+                supportedBy: segment.supportedBy,
                 destructible: segment.destructible
               }, segmentId, item.id, segment.id);
             });
@@ -576,7 +661,8 @@
           var dt = Number(deltaTime);
           if (!Number.isFinite(dt) || dt <= 0) return [];
           dt = Math.min(dt, 0.25);
-          var elevatorDeltas = elevators.map(function (elevator) {
+          updateStructuralCollapses(dt);
+          var elevatorDeltas = elevators.filter(function (elevator) { return !elevator.falling; }).map(function (elevator) {
             var previousY = elevator.mesh.position.y;
             var nextY = previousY + elevator.direction * elevator.speed * dt;
             var upperY = elevator.startY + elevator.travelY;
@@ -643,6 +729,7 @@
         },
         get debris() { return debris.map(function (entry) { return entry.mesh; }).concat(structureFragments.map(function (entry) { return entry.mesh; })); },
         get structureFragments() { return structureFragments.map(function (entry) { return entry.mesh; }); },
+        get structuralCollapses() { return structuralCollapses.map(function (entry) { return entry.node.mesh; }); },
         get impactPuffs() { return impactPuffs.map(function (entry) { return entry.mesh; }); },
         get damageCracks() { return damageCracks.slice(); },
         get damageMarks() { return damageMarks.slice(); },
@@ -653,6 +740,11 @@
           debris.length = 0;
           structureFragments.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
           structureFragments.length = 0;
+          structuralCollapses.forEach(function (entry) {
+            entry.node.mesh.checkCollisions = false;
+            if (entry.node.mesh && typeof entry.node.mesh.dispose === 'function') entry.node.mesh.dispose();
+          });
+          structuralCollapses.length = 0;
           impactPuffs.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
           impactPuffs.length = 0;
           damageCracks.forEach(function (crack) { if (crack && typeof crack.dispose === 'function') crack.dispose(); });
