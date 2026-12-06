@@ -109,6 +109,16 @@ test("wave defense spawns the three allied-ship attacker classes from mixed comp
   ]);
   assert.deepEqual(spawned.map(item => item.meta.spawnAltitude), [3.5, 3.5, 5, 2, 2, 2]);
   assert.ok(spawned.every(item => item.meta.movementMode === "flying"));
+  assert.deepEqual(spawned.map(item => item.meta.behaviorProfile.tactic), [
+    "intercept", "intercept", "standoff-strafe", "swarm-dive", "swarm-dive", "swarm-dive"
+  ]);
+  assert.deepEqual(spawned.map(item => item.meta.behaviorProfile.attackStyle), [
+    "close-burst", "close-burst", "ranged-volley", "rapid-contact", "rapid-contact", "rapid-contact"
+  ]);
+  const profiles = defense.getEnemyProfiles();
+  assert.ok(profiles["flying-biped-mech"].preferredRange < profiles["aerial-mech"].preferredRange);
+  assert.ok(profiles["sphere-drone"].chaseSpeed > profiles["aerial-mech"].chaseSpeed);
+  assert.ok(profiles["aerial-mech"].minAltitude > profiles["sphere-drone"].minAltitude);
   assert.equal(defense.getSnapshot().remainingSpawns, 0);
   spawned.forEach(item => defense.reportEnemyDefeated(item.id));
   assert.equal(defense.getSnapshot().state, "victory");
