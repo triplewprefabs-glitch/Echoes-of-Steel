@@ -18,6 +18,34 @@
       var meshes = [];
       var destructibles = [];
       var elevators = [];
+      var debris = [];
+      var debrisSequence = 0;
+      var debrisLifetime = Number.isFinite(options.debrisLifetime) && options.debrisLifetime > 0 ? options.debrisLifetime : 2.8;
+      var maxDebris = Number.isInteger(options.maxDebris) && options.maxDebris > 0 ? options.maxDebris : 48;
+
+      function spawnStructureDebris(sourceMesh, item) {
+        var count = Math.min(8, Math.max(4, Math.ceil((item.size.width * item.size.height) / 2)));
+        for (var i = 0; i < count; i += 1) {
+          while (debris.length >= maxDebris) {
+            var oldest = debris.shift();
+            if (oldest.mesh && typeof oldest.mesh.dispose === 'function') oldest.mesh.dispose();
+          }
+          var seed = ++debrisSequence;
+          var sx = Math.max(0.12, Math.min(item.size.width * 0.32, 0.55));
+          var sy = Math.max(0.12, Math.min(item.size.height * 0.32, 0.55));
+          var sz = Math.max(0.12, Math.min(item.size.depth * 0.32, 0.55));
+          var shard = BABYLON.MeshBuilder.CreateBox('campaign-debris-' + item.id + '-' + seed, { width: sx, height: sy, depth: sz }, scene);
+          shard.parent = container;
+          shard.position.x = sourceMesh.position.x + (Math.random() - 0.5) * item.size.width * 0.7;
+          shard.position.y = sourceMesh.position.y + (Math.random() - 0.5) * item.size.height * 0.7;
+          shard.position.z = sourceMesh.position.z + (Math.random() - 0.5) * item.size.depth * 0.7;
+          shard.rotation = shard.rotation || { x: 0, y: 0, z: 0 };
+          shard.checkCollisions = false;
+          shard.isPickable = false;
+          shard.material = sourceMesh.material || null;
+          debris.push({ mesh: shard, vx: (Math.random() - 0.5) * 5, vy: 1.5 + Math.random() * 3.5, vz: (Math.random() - 0.5) * 3, rx: (Math.random() - 0.5) * 8, ry: (Math.random() - 0.5) * 8, rz: (Math.random() - 0.5) * 8, age: 0, lifetime: debrisLifetime });
+        }
+      }
       var actors = stage.actors.map(function (actor) {
         return JSON.parse(JSON.stringify(actor));
       });
@@ -71,7 +99,11 @@
               id: item.id,
               maxHealth: item.destructible.maxHealth,
               mesh: mesh,
-              onDestroyed: options.onStructureDestroyed
+              onDamage: function (event) { if (typeof options.onStructureImpact === 'function') options.onStructureImpact(event); },
+              onDestroyed: function (event) {
+                spawnStructureDebris(mesh, item);
+                if (typeof options.onStructureDestroyed === 'function') options.onStructureDestroyed(event);
+              }
             });
             destructibles.push(destructible);
           }
@@ -93,7 +125,7 @@
           var dt = Number(deltaTime);
           if (!Number.isFinite(dt) || dt <= 0) return [];
           dt = Math.min(dt, 0.25);
-          return elevators.map(function (elevator) {
+          var elevatorDeltas = elevators.map(function (elevator) {
             var previousY = elevator.mesh.position.y;
             var nextY = previousY + elevator.direction * elevator.speed * dt;
             var upperY = elevator.startY + elevator.travelY;
@@ -116,7 +148,26 @@
               halfHeight: elevator.halfHeight
             };
           });
+          debris.slice().forEach(function (entry) {
+            entry.age += dt;
+            entry.vy -= 9.8 * dt;
+            entry.mesh.position.x += entry.vx * dt;
+            entry.mesh.position.y += entry.vy * dt;
+            entry.mesh.position.z += entry.vz * dt;
+            entry.mesh.rotation.x += entry.rx * dt;
+            entry.mesh.rotation.y += entry.ry * dt;
+            entry.mesh.rotation.z += entry.rz * dt;
+            entry.vx *= Math.max(0, 1 - dt * 0.8);
+            entry.vz *= Math.max(0, 1 - dt * 0.8);
+            entry.mesh.visibility = Math.max(0, 1 - entry.age / entry.lifetime);
+            if (entry.age >= entry.lifetime) {
+              if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
+              debris.splice(debris.indexOf(entry), 1);
+            }
+          });
+          return elevatorDeltas;
         },
+        get debris() { return debris.map(function (entry) { return entry.mesh; }); },
         spawn: JSON.parse(JSON.stringify(stage.spawn)),
         exit: JSON.parse(JSON.stringify(stage.exit)),
         dispose: function () {
