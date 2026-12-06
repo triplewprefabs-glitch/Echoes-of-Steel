@@ -327,6 +327,47 @@ test("explosive player projectiles apply splash damage around the impact point",
   gameplay.dispose();
 });
 
+test("campaign mech pushes nearby small debris through the runtime adapter", async () => {
+  const ctx = await load();
+  const pushes = [];
+  const campaignRuntime = {
+    pushDebris(push) { pushes.push(push); return 1; },
+    update() { return []; }
+  };
+  const { gameplay } = setup(ctx, campaignRuntime);
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown", { code: "ArrowRight", preventDefault() {} });
+  gameplay.update(0.1);
+  assert.equal(pushes.length, 1);
+  assert.equal(pushes[0].direction.x, 1);
+  assert.ok(pushes[0].strength > 0);
+  gameplay.dispose();
+});
+
+test("player projectiles damage physical campaign debris", async () => {
+  const ctx = await load();
+  const damageCalls = [];
+  const debris = new FakeMesh("campaign-debris-test");
+  debris.checkCollisions = true;
+  debris.metadata = { campaignStageId: "campaign-test", campaignDebris: true, sceneObjectId: "debris-1", destructible: true };
+  const campaignRuntime = {
+    projectiles: { right: { speed: 12, damage: 8, cooldown: 0.2 } },
+    update() { return []; },
+    damageDebris(mesh, amount, source) { damageCalls.push({ mesh, amount, source }); return { handled: true }; }
+  };
+  const { gameplay, scene } = setup(ctx, campaignRuntime);
+  scene.pickWithRay = (_ray, predicate) => predicate(debris)
+    ? { hit: true, pickedMesh: debris, pickedPoint: new Vector3(2, 1, 0), distance: 0.1 }
+    : { hit: false };
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown", { code: "KeyJ", preventDefault() {} });
+  gameplay.update(0.016);
+  assert.equal(damageCalls.length, 1);
+  assert.equal(damageCalls[0].mesh, debris);
+  assert.equal(damageCalls[0].amount, 8);
+  gameplay.dispose();
+});
+
 test("enemy components can be destroyed independently without killing the whole enemy",async()=>{
   const ctx=await load();
   const events=[];
