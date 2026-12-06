@@ -18,6 +18,7 @@
       var meshes = [];
       var destructibles = [];
       var areaDamageTargets = [];
+      var activeDamageChain = null;
       var elevators = [];
       var floorSurfaces = [];
       var debris = [];
@@ -338,6 +339,102 @@
         return true;
       }
 
+      function targetPosition(target) {
+        return typeof target.mesh.getAbsolutePosition === 'function'
+          ? target.mesh.getAbsolutePosition()
+          : target.mesh.position;
+      }
+
+      function enqueueChainReaction(target) {
+        var reaction = target.chainReaction;
+        if (!reaction || target.chainReactionQueued) return;
+        target.chainReactionQueued = true;
+        var depth = activeDamageChain ? activeDamageChain.currentDepth + 1 : 1;
+        var maxDepth = activeDamageChain ? activeDamageChain.maxDepth : (reaction.maxDepth || 8);
+        if (reaction.maxDepth != null) maxDepth = Math.min(maxDepth, reaction.maxDepth);
+        if (depth > maxDepth) return;
+        var position = targetPosition(target);
+        var entry = {
+          depth: depth,
+          blast: {
+            position: { x: position.x, y: position.y, z: position.z },
+            radius: reaction.radius,
+            damage: reaction.damage,
+            falloff: reaction.falloff || 'linear',
+            source: 'chain-reaction:' + target.id,
+            excludeIds: [target.id]
+          }
+        };
+        if (activeDamageChain) {
+          activeDamageChain.queue.push(entry);
+          activeDamageChain.maxDepth = Math.min(activeDamageChain.maxDepth, maxDepth);
+          return;
+        }
+        var chain = { queue: [entry], visited: new Set(), currentDepth: 0, maxDepth: maxDepth, results: [] };
+        activeDamageChain = chain;
+        try { drainDamageChain(chain); }
+        finally { activeDamageChain = null; }
+      }
+
+      function applyBlastToChain(blast, depth, chain) {
+        var falloff = blast.falloff == null ? 'linear' : blast.falloff;
+        if (falloff !== 'linear' && falloff !== 'constant') throw new TypeError('area damage falloff must be linear or constant');
+        var excluded = Array.isArray(blast.excludeIds) ? blast.excludeIds : [];
+        chain.currentDepth = depth;
+        areaDamageTargets.forEach(function (target) {
+          if (!target.destructible || target.destructible.destroyed ||
+              excluded.indexOf(target.id) >= 0 || chain.visited.has(target.id)) return;
+          var position = targetPosition(target);
+          var dx = position.x - blast.position.x;
+          var dy = position.y - blast.position.y;
+          var dz = position.z - blast.position.z;
+          var distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+          if (distance > blast.radius) return;
+          var distanceFactor = falloff === 'constant' ? 1 : Math.max(0, 1 - distance / blast.radius);
+          var multiplier = distanceFactor * (1 - target.blastResistance);
+          var amount = blast.damage * multiplier;
+          if (amount <= 0) return;
+          chain.visited.add(target.id);
+          var damageResult = target.destructible.applyDamage(amount, blast.source || 'area-damage');
+          chain.results.push({
+            id: target.id,
+            structureId: target.structureId,
+            segmentId: target.segmentId,
+            distance: distance,
+            multiplier: multiplier,
+            applied: damageResult.applied,
+            health: damageResult.health,
+            destroyed: damageResult.destroyed,
+            chainDepth: depth,
+            source: blast.source || 'area-damage'
+          });
+        });
+      }
+
+      function drainDamageChain(chain) {
+        while (chain.queue.length) {
+          var entry = chain.queue.shift();
+          if (entry.depth > chain.maxDepth) continue;
+          applyBlastToChain(entry.blast, entry.depth, chain);
+        }
+      }
+
+      function runAreaDamageChain(blast) {
+        var maxDepth = blast.maxChainDepth == null ? 8 : blast.maxChainDepth;
+        if (!Number.isInteger(maxDepth) || maxDepth < 0 || maxDepth > 16) {
+          throw new TypeError('area damage maxChainDepth must be an integer from 0 to 16');
+        }
+        if (activeDamageChain) {
+          activeDamageChain.queue.push({ blast: blast, depth: activeDamageChain.currentDepth });
+          return activeDamageChain.results;
+        }
+        var chain = { queue: [{ blast: blast, depth: 0 }], visited: new Set(), currentDepth: 0, maxDepth: maxDepth, results: [] };
+        activeDamageChain = chain;
+        try { drainDamageChain(chain); }
+        finally { activeDamageChain = null; }
+        return chain.results;
+      }
+
       function createGeometryMesh(item, sceneObjectId, structureId, segmentId) {
         var mesh = item.shape ? createSegmentVisual(item, 'campaign-' + sceneObjectId) : BABYLON.MeshBuilder.CreateBox('campaign-' + sceneObjectId, {
           width: item.size.width,
@@ -387,6 +484,8 @@
         }
         if (item.destructible) {
           mesh.metadata.destructible = true;
+          var areaTarget = { id: sceneObjectId, structureId: structureId || item.id, segmentId: segmentId || null, mesh: mesh, destructible: null, blastResistance: item.blastResistance == null ? 0 : item.blastResistance, chainReaction: item.chainReaction || null, chainReactionQueued: false };
+          areaDamageTargets.push(areaTarget);
           var damageVisualState = { level: 0, cracks: [], fragmentsSpawned: false, detached: false, structureId: structureId || item.id };
           var destructible = root.MWCampaignDestruction.create({
             id: sceneObjectId,
@@ -404,21 +503,15 @@
               }
             },
             onDestroyed: function (event) {
+              enqueueChainReaction(areaTarget);
               spawnStructureDebris(mesh, item);
               if (typeof options.onStructureDestroyed === 'function') {
                 options.onStructureDestroyed(Object.assign({}, event, { structureId: structureId || item.id, segmentId: segmentId || null }));
               }
             }
           });
+          areaTarget.destructible = destructible;
           destructibles.push(destructible);
-          areaDamageTargets.push({
-            id: sceneObjectId,
-            structureId: structureId || item.id,
-            segmentId: segmentId || null,
-            mesh: mesh,
-            destructible: destructible,
-            blastResistance: item.blastResistance == null ? 0 : item.blastResistance
-          });
         }
       }
 
@@ -442,6 +535,7 @@
                 shape: segment.shape || 'box',
                 detachAtHealth: segment.detachAtHealth,
                 blastResistance: segment.blastResistance,
+                chainReaction: segment.chainReaction,
                 destructible: segment.destructible
               }, segmentId, item.id, segment.id);
             });
@@ -476,36 +570,7 @@
           if (falloff !== 'linear' && falloff !== 'constant') {
             throw new TypeError('area damage falloff must be linear or constant');
           }
-          var results = [];
-          var excluded = Array.isArray(blast.excludeIds) ? blast.excludeIds : [];
-          areaDamageTargets.forEach(function (target) {
-            if (target.destructible.destroyed || excluded.indexOf(target.id) >= 0) return;
-            var position = typeof target.mesh.getAbsolutePosition === 'function'
-              ? target.mesh.getAbsolutePosition()
-              : target.mesh.position;
-            var dx = position.x - blast.position.x;
-            var dy = position.y - blast.position.y;
-            var dz = position.z - blast.position.z;
-            var distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            if (distance > blast.radius) return;
-            var distanceFactor = falloff === 'constant' ? 1 : Math.max(0, 1 - distance / blast.radius);
-            var resistanceFactor = 1 - target.blastResistance;
-            var multiplier = distanceFactor * resistanceFactor;
-            var amount = blast.damage * multiplier;
-            if (amount <= 0) return;
-            var damageResult = target.destructible.applyDamage(amount, blast.source || 'area-damage');
-            results.push({
-              id: target.id,
-              structureId: target.structureId,
-              segmentId: target.segmentId,
-              distance: distance,
-              multiplier: multiplier,
-              applied: damageResult.applied,
-              health: damageResult.health,
-              destroyed: damageResult.destroyed
-            });
-          });
-          return results;
+          return runAreaDamageChain(blast);
         },
         update: function (deltaTime) {
           var dt = Number(deltaTime);
