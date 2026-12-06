@@ -33,7 +33,10 @@
         BABYLON: BABYLON,
         scene: scene,
         resolveMaterial: options.resolveMaterial,
-        onStructureDestroyed: options.onStructureDestroyed
+        onStructureDestroyed: options.onStructureDestroyed,
+        onStructureImpact: options.onStructureImpact,
+        debrisLifetime: options.debrisLifetime,
+        maxDebris: options.maxDebris
       }).build(stage, options.parent || null);
       var damage = root.MWCampaignDamageRouter.create({ builtStage: built });
       var impact = root.MWCampaignProjectileImpact.create({
