@@ -20,6 +20,11 @@ function fakeBabylon() {
         };
         created.push(mesh);
         return mesh;
+      },
+      CreateSphere(name, options) {
+        const mesh = { name, options, position: {}, rotation: {}, scaling: {}, disposed: false, dispose() { this.disposed = true; } };
+        created.push(mesh);
+        return mesh;
       }
     }
   };
@@ -72,15 +77,23 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   assert.equal(built.actors[0].pilotable, true);
   assert.equal(built.destructibles.length, 1);
   assert.equal(BABYLON.created[2].checkCollisions, true);
-  built.destructibles[0].applyDamage(50);
-  assert.equal(structureImpacts.length, 1);
+  built.destructibles[0].applyDamage(10, "test-shot");
+  assert.equal(BABYLON.created[2].checkCollisions, true);
+  assert.equal(built.impactPuffs.length, 3);
+  built.destructibles[0].applyDamage(40, "test-shot");
+  assert.equal(structureImpacts.length, 2);
   assert.equal(structureImpacts[0].id, "door");
-  assert.equal(structureImpacts[0].destroyed, true);
+  assert.equal(structureImpacts[0].destroyed, false);
+  assert.equal(structureImpacts[1].destroyed, true);
+  assert.equal(built.impactPuffs.length, 8);
   assert.equal(BABYLON.created[2].checkCollisions, false);
   assert.equal(built.debris.length, 4);
   assert.equal(built.debris.every(mesh => mesh.checkCollisions === false && mesh.isPickable === false), true);
   const debrisMeshes = built.debris.slice();
+  const puffMeshes = built.impactPuffs.slice();
   for (let i = 0; i < 12; i += 1) built.update(0.25);
+  assert.equal(built.impactPuffs.length, 0);
+  assert.equal(puffMeshes.every(mesh => mesh.disposed), true);
   assert.equal(built.debris.length, 0);
   assert.equal(debrisMeshes.every(mesh => mesh.disposed), true);
   assert.equal(BABYLON.created[2].isVisible, false);
