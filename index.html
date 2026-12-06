@@ -3828,6 +3828,8 @@
               onDamage: function (event) {
                 var maxHp = Number(event.maxHp) || Number(stats.maxHp) || 1;
                 smokeSeverity = Math.max(0, Math.min(1, 1 - Number(event.health) / maxHp));
+                if (typeof visualDamageCallbacks.onImpact === 'function') visualDamageCallbacks.onImpact(event);
+                else if (created && typeof created.playImpact === 'function') created.playImpact(event);
                 if (typeof visualDamageCallbacks.onDamage === 'function') visualDamageCallbacks.onDamage(event);
                 else if (created && typeof created.playHit === 'function') created.playHit(event);
               },
