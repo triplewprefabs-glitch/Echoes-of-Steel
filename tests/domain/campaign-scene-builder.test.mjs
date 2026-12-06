@@ -34,6 +34,11 @@ function fakeBabylon() {
         const mesh = { name, options, position: {}, rotation: {}, scaling: {}, disposed: false, dispose() { this.disposed = true; } };
         created.push(mesh);
         return mesh;
+      },
+      CreateCylinder(name, options) {
+        const mesh = { name, options, position: {}, rotation: {}, scaling: {}, disposed: false, dispose() { this.disposed = true; } };
+        created.push(mesh);
+        return mesh;
       }
     }
   };
@@ -272,4 +277,44 @@ test("segmented structures create independent colliders and destroying one panel
   assert.equal(impacts[0].segmentId, "left-panel");
   assert.equal(impacts[0].destroyed, true);
   built.dispose();
+});
+
+
+test("segmented structure sections detach as full physical pieces and support distinct panel shapes", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const input = stage();
+  input.geometry = input.geometry.filter(item => item.id !== "door");
+  input.geometry.push({
+    id: "reactor-wall", kind: "structure",
+    position: { x: 12, y: 3, z: 0 },
+    size: { width: 5, height: 5, depth: 3 }, collidable: true,
+    segments: [
+      { id: "round-core", offset: { x: -1, y: 0, z: 0 }, size: { width: 2, height: 3, depth: 2 }, shape: "cylinder", detachAtHealth: 60, destructible: { maxHealth: 100 } },
+      { id: "glass-panel", offset: { x: 1, y: 0, z: 0 }, size: { width: 2, height: 3, depth: 0.4 }, shape: "sphere", materialId: "glass", destructible: { maxHealth: 80 } }
+    ]
+  });
+  const built = Builder.create({ BABYLON, scene: {} }).build(input);
+  const core = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.segmentId === "round-core");
+  const glass = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.segmentId === "glass-panel");
+  assert.ok(core && glass);
+  assert.equal(core.options.tessellation, 10);
+  assert.equal(glass.scaling.x, 1);
+  assert.equal(glass.material, null);
+  built.destructibles[0].applyDamage(40, "heavy-shot");
+  assert.equal(core.checkCollisions, false);
+  assert.equal(core.isVisible, false);
+  assert.equal(glass.checkCollisions, true);
+  const detached = built.structureFragments.find(mesh => mesh.metadata && mesh.metadata.fragmentStage === "detached-section");
+  assert.ok(detached);
+  assert.equal(detached.options.tessellation, 10);
+  assert.equal(detached.checkCollisions, false);
+  assert.equal(detached.isPickable, false);
+  assert.equal(detached.metadata.structureId, "reactor-wall");
+  assert.equal(detached.metadata.segmentId, "reactor-wall--round-core");
+  const initialY = detached.position.y;
+  built.update(0.1);
+  assert.notEqual(detached.position.y, initialY);
+  built.dispose();
+  assert.equal(detached.disposed, true);
 });
