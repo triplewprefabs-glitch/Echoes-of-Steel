@@ -22,6 +22,7 @@
 
     var keys = Object.create(null);
     var projectiles = [];
+    var detachedParts = [];
     var enemyBehaviors = [];
     var activeRig = null;
     var originalRig = null;
@@ -370,6 +371,64 @@
       return { handled: true, ignored: false, actorId: actorId, applied: before - health, health: health, maxHp: maxHp, destroyed: destroyed };
     }
 
+    function detachEnemyPart(mesh, event, callbacks) {
+      if (!mesh || !mesh.position || typeof mesh.position.x !== 'number') return null;
+      var world = typeof mesh.getAbsolutePosition === 'function'
+        ? mesh.getAbsolutePosition().clone() : mesh.position.clone();
+      mesh.parent = null;
+      if (typeof mesh.position.copyFrom === 'function') mesh.position.copyFrom(world);
+      else { mesh.position.x = world.x; mesh.position.y = world.y; mesh.position.z = world.z; }
+      mesh.checkCollisions = true;
+      mesh.isPickable = true;
+      if (typeof mesh.setEnabled === 'function') mesh.setEnabled(true);
+      var dx = event.hitPosition ? world.x - event.hitPosition.x : 0.35;
+      var dy = event.hitPosition ? world.y - event.hitPosition.y : 1;
+      var dz = event.hitPosition ? world.z - event.hitPosition.z : 0.2;
+      var magnitude = Math.hypot(dx, dy, dz) || 1;
+      var detached = {
+        actorId: event.actorId, partId: event.partId, mesh: mesh,
+        vx: dx / magnitude * 2.4, vy: Math.max(1.5, dy / magnitude * 2.4),
+        vz: dz / magnitude * 2.4, gravity: Number(options.detachedPartGravity) > 0 ? Number(options.detachedPartGravity) : 12,
+        remaining: Number(options.detachedPartLifetime) > 0 ? Number(options.detachedPartLifetime) : 6,
+        disposed: false
+      };
+      detachedParts.push(detached);
+      if (typeof callbacks.onPartDetached === 'function') callbacks.onPartDetached(detached);
+      return detached;
+    }
+
+    function updateDetachedParts(deltaTime) {
+      var dt = Number(deltaTime);
+      if (!Number.isFinite(dt) || dt <= 0) return;
+      dt = Math.min(dt, 0.25);
+      for (var i = detachedParts.length - 1; i >= 0; i--) {
+        var part = detachedParts[i];
+        if (!part.mesh || part.disposed) {
+          detachedParts.splice(i, 1);
+          continue;
+        }
+        part.remaining -= dt;
+        part.vy -= part.gravity * dt;
+        var movement = new B.Vector3(part.vx * dt, part.vy * dt, part.vz * dt);
+        if (typeof part.mesh.moveWithCollisions === 'function') part.mesh.moveWithCollisions(movement);
+        else {
+          part.mesh.position.x += movement.x;
+          part.mesh.position.y += movement.y;
+          part.mesh.position.z += movement.z;
+        }
+        if (part.mesh.position.y < 0) {
+          part.mesh.position.y = 0;
+          part.vy = 0;
+        }
+        if (part.remaining <= 0) {
+          part.disposed = true;
+          if (typeof part.mesh.setEnabled === 'function') part.mesh.setEnabled(false);
+          if (typeof part.mesh.dispose === 'function') part.mesh.dispose();
+          detachedParts.splice(i, 1);
+        }
+      }
+    }
+
     function damageEnemyPart(actorId, partId, amount, source, hitPosition) {
       var record = actorFactory.getActor(actorId);
       if (!record || record.kind !== 'enemy' || !record.instance) {
@@ -409,9 +468,9 @@
       if (destroyed) {
         part.destroyed = true;
         var mesh = part.mesh || part.root || part.node;
-        if (mesh && typeof mesh.setEnabled === 'function') mesh.setEnabled(false);
-        else if (mesh && typeof mesh.dispose === 'function') mesh.dispose();
+        var detached = detachEnemyPart(mesh, event, callbacks);
         if (typeof callbacks.onPartDestroyed === 'function') callbacks.onPartDestroyed(event);
+        if (detached && typeof callbacks.onPartDetached === 'function') callbacks.onPartDetached(detached);
         if (typeof part.onDestroyed === 'function') part.onDestroyed(event);
         if (part.critical === true || partId === 'core') {
           return damageEnemy(actorId, Number(enemy.hp) > 0 ? Number(enemy.hp) : Number((record.enemyDefinition || {}).stats && record.enemyDefinition.stats.maxHp) || 1,
@@ -1061,6 +1120,7 @@
       controller.applyInput(input);
       controller.step(dt);
       updateProjectiles(dt);
+      updateDetachedParts(dt);
       enemyBehaviors.forEach(function (behavior) { behavior.update(dt); });
       if (activeRig && options.camera && typeof options.camera.setTarget === 'function') {
         var target = new B.Vector3(activeRig.physicsRoot.position.x, activeRig.physicsRoot.position.y + 0.5, 0);
@@ -1090,6 +1150,11 @@
       try { controller.saveForNextStage(); } catch (error) { saveError = error; }
       projectiles.forEach(function (p) { p.dispose(); });
       projectiles.length = 0;
+      detachedParts.forEach(function (part) {
+        if (part.mesh && typeof part.mesh.dispose === 'function' &&
+            !(typeof part.mesh.isDisposed === 'function' && part.mesh.isDisposed())) part.mesh.dispose();
+      });
+      detachedParts.length = 0;
       enemyBehaviors.forEach(function (behavior) { behavior.dispose(); });
       enemyBehaviors.length = 0;
       enemyPhysicsRoots.forEach(function (physicsRoot) {
@@ -1119,6 +1184,7 @@
       damageActor: damageActor,
       damageEnemy: damageEnemy,
       damageEnemyPart: damageEnemyPart,
+      getDetachedParts: function () { return detachedParts.slice(); },
       damagePlayer: damagePlayer,
       findNearestAbandonedMech: findNearestAbandonedMech,
       findNearestEnemyTarget: findNearestEnemyTarget,
