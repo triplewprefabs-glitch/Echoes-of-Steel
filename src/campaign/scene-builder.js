@@ -267,7 +267,6 @@
         return JSON.parse(JSON.stringify(actor));
       });
 
-      try {
       function createGeometryMesh(item, sceneObjectId, structureId, segmentId) {
         var mesh = BABYLON.MeshBuilder.CreateBox('campaign-' + sceneObjectId, {
           width: item.size.width,
