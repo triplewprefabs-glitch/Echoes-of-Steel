@@ -887,7 +887,38 @@
       function moveToward(position, speed, dt) {
         if (!position || !Number.isFinite(position.x) || !Number.isFinite(speed) || speed <= 0 ||
             !Number.isFinite(dt) || dt <= 0) return;
-        var dx = position.x - physics.position.x;
+        var pursuit = position;
+        var verticalGap = Number(position.y) - physics.position.y;
+        var elevatorApi = options.campaignRuntime && options.campaignRuntime.getElevatorState;
+        if (Math.abs(verticalGap) > Math.max(0.9, halfHeight * 1.25) && typeof elevatorApi === 'function') {
+          var targetFloor = Number(position.y) - halfHeight;
+          var candidates = elevatorApi().filter(function (lift) {
+            if (!lift || lift.falling || !lift.mesh || lift.mesh.checkCollisions !== true) return false;
+            var low = lift.startY + lift.halfHeight - 0.25;
+            var high = lift.startY + lift.travelY + lift.halfHeight + 0.25;
+            return targetFloor >= low && targetFloor <= high;
+          }).map(function (lift) {
+            var dxLift = lift.mesh.position.x - physics.position.x;
+            var dzLift = lift.mesh.position.z - physics.position.z;
+            return { lift: lift, distance: Math.hypot(dxLift, dzLift) };
+          }).sort(function (a, b) { return a.distance - b.distance; });
+          if (candidates.length) {
+            var chosen = candidates[0].lift;
+            var liftTop = chosen.mesh.position.y + chosen.halfHeight;
+            var footY = physics.position.y - halfHeight;
+            var onLift = Math.abs(footY - liftTop) <= 0.28 &&
+              Math.abs(physics.position.x - chosen.mesh.position.x) <= chosen.halfWidth + halfWidth * 0.55 &&
+              Math.abs(physics.position.z - chosen.mesh.position.z) <= chosen.halfDepth + halfDepth * 0.55;
+            if (onLift) return; // Wait for the elevator to carry the enemy to the target level.
+            pursuit = { x: chosen.mesh.position.x, y: physics.position.y, z: chosen.mesh.position.z };
+            var withinLiftFootprint = Math.abs(physics.position.x - chosen.mesh.position.x) <= chosen.halfWidth - halfWidth * 0.15 &&
+              Math.abs(physics.position.z - chosen.mesh.position.z) <= chosen.halfDepth - halfDepth * 0.15;
+            if (withinLiftFootprint) return; // The lift is not at this floor yet; wait for it to arrive.
+          } else {
+            return; // No elevator reaches the target floor: do not run into an impossible route.
+          }
+        }
+        var dx = pursuit.x - physics.position.x;
         var direction = dx >= 0 ? 1 : -1;
         if (actor.grounded === true && !hasSupportAhead(direction)) return;
         var step = speed * Math.min(0.25, Math.max(0, dt));
@@ -899,7 +930,7 @@
           if (movedX + 0.001 < travel) {
             // The direct lane is blocked: probe the 2.5D depth axis and
             // temporarily route around the obstacle without leaving the floor.
-            var targetZ = Number.isFinite(position.z) ? position.z : 0;
+            var targetZ = Number.isFinite(pursuit.z) ? pursuit.z : 0;
             var offset = physics.position.z - targetZ;
             if (Math.abs(offset) >= 0.8) detourDirection *= -1;
             var lateral = moveAxisZ(detourDirection * Math.min(step, 0.16));
@@ -909,13 +940,13 @@
             }
             detourOffset = physics.position.z - targetZ;
           } else if (Math.abs(detourOffset) > 0.01) {
-            var returnDirection = targetZDirection(position, physics.position.z);
+            var returnDirection = targetZDirection(pursuit, physics.position.z);
             moveAxisZ(returnDirection * Math.min(step, Math.abs(detourOffset)));
-            detourOffset = physics.position.z - (Number.isFinite(position.z) ? position.z : 0);
+            detourOffset = physics.position.z - (Number.isFinite(pursuit.z) ? pursuit.z : 0);
             if (Math.abs(detourOffset) <= 0.01) detourOffset = 0;
           }
         } else if (Math.abs(detourOffset) > 0.01) {
-          var zDirection = targetZDirection(position, physics.position.z);
+          var zDirection = targetZDirection(pursuit, physics.position.z);
           moveAxisZ(zDirection * Math.min(step, Math.abs(detourOffset)));
           detourOffset = physics.position.z - (Number.isFinite(position.z) ? position.z : 0);
           if (Math.abs(detourOffset) <= 0.01) detourOffset = 0;
