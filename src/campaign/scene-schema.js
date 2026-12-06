@@ -39,6 +39,9 @@
       validateTransform(item.rotation, label + '.rotation');
     }
     if (item.materialId != null) requireText(item.materialId, label + '.materialId');
+    if (item.blastResistance != null && (!isFiniteNumber(item.blastResistance) || item.blastResistance < 0 || item.blastResistance > 1)) {
+      throw new TypeError(label + '.blastResistance must be between 0 and 1');
+    }
     if (item.destructible != null) {
       if (!item.collidable) throw new TypeError(label + ' destructible geometry must be collidable');
       if (item.kind === 'decoration') throw new TypeError(label + ' decoration cannot be destructible');
@@ -74,6 +77,9 @@
             (!isFiniteNumber(segment.detachAtHealth) || segment.detachAtHealth < 0 ||
              segment.detachAtHealth >= segment.destructible.maxHealth)) {
           throw new TypeError(segmentLabel + '.detachAtHealth must be non-negative and below maxHealth');
+        }
+        if (segment.blastResistance != null && (!isFiniteNumber(segment.blastResistance) || segment.blastResistance < 0 || segment.blastResistance > 1)) {
+          throw new TypeError(segmentLabel + '.blastResistance must be between 0 and 1');
         }
         if (segment.materialId != null) requireText(segment.materialId, segmentLabel + '.materialId');
       });
