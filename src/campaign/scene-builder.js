@@ -262,10 +262,27 @@
           shard.position.y = sourceMesh.position.y + (Math.random() - 0.5) * item.size.height * 0.7;
           shard.position.z = sourceMesh.position.z + (Math.random() - 0.5) * item.size.depth * 0.7;
           shard.rotation = shard.rotation || { x: 0, y: 0, z: 0 };
-          shard.checkCollisions = false;
-          shard.isPickable = false;
+          shard.checkCollisions = true;
+          shard.isPickable = true;
           shard.material = sourceMesh.material || null;
-          debris.push({ mesh: shard, vx: (Math.random() - 0.5) * 5, vy: 1.5 + Math.random() * 3.5, vz: (Math.random() - 0.5) * 3, rx: (Math.random() - 0.5) * 8, ry: (Math.random() - 0.5) * 8, rz: (Math.random() - 0.5) * 8, age: 0, lifetime: debrisLifetime });
+          var debrisId = item.id + '-debris-' + seed;
+          shard.metadata = {
+            campaignStageId: stage.id,
+            campaignDebris: true,
+            sceneObjectId: debrisId,
+            sourceStructureId: item.id,
+            destructible: true
+          };
+          var halfWidth = sx / 2, halfHeight = sy / 2, halfDepth = sz / 2;
+          var pushable = Math.max(sx, sy, sz) <= 0.4;
+          debris.push({
+            id: debrisId, mesh: shard, halfWidth: halfWidth, halfHeight: halfHeight, halfDepth: halfDepth,
+            health: 35, maxHealth: 35, pushable: pushable, mass: Math.max(0.15, sx * sy * sz * 2),
+            vx: (Math.random() - 0.5) * 5, vy: 1.5 + Math.random() * 3.5,
+            vz: (Math.random() - 0.5) * 3, rx: (Math.random() - 0.5) * 8,
+            ry: (Math.random() - 0.5) * 8, rz: (Math.random() - 0.5) * 8,
+            age: 0, lifetime: debrisLifetime, grounded: false, restitution: 0.22
+          });
         }
       }
       var actors = stage.actors.map(function (actor) {
@@ -664,6 +681,75 @@
         throw error;
       }
 
+      function damageDebris(target, amount, source) {
+        var entry = debris.find(function (candidate) {
+          return candidate.mesh === target || candidate.id === target ||
+            (candidate.mesh.metadata && candidate.mesh.metadata.sceneObjectId === target);
+        });
+        if (!entry || !Number.isFinite(amount) || amount <= 0) {
+          return { handled: false, ignored: true, reason: 'unknown-or-invalid-debris' };
+        }
+        var applied = Math.min(entry.health, amount);
+        entry.health = Math.max(0, entry.health - applied);
+        var destroyed = entry.health <= 0;
+        if (destroyed) {
+          entry.mesh.checkCollisions = false;
+          entry.mesh.isPickable = false;
+          entry.mesh.metadata = Object.assign({}, entry.mesh.metadata || {}, { destroyed: true });
+          if (typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
+          debris.splice(debris.indexOf(entry), 1);
+        }
+        return { handled: true, id: entry.id, applied: applied, health: entry.health, destroyed: destroyed, source: source || 'unknown' };
+      }
+
+      function pushDebris(push) {
+        if (!push || !push.position || !push.direction) return 0;
+        var dx = Number(push.direction.x) || 0;
+        var dz = Number(push.direction.z) || 0;
+        var length = Math.hypot(dx, dz);
+        if (length < 0.0001) return 0;
+        dx /= length; dz /= length;
+        var radius = Number.isFinite(push.radius) && push.radius > 0 ? push.radius : 0.8;
+        var actorHalfHeight = Number.isFinite(push.halfHeight) && push.halfHeight > 0 ? push.halfHeight : 0.8;
+        var strength = Number.isFinite(push.strength) ? Math.max(0, Math.min(8, push.strength)) : 2;
+        var pushed = 0;
+        debris.forEach(function (entry) {
+          if (!entry.pushable) return;
+          var mesh = entry.mesh;
+          var verticalOverlap = Math.abs(mesh.position.y - push.position.y) <= actorHalfHeight + entry.halfHeight;
+          var distance = Math.hypot(mesh.position.x - push.position.x, mesh.position.z - push.position.z);
+          if (!verticalOverlap || distance > radius + Math.max(entry.halfWidth, entry.halfDepth) + 0.12) return;
+          var impulse = strength / Math.max(0.35, entry.mass);
+          entry.vx += dx * impulse;
+          entry.vz += dz * impulse;
+          entry.vy = Math.max(entry.vy, 0.25);
+          entry.grounded = false;
+          pushed += 1;
+        });
+        return pushed;
+      }
+
+      function applyDebrisAreaDamage(blast, results) {
+        var excluded = Array.isArray(blast.excludeIds) ? blast.excludeIds : [];
+        debris.slice().forEach(function (entry) {
+          if (excluded.indexOf(entry.id) >= 0) return;
+          var dx = entry.mesh.position.x - blast.position.x;
+          var dy = entry.mesh.position.y - blast.position.y;
+          var dz = entry.mesh.position.z - blast.position.z;
+          var distance = Math.hypot(dx, dy, dz);
+          if (distance > blast.radius) return;
+          var multiplier = blast.falloff === 'constant' ? 1 : Math.max(0, 1 - distance / blast.radius);
+          var applied = Math.min(entry.health, blast.damage * multiplier);
+          if (applied <= 0) return;
+          var result = damageDebris(entry.id, applied, blast.source || 'explosion');
+          results.push({
+            id: entry.id, debris: true, distance: distance, multiplier: multiplier,
+            applied: result.applied, health: result.health, destroyed: result.destroyed,
+            source: blast.source || 'explosion'
+          });
+        });
+      }
+
       return {
         stageId: stage.id,
         root: container,
@@ -685,8 +771,12 @@
           if (falloff !== 'linear' && falloff !== 'constant') {
             throw new TypeError('area damage falloff must be linear or constant');
           }
-          return runAreaDamageChain(blast);
+          var results = runAreaDamageChain(blast);
+          applyDebrisAreaDamage(blast, results);
+          return results;
         },
+        damageDebris: damageDebris,
+        pushDebris: pushDebris,
         update: function (deltaTime) {
           var dt = Number(deltaTime);
           if (!Number.isFinite(dt) || dt <= 0) return [];
