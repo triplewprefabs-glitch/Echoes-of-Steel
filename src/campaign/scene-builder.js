@@ -18,6 +18,7 @@
       var meshes = [];
       var destructibles = [];
       var elevators = [];
+      var floorSurfaces = [];
       var debris = [];
       var structureFragments = [];
       var impactPuffs = [];
@@ -163,7 +164,10 @@
             ry: (i === 0 ? 1 : -1) * 1.8,
             rz: (i === 0 ? -1 : 1) * 2.8,
             age: 0,
-            lifetime: debrisLifetime
+            lifetime: debrisLifetime,
+            halfHeight: height / 2,
+            restitution: 0.2,
+            grounded: false
           });
         }
       }
@@ -191,6 +195,49 @@
           puff.material = resolveImpactMaterial(item, sourceMesh);
           impactPuffs.push({ mesh: puff, age: 0, lifetime: event.destroyed ? 0.85 : 0.55, vx: (Math.random() - 0.5) * 0.5, vy: 0.35 + Math.random() * 0.65, vz: (Math.random() - 0.5) * 0.4, baseScale: 1 });
         }
+      }
+
+      function settleFragmentOnPlatforms(entry, dt) {
+        var mesh = entry.mesh;
+        var previousY = mesh.position.y;
+        var nextY = previousY + entry.vy * dt;
+        var landing = null;
+        floorSurfaces.forEach(function (surface) {
+          var platform = surface.mesh;
+          var withinX = Math.abs(mesh.position.x - platform.position.x) <= surface.halfWidth + 0.08;
+          var withinZ = Math.abs(mesh.position.z - platform.position.z) <= surface.halfDepth + 0.08;
+          var top = platform.position.y + surface.halfHeight;
+          if (withinX && withinZ && previousY - entry.halfHeight >= top - 0.02 && nextY - entry.halfHeight <= top && (!landing || top > landing.top)) {
+            landing = { top: top };
+          }
+        });
+        if (landing) {
+          mesh.position.y = landing.top + entry.halfHeight;
+          if (entry.vy < -0.45 && !entry.grounded) {
+            entry.vy = -entry.vy * entry.restitution;
+            entry.vx *= 0.62;
+            entry.vz *= 0.62;
+            entry.rx *= 0.48;
+            entry.ry *= 0.48;
+            entry.rz *= 0.48;
+          } else {
+            entry.vy = 0;
+            entry.grounded = true;
+            entry.vx *= Math.max(0, 1 - dt * 3.5);
+            entry.vz *= Math.max(0, 1 - dt * 3.5);
+            entry.rx *= Math.max(0, 1 - dt * 4);
+            entry.ry *= Math.max(0, 1 - dt * 4);
+            entry.rz *= Math.max(0, 1 - dt * 4);
+          }
+        } else {
+          mesh.position.y = nextY;
+          entry.grounded = false;
+        }
+        mesh.position.x += entry.vx * dt;
+        mesh.position.z += entry.vz * dt;
+        mesh.rotation.x += entry.rx * dt;
+        mesh.rotation.y += entry.ry * dt;
+        mesh.rotation.z += entry.rz * dt;
       }
 
       function spawnStructureDebris(sourceMesh, item) {
@@ -237,6 +284,9 @@
           }
           mesh.parent = container;
           meshes.push(mesh);
+          if (item.collidable && (item.kind === 'platform' || item.kind === 'elevator')) {
+            floorSurfaces.push({ mesh: mesh, halfWidth: item.size.width / 2, halfDepth: item.size.depth / 2, halfHeight: item.size.height / 2 });
+          }
           mesh.isPickable = item.kind !== 'decoration';
           mesh.checkCollisions = item.collidable;
           mesh.metadata = {
@@ -342,15 +392,10 @@
           });
           structureFragments.slice().forEach(function (entry) {
             entry.age += dt;
-            entry.vy -= 9.8 * dt;
-            entry.mesh.position.x += entry.vx * dt;
-            entry.mesh.position.y += entry.vy * dt;
-            entry.mesh.position.z += entry.vz * dt;
-            entry.mesh.rotation.x += entry.rx * dt;
-            entry.mesh.rotation.y += entry.ry * dt;
-            entry.mesh.rotation.z += entry.rz * dt;
-            entry.vx *= Math.max(0, 1 - dt * 0.9);
-            entry.vz *= Math.max(0, 1 - dt * 0.9);
+            if (!entry.grounded) entry.vy -= 9.8 * dt;
+            settleFragmentOnPlatforms(entry, dt);
+            entry.vx *= Math.max(0, 1 - dt * (entry.grounded ? 2.8 : 0.35));
+            entry.vz *= Math.max(0, 1 - dt * (entry.grounded ? 2.8 : 0.35));
             entry.mesh.visibility = Math.max(0, 1 - entry.age / entry.lifetime);
             if (entry.age >= entry.lifetime) {
               if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
@@ -359,15 +404,10 @@
           });
           debris.slice().forEach(function (entry) {
             entry.age += dt;
-            entry.vy -= 9.8 * dt;
-            entry.mesh.position.x += entry.vx * dt;
-            entry.mesh.position.y += entry.vy * dt;
-            entry.mesh.position.z += entry.vz * dt;
-            entry.mesh.rotation.x += entry.rx * dt;
-            entry.mesh.rotation.y += entry.ry * dt;
-            entry.mesh.rotation.z += entry.rz * dt;
-            entry.vx *= Math.max(0, 1 - dt * 0.8);
-            entry.vz *= Math.max(0, 1 - dt * 0.8);
+            if (!entry.grounded) entry.vy -= 9.8 * dt;
+            settleFragmentOnPlatforms(entry, dt);
+            entry.vx *= Math.max(0, 1 - dt * (entry.grounded ? 2.8 : 0.35));
+            entry.vz *= Math.max(0, 1 - dt * (entry.grounded ? 2.8 : 0.35));
             entry.mesh.visibility = Math.max(0, 1 - entry.age / entry.lifetime);
             if (entry.age >= entry.lifetime) {
               if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
