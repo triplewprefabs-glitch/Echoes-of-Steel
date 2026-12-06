@@ -68,3 +68,40 @@ test("wave defense rejects invalid setup and ignores duplicate enemy resolutions
   defense.dispose();
   assert.equal(defense.getSnapshot().state, "disposed");
 });
+
+
+test("wave defense spawns the three allied-ship attacker classes from mixed compositions", async () => {
+  const api = await load();
+  const spawned = [];
+  const defense = api.create({
+    baseHealth: 120,
+    waves: [{
+      units: [
+        { type: "flying-biped-mech", count: 2 },
+        { type: "aerial-mech", count: 1 },
+        { type: "sphere-drone", count: 3 }
+      ],
+      spawnInterval: 0
+    }],
+    spawnEnemy(type, meta) {
+      const id = "attacker-" + (spawned.length + 1);
+      spawned.push({ id, type, meta });
+      return id;
+    }
+  });
+  assert.deepEqual(Object.keys(defense.getEnemyTypes()), [
+    "flying-biped-mech", "aerial-mech", "sphere-drone"
+  ]);
+  defense.start();
+  defense.update(0.01);
+  assert.deepEqual(spawned.map(item => item.type), [
+    "flying-biped-mech", "flying-biped-mech", "aerial-mech",
+    "sphere-drone", "sphere-drone", "sphere-drone"
+  ]);
+  assert.deepEqual(spawned.map(item => item.meta.enemyClass), [
+    "flying-biped", "flying-biped", "aerial", "drone", "drone", "drone"
+  ]);
+  assert.equal(defense.getSnapshot().remainingSpawns, 0);
+  spawned.forEach(item => defense.reportEnemyDefeated(item.id));
+  assert.equal(defense.getSnapshot().state, "victory");
+});
