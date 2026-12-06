@@ -1025,7 +1025,8 @@
           enemyRecord.enemyDefinition.weapons && enemyRecord.enemyDefinition.weapons[normalizedConfig.weaponSide];
         if (weaponProfile) normalizedConfig.attackCooldown = Math.max(normalizedConfig.attackCooldown || 0, weaponProfile.cooldown);
         var movementCallbacks = createEnemyMovementCallbacks(enemyRecord.instance);
-        var behaviorCallbacks = Object.assign({}, movementCallbacks || {}, callbacks || {});
+        var behaviorCallbacks = Object.assign({}, movementCallbacks || {},
+          enemyRecord.instance.campaignBehaviorCallbacks || {}, callbacks || {});
         var behavior = root.MWCampaignEnemyBehavior.create({
           combat: createEnemyCombatAdapter(enemyActorId),
           config: normalizedConfig,
