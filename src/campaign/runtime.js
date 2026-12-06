@@ -103,12 +103,18 @@
       return result;
     }
 
+    function applyAreaDamage(blast) {
+      if (!active) return [];
+      return active.built.applyAreaDamage(blast);
+    }
+
     function dispose() { disposeActive(); }
 
     return Object.freeze({
       load: load,
       update: update,
       handleProjectileCollision: handleProjectileCollision,
+      applyAreaDamage: applyAreaDamage,
       dispose: dispose,
       get active() { return !!active; },
       get stageId() { return active ? active.built.stageId : null; },
