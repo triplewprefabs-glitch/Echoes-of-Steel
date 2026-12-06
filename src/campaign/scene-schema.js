@@ -67,6 +67,14 @@
             !isFiniteNumber(segment.destructible.maxHealth) || segment.destructible.maxHealth <= 0) {
           throw new TypeError(segmentLabel + '.destructible.maxHealth must be a positive number');
         }
+        if (segment.shape != null && ['box', 'sphere', 'cylinder'].indexOf(segment.shape) === -1) {
+          throw new TypeError(segmentLabel + '.shape must be box, sphere or cylinder');
+        }
+        if (segment.detachAtHealth != null &&
+            (!isFiniteNumber(segment.detachAtHealth) || segment.detachAtHealth < 0 ||
+             segment.detachAtHealth >= segment.destructible.maxHealth)) {
+          throw new TypeError(segmentLabel + '.detachAtHealth must be non-negative and below maxHealth');
+        }
         if (segment.materialId != null) requireText(segment.materialId, segmentLabel + '.materialId');
       });
     }
