@@ -877,16 +877,55 @@
         actor.velocityY = velocityY;
         actor.grounded = isGrounded();
       }
+      var detourOffset = 0;
+      var detourDirection = 1;
+      function moveAxisZ(amount) {
+        var beforeZ = physics.position.z;
+        physics.moveWithCollisions(new B.Vector3(0, 0, amount));
+        return physics.position.z - beforeZ;
+      }
       function moveToward(position, speed, dt) {
-        if (!position || !Number.isFinite(position.x) || !Number.isFinite(speed) || speed <= 0) return;
+        if (!position || !Number.isFinite(position.x) || !Number.isFinite(speed) || speed <= 0 ||
+            !Number.isFinite(dt) || dt <= 0) return;
         var dx = position.x - physics.position.x;
-        if (Math.abs(dx) < 0.035) return;
-        var direction = dx > 0 ? 1 : -1;
+        var direction = dx >= 0 ? 1 : -1;
         if (actor.grounded === true && !hasSupportAhead(direction)) return;
-        var distance = Math.min(Math.abs(dx), speed * Math.min(0.25, Math.max(0, dt)));
-        physics.moveWithCollisions(new B.Vector3(direction * distance, 0, 0));
+        var step = speed * Math.min(0.25, Math.max(0, dt));
+        if (Math.abs(dx) >= 0.035) {
+          var travel = Math.min(Math.abs(dx), step);
+          var beforeX = physics.position.x;
+          physics.moveWithCollisions(new B.Vector3(direction * travel, 0, 0));
+          var movedX = Math.abs(physics.position.x - beforeX);
+          if (movedX + 0.001 < travel) {
+            // The direct lane is blocked: probe the 2.5D depth axis and
+            // temporarily route around the obstacle without leaving the floor.
+            var targetZ = Number.isFinite(position.z) ? position.z : 0;
+            var offset = physics.position.z - targetZ;
+            if (Math.abs(offset) >= 0.8) detourDirection *= -1;
+            var lateral = moveAxisZ(detourDirection * Math.min(step, 0.16));
+            if (Math.abs(lateral) < 0.001) {
+              detourDirection *= -1;
+              lateral = moveAxisZ(detourDirection * Math.min(step, 0.16));
+            }
+            detourOffset = physics.position.z - targetZ;
+          } else if (Math.abs(detourOffset) > 0.01) {
+            var returnDirection = targetZDirection(position, physics.position.z);
+            moveAxisZ(returnDirection * Math.min(step, Math.abs(detourOffset)));
+            detourOffset = physics.position.z - (Number.isFinite(position.z) ? position.z : 0);
+            if (Math.abs(detourOffset) <= 0.01) detourOffset = 0;
+          }
+        } else if (Math.abs(detourOffset) > 0.01) {
+          var zDirection = targetZDirection(position, physics.position.z);
+          moveAxisZ(zDirection * Math.min(step, Math.abs(detourOffset)));
+          detourOffset = physics.position.z - (Number.isFinite(position.z) ? position.z : 0);
+          if (Math.abs(detourOffset) <= 0.01) detourOffset = 0;
+        }
         actor.facing = direction;
         if (visual && visual.rotation) visual.rotation.y = direction < 0 ? Math.PI : 0;
+      }
+      function targetZDirection(position, currentZ) {
+        var targetZ = Number.isFinite(position.z) ? position.z : 0;
+        return targetZ >= currentZ ? 1 : -1;
       }
       return {
         updatePhysics: updatePhysics,
@@ -1371,3 +1410,25 @@
 
   root.MWCampaignGameplay = Object.freeze({ create: create });
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
+
+
+test("ground campaign enemy probes a lateral 2.5D route when its direct lane is blocked",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  const enemy=actors.enemy1.instance;
+  const physics=new FakeMesh("blocked-enemy-physics");
+  physics.position.set(2,1,0);
+  physics.moveWithCollisions=function(v){
+    if(Math.abs(v.x)>0) return; // A wall blocks the direct horizontal lane.
+    this.position.z+=v.z;
+  };
+  enemy.physicsRoot=physics;
+  gameplay.activeRig.physicsRoot.position.set(4,1,0);
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:6,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
+  });
+  behavior.update(.1);
+  assert.equal(physics.position.x,2);
+  assert.ok(physics.position.z>0,"the enemy should begin a lateral detour around the obstruction");
+  behavior.dispose();
+  gameplay.dispose();
+});
