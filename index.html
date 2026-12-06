@@ -832,13 +832,20 @@
                 onStructureImpact: adapters.onStructureImpact,
                 transferControl: adapters.transferControl,
                 autoStart: true,
-                enabled: true
+                enabled: true,
+                waveDefense: stage.referenceImage === 4 && adapters.waveDefense &&
+                  typeof adapters.spawnWaveEnemy === 'function' ? adapters.waveDefense : null,
+                spawnWaveEnemy: adapters.spawnWaveEnemy
               });
               return {
                 stageId: stage.id,
                 update: activeSession.update,
                 saveForNextStage: activeSession.saveForNextStage,
                 completeStage: activeSession.completeStage,
+                startWaveDefense: activeSession.startWaveDefense,
+                reportWaveEnemyDefeated: activeSession.reportWaveEnemyDefeated,
+                waveEnemyReachedBase: activeSession.waveEnemyReachedBase,
+                getWaveDefenseSnapshot: activeSession.getWaveDefenseSnapshot,
                 dispose: function () {
                   try { activeSession.dispose(); }
                   finally { restoreTrainingWorld(); }
