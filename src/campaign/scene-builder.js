@@ -17,6 +17,7 @@
       if (parent) container.parent = parent;
       var meshes = [];
       var destructibles = [];
+      var areaDamageTargets = [];
       var elevators = [];
       var floorSurfaces = [];
       var debris = [];
@@ -410,6 +411,14 @@
             }
           });
           destructibles.push(destructible);
+          areaDamageTargets.push({
+            id: sceneObjectId,
+            structureId: structureId || item.id,
+            segmentId: segmentId || null,
+            mesh: mesh,
+            destructible: destructible,
+            blastResistance: item.blastResistance == null ? 0 : item.blastResistance
+          });
         }
       }
 
@@ -432,6 +441,7 @@
                 materialId: segment.materialId || item.materialId,
                 shape: segment.shape || 'box',
                 detachAtHealth: segment.detachAtHealth,
+                blastResistance: segment.blastResistance,
                 destructible: segment.destructible
               }, segmentId, item.id, segment.id);
             });
@@ -452,6 +462,50 @@
         actors: actors,
         destructibles: destructibles,
         elevators: elevators,
+        applyAreaDamage: function (blast) {
+          if (!blast || !blast.position || !['x', 'y', 'z'].every(function (key) {
+            return typeof blast.position[key] === 'number' && Number.isFinite(blast.position[key]);
+          })) throw new TypeError('area damage position must contain finite x, y and z');
+          if (typeof blast.radius !== 'number' || !Number.isFinite(blast.radius) || blast.radius <= 0) {
+            throw new TypeError('area damage radius must be a positive finite number');
+          }
+          if (typeof blast.damage !== 'number' || !Number.isFinite(blast.damage) || blast.damage <= 0) {
+            throw new TypeError('area damage must be a positive finite number');
+          }
+          var falloff = blast.falloff == null ? 'linear' : blast.falloff;
+          if (falloff !== 'linear' && falloff !== 'constant') {
+            throw new TypeError('area damage falloff must be linear or constant');
+          }
+          var results = [];
+          areaDamageTargets.forEach(function (target) {
+            if (target.destructible.destroyed) return;
+            var position = typeof target.mesh.getAbsolutePosition === 'function'
+              ? target.mesh.getAbsolutePosition()
+              : target.mesh.position;
+            var dx = position.x - blast.position.x;
+            var dy = position.y - blast.position.y;
+            var dz = position.z - blast.position.z;
+            var distance = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (distance > blast.radius) return;
+            var distanceFactor = falloff === 'constant' ? 1 : Math.max(0, 1 - distance / blast.radius);
+            var resistanceFactor = 1 - target.blastResistance;
+            var multiplier = distanceFactor * resistanceFactor;
+            var amount = blast.damage * multiplier;
+            if (amount <= 0) return;
+            var damageResult = target.destructible.applyDamage(amount, blast.source || 'area-damage');
+            results.push({
+              id: target.id,
+              structureId: target.structureId,
+              segmentId: target.segmentId,
+              distance: distance,
+              multiplier: multiplier,
+              applied: damageResult.applied,
+              health: damageResult.health,
+              destroyed: damageResult.destroyed
+            });
+          });
+          return results;
+        },
         update: function (deltaTime) {
           var dt = Number(deltaTime);
           if (!Number.isFinite(dt) || dt <= 0) return [];
