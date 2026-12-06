@@ -3,6 +3,9 @@
 
   var definitions = root.MWCampaignEnemyDefinitions || [];
   var byId = Object.create(null);
+  var STORAGE_KEY = 'metal-warriors.campaign-enemies';
+  var STORAGE_VERSION = 1;
+  var lastSavePersisted = false;
 
   function clone(value) {
     return value == null ? value : JSON.parse(JSON.stringify(value));
@@ -87,6 +90,44 @@
   }
   function list() { return definitions.map(clone); }
 
+  function storageAvailable() {
+    try { return !!root.localStorage; } catch (error) { return false; }
+  }
+  function persist() {
+    if (!storageAvailable()) return false;
+    try {
+      root.localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        version: STORAGE_VERSION,
+        savedAt: new Date().toISOString(),
+        definitions: list()
+      }));
+      return true;
+    } catch (error) {
+      return false;
+    }
+  }
+  function restore() {
+    if (!storageAvailable()) return 0;
+    try {
+      var raw = root.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return 0;
+      var record = JSON.parse(raw);
+      if (!record || record.version !== STORAGE_VERSION || !Array.isArray(record.definitions)) return 0;
+      var restored = 0;
+      record.definitions.forEach(function (candidate) {
+        var normalized = validate(candidate);
+        var index = definitions.findIndex(function (item) { return item && item.id === normalized.id; });
+        if (index >= 0) definitions[index] = normalized;
+        else definitions.push(normalized);
+        byId[normalized.id] = normalized;
+        restored += 1;
+      });
+      return restored;
+    } catch (error) {
+      return 0;
+    }
+  }
+
   // Editor drafts stay detached from the runtime registry until saveDraft succeeds.
   function createDraft(source) {
     if (source != null) return clone(source);
@@ -109,14 +150,17 @@
       if (index < 0) throw new Error('Campaign enemy definition registry is inconsistent: ' + originalId);
       definitions[index] = normalized;
       byId[originalId] = normalized;
-      return clone(normalized);
+    } else {
+      register(normalized);
     }
-    return register(normalized);
+    lastSavePersisted = persist();
+    return clone(normalized);
   }
 
   definitions.forEach(function (definition) {
     if (definition && definition.id) byId[definition.id] = validate(definition);
   });
+  restore();
   root.MWCampaignEnemyDefinitions = definitions;
   root.MWCampaignEnemyRegistry = Object.freeze({
     register: register,
@@ -124,7 +168,11 @@
     list: list,
     validate: validate,
     createDraft: createDraft,
-    saveDraft: saveDraft
+    saveDraft: saveDraft,
+    persist: persist,
+    restore: restore,
+    lastSavePersisted: function () { return lastSavePersisted; },
+    storageKey: STORAGE_KEY
   });
   root.MWRegisterCampaignEnemyDefinition = register;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
