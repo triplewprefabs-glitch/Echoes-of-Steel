@@ -25,6 +25,25 @@
     });
   }
 
+  function validateChainReaction(value, label) {
+    if (value == null) return;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new TypeError(label + ' must be an object');
+    }
+    if (!isFiniteNumber(value.radius) || value.radius <= 0) {
+      throw new TypeError(label + '.radius must be a positive finite number');
+    }
+    if (!isFiniteNumber(value.damage) || value.damage <= 0) {
+      throw new TypeError(label + '.damage must be a positive finite number');
+    }
+    if (value.falloff != null && value.falloff !== 'linear' && value.falloff !== 'constant') {
+      throw new TypeError(label + '.falloff must be linear or constant');
+    }
+    if (value.maxDepth != null && (!Number.isInteger(value.maxDepth) || value.maxDepth < 1 || value.maxDepth > 16)) {
+      throw new TypeError(label + '.maxDepth must be an integer from 1 to 16');
+    }
+  }
+
   function validateGeometry(item, index) {
     var label = 'geometry[' + index + ']';
     if (!item || typeof item !== 'object') throw new TypeError(label + ' must be an object');
@@ -39,6 +58,7 @@
       validateTransform(item.rotation, label + '.rotation');
     }
     if (item.materialId != null) requireText(item.materialId, label + '.materialId');
+    validateChainReaction(item.chainReaction, label + '.chainReaction');
     if (item.blastResistance != null && (!isFiniteNumber(item.blastResistance) || item.blastResistance < 0 || item.blastResistance > 1)) {
       throw new TypeError(label + '.blastResistance must be between 0 and 1');
     }
@@ -81,6 +101,7 @@
         if (segment.blastResistance != null && (!isFiniteNumber(segment.blastResistance) || segment.blastResistance < 0 || segment.blastResistance > 1)) {
           throw new TypeError(segmentLabel + '.blastResistance must be between 0 and 1');
         }
+        validateChainReaction(segment.chainReaction, segmentLabel + '.chainReaction');
         if (segment.materialId != null) requireText(segment.materialId, segmentLabel + '.materialId');
       });
     }
