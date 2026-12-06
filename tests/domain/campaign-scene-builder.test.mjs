@@ -236,3 +236,40 @@ test("partially detached structure fragments bounce and settle on collidable pla
   assert.equal(fragment.checkCollisions, false);
   built.dispose();
 });
+
+test("segmented structures create independent colliders and destroying one panel opens only its own space", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const input = stage();
+  input.geometry = input.geometry.filter(item => item.id !== "door");
+  input.geometry.push({
+    id: "blast-wall", kind: "structure",
+    position: { x: 12, y: 2, z: 0 },
+    size: { width: 4, height: 4, depth: 3 },
+    collidable: true, materialId: "steel",
+    segments: [
+      { id: "left-panel", offset: { x: -1, y: 0, z: 0 }, size: { width: 2, height: 4, depth: 3 }, destructible: { maxHealth: 40 } },
+      { id: "right-panel", offset: { x: 1, y: 0, z: 0 }, size: { width: 2, height: 4, depth: 3 }, destructible: { maxHealth: 60 } }
+    ]
+  });
+  const impacts = [];
+  const built = Builder.create({ BABYLON, scene: {}, onStructureImpact: event => impacts.push(event) }).build(input);
+  assert.equal(built.destructibles.length, 2);
+  const left = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.segmentId === "left-panel");
+  const right = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.segmentId === "right-panel");
+  assert.ok(left && right);
+  assert.equal(left.checkCollisions, true);
+  assert.equal(right.checkCollisions, true);
+  assert.equal(left.position.x, 11);
+  assert.equal(right.position.x, 13);
+  built.destructibles[0].applyDamage(40, "test-shot");
+  assert.equal(left.checkCollisions, false);
+  assert.equal(left.isVisible, false);
+  assert.equal(right.checkCollisions, true);
+  assert.equal(right.isVisible, undefined);
+  assert.equal(impacts.length, 1);
+  assert.equal(impacts[0].structureId, "blast-wall");
+  assert.equal(impacts[0].segmentId, "left-panel");
+  assert.equal(impacts[0].destroyed, true);
+  built.dispose();
+});
