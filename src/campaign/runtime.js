@@ -107,6 +107,14 @@
       if (!active) return [];
       return active.built.applyAreaDamage(blast);
     }
+    function damageDebris(mesh, amount, source) {
+      if (!active) return { handled: false, ignored: true, reason: 'no-active-stage' };
+      return active.built.damageDebris(mesh, amount, source);
+    }
+    function pushDebris(push) {
+      if (!active) return 0;
+      return active.built.pushDebris(push);
+    }
 
     function dispose() { disposeActive(); }
 
@@ -115,6 +123,8 @@
       update: update,
       handleProjectileCollision: handleProjectileCollision,
       applyAreaDamage: applyAreaDamage,
+      damageDebris: damageDebris,
+      pushDebris: pushDebris,
       dispose: dispose,
       get active() { return !!active; },
       get stageId() { return active ? active.built.stageId : null; },
