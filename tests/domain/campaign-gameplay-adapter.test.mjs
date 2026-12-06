@@ -296,6 +296,42 @@ test("player projectiles apply damage when their ray hits an enemy collider",asy
   assert.equal(actors.enemy1.descriptor.hp,22);
   gameplay.dispose();
 });
+test("enemy components can be destroyed independently without killing the whole enemy",async()=>{
+  const ctx=await load();
+  const events=[];
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    const enemy=records.enemy1.instance;
+    enemy.maxHp=60;
+    enemy.hp=60;
+    enemy.campaignParts={
+      rightArm:{hp:10,maxHp:10,mesh:new FakeMesh("right-arm")},
+      core:{hp:20,maxHp:20,critical:true,mesh:new FakeMesh("core")}
+    };
+    enemy.campaignDamageCallbacks={
+      onPartDamage:event=>events.push(["damage",event.partId,event.health]),
+      onPartDestroyed:event=>events.push(["part-destroyed",event.partId]),
+      onDeath:event=>events.push(["death",event.health])
+    };
+  });
+  const arm=actors.enemy1.instance.campaignParts.rightArm;
+  const first=gameplay.damageEnemyPart("enemy1","rightArm",6,"player-shot");
+  assert.equal(first.health,4);
+  assert.equal(first.destroyed,false);
+  const last=gameplay.damageEnemyPart("enemy1","rightArm",4,"player-shot");
+  assert.equal(last.destroyed,true);
+  assert.equal(arm.destroyed,true);
+  assert.equal(arm.mesh.isEnabled(),false);
+  assert.equal(actors.enemy1.instance.destroyed,undefined);
+  assert.equal(actors.enemy1.instance.hp,60);
+  assert.deepEqual(events.slice(0,3),[["damage","rightArm",4],["damage","rightArm",0],["part-destroyed","rightArm"]]);
+  const core=gameplay.damageEnemyPart("enemy1","core",20,"player-shot");
+  assert.equal(core.enemyDestroyed,true);
+  assert.equal(actors.enemy1.instance.destroyed,true);
+  assert.deepEqual(events[3],["damage","core",0]);
+  assert.deepEqual(events[4],["part-destroyed","core"]);
+  assert.deepEqual(events[5],["death",0]);
+  gameplay.dispose();
+});
 test("campaign elevator carries a grounded mech upward",async()=>{
   const ctx=await load();
   const campaignRuntime={update(){return [{
