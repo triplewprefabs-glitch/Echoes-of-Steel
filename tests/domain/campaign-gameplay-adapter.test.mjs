@@ -253,6 +253,7 @@ test("campaign enemies receive damage, visual hit callbacks, and a death event",
     const enemy=records.enemy1;
     enemy.enemyDefinition={id:"grunt",visualId:"grunt-model",stats:{maxHp:40}};
     enemy.instance.campaignEnemyDefinition=enemy.enemyDefinition;
+    enemy.instance.physicsRoot=new FakeMesh("enemy-collider");
     enemy.instance.campaignDamageCallbacks={
       onDamage:event=>visualEvents.push({type:"damage",health:event.health,damage:event.damage}),
       onDeath:event=>visualEvents.push({type:"death",health:event.health})
