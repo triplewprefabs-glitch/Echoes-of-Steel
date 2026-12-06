@@ -41,6 +41,8 @@
       if (descriptor.kind === 'enemy') {
         instance.campaignEnemyDefinition = clone(enemyDefinition);
         instance.campaignBehaviorConfig = clone(enemyDefinition && enemyDefinition.behavior || null);
+        instance.campaignBehaviorCallbacks = instance.campaignBehaviorCallbacks ||
+          instance.campaignVisualCallbacks || null;
       }
       actors[descriptor.id] = record;
       instance.campaignActorId = descriptor.id;
