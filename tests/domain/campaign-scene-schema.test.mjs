@@ -107,3 +107,29 @@ test("campaign scene schema accepts finite XYZ geometry rotation and rejects inv
   stage.geometry[0].rotation.z = NaN;
   assert.throws(() => schema.validateStage(stage), /rotation.*z must be finite/);
 });
+
+test("campaign scene schema validates optional independently destructible structure segments", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry.push({
+    id: "segmented-wall", kind: "structure",
+    position: { x: 10, y: 2, z: 0 },
+    size: { width: 4, height: 4, depth: 3 },
+    collidable: true,
+    segments: [
+      { id: "panel-a", offset: { x: -1, y: 0, z: 0 }, size: { width: 2, height: 4, depth: 3 }, destructible: { maxHealth: 80 } },
+      { id: "panel-b", offset: { x: 1, y: 0, z: 0 }, size: { width: 2, height: 4, depth: 3 }, destructible: { maxHealth: 100 } }
+    ]
+  });
+  assert.equal(schema.validateStage(stage), true);
+  const invalid = validStage();
+  invalid.geometry.push({
+    id: "bad-segmented-wall", kind: "structure",
+    position: { x: 10, y: 2, z: 0 }, size: { width: 4, height: 4, depth: 3 }, collidable: true,
+    segments: [{ id: "panel", offset: { x: 0, y: 0, z: 0 }, size: { width: 0, height: 4, depth: 3 }, destructible: { maxHealth: 10 } }]
+  });
+  assert.throws(() => schema.validateStage(invalid), /positive width, height and depth/);
+  invalid.geometry[1].segments[0].size.width = 2;
+  invalid.geometry[1].segments[0].destructible.maxHealth = 0;
+  assert.throws(() => schema.validateStage(invalid), /maxHealth/);
+});
