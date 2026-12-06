@@ -6879,6 +6879,10 @@
         saveButton.onclick = function () {
           if (!currentDraft) return;
           try {
+            ['right', 'left'].forEach(function (side) {
+              var profile = currentDraft.weapons && currentDraft.weapons[side];
+              if (profile && Object.keys(profile).length === 0) delete currentDraft.weapons[side];
+            });
             var saved = registry.saveDraft(currentDraft, originalId);
             currentDraft = registry.createDraft(saved);
             originalId = saved.id;
