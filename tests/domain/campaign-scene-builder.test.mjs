@@ -301,12 +301,12 @@ test("area damage reaches nearby destructible segments with distance falloff and
     position: { x: 10, y: 2, z: 0 }, radius: 4, damage: 100, source: "test-explosion"
   });
   assert.equal(results.length, 2);
-  assert.equal(results[0].segmentId, "blast-wall--near");
+  assert.equal(results[0].segmentId, "near");
   assert.equal(results[0].distance, 1);
   assert.equal(results[0].multiplier, 0.75);
   assert.equal(results[0].applied, 75);
   assert.equal(results[0].health, 25);
-  assert.equal(results[1].segmentId, "blast-wall--resistant");
+  assert.equal(results[1].segmentId, "resistant");
   assert.equal(results[1].distance, 3);
   assert.equal(results[1].multiplier, 0.125);
   assert.equal(results[1].applied, 12.5);
