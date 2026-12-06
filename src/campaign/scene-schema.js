@@ -59,6 +59,9 @@
     }
     if (item.materialId != null) requireText(item.materialId, label + '.materialId');
     validateChainReaction(item.chainReaction, label + '.chainReaction');
+    if (item.chainReaction != null && item.destructible == null) {
+      throw new TypeError(label + '.chainReaction requires destructible geometry; configure it on individual segments instead');
+    }
     if (item.blastResistance != null && (!isFiniteNumber(item.blastResistance) || item.blastResistance < 0 || item.blastResistance > 1)) {
       throw new TypeError(label + '.blastResistance must be between 0 and 1');
     }
