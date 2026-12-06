@@ -153,7 +153,7 @@
           shard.checkCollisions = false;
           shard.isPickable = false;
           shard.material = material;
-          shard.metadata = { campaignStructureFragment: true, structureId: item.id, detachedAtHealth: event.health };
+          shard.metadata = { campaignStructureFragment: true, fragmentStage: 'partial-damage', structureId: item.id, detachedAtHealth: event.health };
           structureFragments.push({
             mesh: shard,
             vx: (i === 0 ? -1 : 1) * (1.1 + i * 0.35),
