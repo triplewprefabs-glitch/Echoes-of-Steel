@@ -188,7 +188,7 @@
       validateGeometry(item, index);
       if (ids.has(item.id)) throw new TypeError('duplicate scene object id: ' + item.id);
       ids.add(item.id);
-      geometryIds.add(item.id);
+      if (item.collidable) geometryIds.add(item.id);
       if (item.supportedBy) supportDependencies[item.id] = item.supportedBy.slice();
     });
     stage.geometry.forEach(function (item) {
