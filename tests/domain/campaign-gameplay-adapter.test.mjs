@@ -66,7 +66,7 @@ function setup(ctx, campaignRuntime, configureActors) {
   ctx.MWCampaignVisuals={createNeutralMech(){return {root:visualRoot,position:visualRoot.position,dispose(){visualRoot.dispose();}};}};
   const gameplay=ctx.MWCampaignGameplay.create({BABYLON:B,scene,actorFactory,mechState:state,
     originalMech:{mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"}},
-    resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:{right:{speed:12,damage:8,cooldown:.2}}}),
+    resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:(campaignRuntime && campaignRuntime.projectiles) || {right:{speed:12,damage:8,cooldown:.2}}}),
     campaignRuntime
   });
   return {gameplay,scene,state,actors};
@@ -298,6 +298,32 @@ test("player projectiles apply damage when their ray hits an enemy collider",asy
   assert.equal(actors.enemy1.descriptor.hp,22);
   gameplay.dispose();
 });
+test("explosive player projectiles apply splash damage around the impact point", async () => {
+  const ctx=await load();
+  const blasts=[];
+  const target=new FakeMesh("explosive-impact-target");
+  target.position.set(5,1,0);
+  target.metadata={campaignStageId:"campaign-test",sceneObjectId:"direct-panel",destructible:true};
+  const campaignRuntime={
+    projectiles:{right:{speed:12,damage:8,cooldown:.2,blastRadius:4,explosionDamage:20}},
+    update(){return [];},
+    handleProjectileCollision(){return {handled:true,blocked:true};},
+    applyAreaDamage(blast){blasts.push(blast);return [];}
+  };
+  const {gameplay,scene}=setup(ctx,campaignRuntime);
+  scene.pickWithRay=()=>({hit:true,pickedMesh:target,pickedPoint:new Vector3(5,1,0),distance:.1});
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyJ",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(blasts.length,1);
+  assert.deepEqual(blasts[0].position,{x:5,y:1,z:0});
+  assert.equal(blasts[0].radius,4);
+  assert.equal(blasts[0].damage,20);
+  assert.equal(blasts[0].falloff,"linear");
+  assert.deepEqual(blasts[0].excludeIds,["direct-panel"]);
+  gameplay.dispose();
+});
+
 test("enemy components can be destroyed independently without killing the whole enemy",async()=>{
   const ctx=await load();
   const events=[];
