@@ -423,6 +423,30 @@ test("destroyed enemy parts detach, fall, and are removed after their lifetime",
   gameplay.dispose();
 });
 
+test("campaign mech is carried in three axes by a collapsing platform",async()=>{
+  const ctx=await load();
+  const campaignRuntime={update(){return [{
+    id:"falling-platform",
+    mesh:{position:{x:0.3,y:4.34,z:0.2}},
+    previousX:0,previousY:4.5,previousZ:0,
+    currentX:0.3,currentY:4.34,currentZ:0.2,
+    deltaX:0.3,deltaY:-0.16,deltaZ:0.2,
+    halfWidth:3,halfDepth:2,halfHeight:0.2,collapsing:true
+  }]}};
+  const {gameplay}=setup(ctx,campaignRuntime);
+  gameplay.setEnabled(true);
+  const rig=gameplay.activeRig;
+  rig.physicsRoot.position.set(0,1.12,0);
+  rig.grounded=true;
+  rig.velocityY=0;
+  gameplay.update(0.016);
+  assert.equal(rig.physicsRoot.position.x,0.3);
+  assert.equal(rig.physicsRoot.position.y,0.96);
+  assert.equal(rig.physicsRoot.position.z,0.2);
+  assert.equal(rig.velocityY,0);
+  gameplay.dispose();
+});
+
 test("campaign elevator carries a grounded mech upward",async()=>{
   const ctx=await load();
   const campaignRuntime={update(){return [{
