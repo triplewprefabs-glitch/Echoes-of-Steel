@@ -406,10 +406,11 @@ test("one chain cannot apply repeated damage to a section reached by multiple se
   const results = built.applyAreaDamage({
     position: { x: 11, y: 2, z: 0 }, radius: 1.1, damage: 10, falloff: "constant"
   });
-  assert.equal(results.length, 3);
-  assert.equal(new Set(results.map(item => item.id)).size, 3);
-  assert.equal(results.find(item => item.segmentId === "shared-panel").chainDepth, 1);
-  assert.equal(results.find(item => item.segmentId === "shared-panel").applied, 10);
+  const structureResults = results.filter(item => item.debris !== true);
+  assert.equal(structureResults.length, 3);
+  assert.equal(new Set(structureResults.map(item => item.id)).size, 3);
+  assert.equal(structureResults.find(item => item.segmentId === "shared-panel").chainDepth, 1);
+  assert.equal(structureResults.find(item => item.segmentId === "shared-panel").applied, 10);
   assert.equal(built.destructibles.find(item => item.id === "branching-wall--shared-panel").health, 0);
   built.dispose();
 });
