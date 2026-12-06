@@ -22,6 +22,7 @@
       var impactPuffs = [];
       var impactMaterials = Object.create(null);
       var damageCracks = [];
+      var damageMarks = [];
       var damageMaterials = Object.create(null);
       var debrisSequence = 0;
       var impactSequence = 0;
@@ -53,8 +54,13 @@
           ? new BABYLON.StandardMaterial('campaign-damage-cracks-' + key.replace(/[^a-z0-9_-]/g, '-'), scene)
           : { name: 'campaign-damage-cracks-' + key };
         if (BABYLON.Color3) {
-          material.diffuseColor = new BABYLON.Color3(0.055, 0.045, 0.04);
-          material.emissiveColor = new BABYLON.Color3(0.018, 0.014, 0.012);
+          var color = key.indexOf('wood') >= 0 ? [0.19, 0.095, 0.035]
+            : key.indexOf('glass') >= 0 ? [0.16, 0.32, 0.38]
+            : key.indexOf('metal') >= 0 || key.indexOf('steel') >= 0 ? [0.22, 0.25, 0.28]
+            : key.indexOf('stone') >= 0 || key.indexOf('rock') >= 0 || key.indexOf('concrete') >= 0 ? [0.12, 0.12, 0.115]
+            : [0.055, 0.045, 0.04];
+          material.diffuseColor = new BABYLON.Color3(color[0], color[1], color[2]);
+          material.emissiveColor = new BABYLON.Color3(color[0] * 0.18, color[1] * 0.18, color[2] * 0.18);
         }
         material.alpha = 0.96;
         damageMaterials[key] = material;
@@ -71,6 +77,26 @@
           [[0.19, 0.2, 0.105, 0.035], [0.105, 0.035, 0.17, -0.085], [0.17, -0.085, 0.25, -0.22]]
         ];
         for (var level = state.level; level < targetLevel; level += 1) {
+          var mark = BABYLON.MeshBuilder.CreateBox(
+            'campaign-damage-mark-' + item.id + '-' + (level + 1),
+            {
+              width: Math.max(0.12, item.size.width * 0.12),
+              height: Math.max(0.08, item.size.height * 0.07),
+              depth: 0.025
+            },
+            scene
+          );
+          mark.parent = sourceMesh;
+          mark.position.x = (level === 0 ? -0.27 : 0.28) * item.size.width;
+          mark.position.y = (level === 0 ? -0.22 : 0.18) * item.size.height;
+          mark.position.z = -(item.size.depth / 2 + 0.016);
+          mark.rotation = mark.rotation || { x: 0, y: 0, z: 0 };
+          mark.rotation.z = level === 0 ? -0.24 : 0.31;
+          mark.material = material;
+          mark.checkCollisions = false;
+          mark.isPickable = false;
+          mark.metadata = { campaignDamageMark: true, stage: level + 1, structureId: item.id, materialId: item.materialId || item.kind };
+          damageMarks.push(mark);
           patterns[level].forEach(function (segment, index) {
             var x1 = segment[0] * item.size.width;
             var y1 = segment[1] * item.size.height;
@@ -294,6 +320,7 @@
         get debris() { return debris.map(function (entry) { return entry.mesh; }); },
         get impactPuffs() { return impactPuffs.map(function (entry) { return entry.mesh; }); },
         get damageCracks() { return damageCracks.slice(); },
+        get damageMarks() { return damageMarks.slice(); },
         spawn: JSON.parse(JSON.stringify(stage.spawn)),
         exit: JSON.parse(JSON.stringify(stage.exit)),
         dispose: function () {
@@ -303,6 +330,8 @@
           impactPuffs.length = 0;
           damageCracks.forEach(function (crack) { if (crack && typeof crack.dispose === 'function') crack.dispose(); });
           damageCracks.length = 0;
+          damageMarks.forEach(function (mark) { if (mark && typeof mark.dispose === 'function') mark.dispose(); });
+          damageMarks.length = 0;
           Object.keys(damageMaterials).forEach(function (key) { if (damageMaterials[key] && typeof damageMaterials[key].dispose === 'function') damageMaterials[key].dispose(); });
           Object.keys(impactMaterials).forEach(function (key) { if (impactMaterials[key] && typeof impactMaterials[key].dispose === 'function') impactMaterials[key].dispose(); });
           meshes.forEach(function (mesh) { mesh.dispose(); });
