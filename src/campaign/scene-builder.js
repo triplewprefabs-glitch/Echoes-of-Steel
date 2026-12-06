@@ -267,8 +267,78 @@
         return JSON.parse(JSON.stringify(actor));
       });
 
+      function createSegmentVisual(item, name) {
+        var mesh;
+        if (item.shape === 'sphere' && BABYLON.MeshBuilder.CreateSphere) {
+          mesh = BABYLON.MeshBuilder.CreateSphere(name, { diameter: 1, segments: 8 }, scene);
+          mesh.scaling = mesh.scaling || { x: 1, y: 1, z: 1 };
+          mesh.scaling.x = item.size.width / 2;
+          mesh.scaling.y = item.size.height / 2;
+          mesh.scaling.z = item.size.depth / 2;
+        } else if (item.shape === 'cylinder' && BABYLON.MeshBuilder.CreateCylinder) {
+          var diameter = Math.max(item.size.width, item.size.depth);
+          mesh = BABYLON.MeshBuilder.CreateCylinder(name, {
+            height: item.size.height,
+            diameterTop: diameter,
+            diameterBottom: diameter,
+            tessellation: 10
+          }, scene);
+          mesh.scaling = mesh.scaling || { x: 1, y: 1, z: 1 };
+          mesh.scaling.x = item.size.width / diameter;
+          mesh.scaling.z = item.size.depth / diameter;
+        } else {
+          mesh = BABYLON.MeshBuilder.CreateBox(name, {
+            width: item.size.width,
+            height: item.size.height,
+            depth: item.size.depth
+          }, scene);
+        }
+        return mesh;
+      }
+
+      function detachStructureSegment(event, item, sourceMesh, state) {
+        if (state.detached || !Number.isFinite(item.detachAtHealth) || event.health > item.detachAtHealth || event.destroyed) return false;
+        state.detached = true;
+        var detached = createSegmentVisual(item, 'campaign-detached-section-' + item.id);
+        detached.parent = container;
+        detached.position.x = sourceMesh.position.x;
+        detached.position.y = sourceMesh.position.y;
+        detached.position.z = sourceMesh.position.z;
+        detached.rotation = detached.rotation || { x: 0, y: 0, z: 0 };
+        detached.rotation.x = sourceMesh.rotation.x || 0;
+        detached.rotation.y = sourceMesh.rotation.y || 0;
+        detached.rotation.z = sourceMesh.rotation.z || 0;
+        detached.material = sourceMesh.material || null;
+        detached.checkCollisions = false;
+        detached.isPickable = false;
+        detached.metadata = {
+          campaignStructureFragment: true,
+          fragmentStage: 'detached-section',
+          structureId: state.structureId,
+          segmentId: item.id
+        };
+        sourceMesh.checkCollisions = false;
+        if (typeof sourceMesh.setEnabled === 'function') sourceMesh.setEnabled(false);
+        else sourceMesh.isVisible = false;
+        structureFragments.push({
+          mesh: detached,
+          vx: -0.8,
+          vy: 1.1,
+          vz: 0.35,
+          rx: 1.4,
+          ry: -1.1,
+          rz: 1.8,
+          age: 0,
+          lifetime: debrisLifetime,
+          halfHeight: item.size.height / 2,
+          restitution: 0.2,
+          grounded: false
+        });
+        return true;
+      }
+
       function createGeometryMesh(item, sceneObjectId, structureId, segmentId) {
-        var mesh = BABYLON.MeshBuilder.CreateBox('campaign-' + sceneObjectId, {
+        var mesh = item.shape ? createSegmentVisual(item, 'campaign-' + sceneObjectId) : BABYLON.MeshBuilder.CreateBox('campaign-' + sceneObjectId, {
           width: item.size.width,
           height: item.size.height,
           depth: item.size.depth
@@ -316,14 +386,17 @@
         }
         if (item.destructible) {
           mesh.metadata.destructible = true;
-          var damageVisualState = { level: 0, cracks: [], fragmentsSpawned: false };
+          var damageVisualState = { level: 0, cracks: [], fragmentsSpawned: false, detached: false, structureId: structureId || item.id };
           var destructible = root.MWCampaignDestruction.create({
             id: sceneObjectId,
             maxHealth: item.destructible.maxHealth,
             mesh: mesh,
             onDamage: function (event) {
-              spawnStructureDamageVisual(event, item, mesh, damageVisualState);
-              spawnPartialStructureFragments(event, item, mesh, damageVisualState);
+              var detached = detachStructureSegment(event, item, mesh, damageVisualState);
+              if (!detached) {
+                spawnStructureDamageVisual(event, item, mesh, damageVisualState);
+                spawnPartialStructureFragments(event, item, mesh, damageVisualState);
+              }
               spawnStructureImpact(event, item);
               if (typeof options.onStructureImpact === 'function') {
                 options.onStructureImpact(Object.assign({}, event, { structureId: structureId || item.id, segmentId: segmentId || null }));
@@ -357,6 +430,8 @@
                 rotation: item.rotation,
                 collidable: true,
                 materialId: segment.materialId || item.materialId,
+                shape: segment.shape || 'box',
+                detachAtHealth: segment.detachAtHealth,
                 destructible: segment.destructible
               }, segmentId, item.id, segment.id);
             });
