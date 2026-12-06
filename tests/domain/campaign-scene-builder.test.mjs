@@ -184,6 +184,38 @@ test("physical debris can block, be pushed when small, and be destroyed by direc
   built.dispose();
 });
 
+test("physical debris settles on and rides moving campaign elevators", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const movingStage = stage();
+  movingStage.geometry.push({
+    id: "lift", kind: "elevator",
+    position: { x: 10, y: 0.6, z: 0 },
+    size: { width: 4, height: 0.4, depth: 4 },
+    collidable: true,
+    elevator: { travelY: 2, speed: 0.1 }
+  });
+  const originalRandom = Math.random;
+  Math.random = () => 0.5;
+  try {
+    const built = Builder.create({ BABYLON, scene: {}, debrisLifetime: 2.8 }).build(movingStage);
+    built.destructibles[0].applyDamage(100, "test-shot");
+    const shard = built.debris.find(mesh => mesh.metadata && mesh.metadata.campaignDebris);
+    assert.ok(shard);
+    shard.position.x = 10;
+    shard.position.y = 1.4;
+    shard.position.z = 0;
+    for (let step = 0; step < 14; step += 1) built.update(0.1);
+    assert.equal(shard.metadata.supportSurface, "lift");
+    const settledY = shard.position.y;
+    built.update(0.1);
+    assert.ok(Math.abs(shard.position.y - settledY - 0.01) < 1e-6);
+    built.dispose();
+  } finally {
+    Math.random = originalRandom;
+  }
+});
+
 test("scene builder rejects missing Babylon engine and scene", async () => {
   const Builder = await loadBuilder();
   assert.throws(() => Builder.create({ BABYLON: {}, scene: {} }), /MeshBuilder.CreateBox/);
