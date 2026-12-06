@@ -443,6 +443,36 @@
       });
     }
 
+    function resolveEnemyMuzzlePosition(record, side) {
+      var instance = record && record.instance;
+      if (!instance) return null;
+      var callbacks = instance.campaignWeaponCallbacks;
+      if (callbacks && typeof callbacks.getMuzzlePosition === 'function') {
+        var supplied = callbacks.getMuzzlePosition(side, instance);
+        if (supplied && Number.isFinite(supplied.x) && Number.isFinite(supplied.y)) {
+          return { x: supplied.x, y: supplied.y, z: Number(supplied.z) || 0 };
+        }
+      }
+      // A visual weapon adapter is preferred. Until a concrete enemy model
+      // supplies one, use the campaign collider as a deterministic safe origin.
+      var physics = instance.physicsRoot || instance.campaignPhysicsRoot;
+      var position = physics && physics.position
+        ? physics.position
+        : (instance.root && typeof instance.root.getAbsolutePosition === 'function'
+          ? instance.root.getAbsolutePosition() : instance.root && instance.root.position);
+      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return null;
+      var ellipsoid = physics && physics.ellipsoid;
+      var halfWidth = ellipsoid && Number(ellipsoid.x) > 0 ? Number(ellipsoid.x) : 0.38;
+      var halfHeight = ellipsoid && Number(ellipsoid.y) > 0 ? Number(ellipsoid.y) : 0.78;
+      var halfDepth = ellipsoid && Number(ellipsoid.z) > 0 ? Number(ellipsoid.z) : 0.32;
+      var facing = Number(instance.facing) < 0 ? -1 : 1;
+      return {
+        x: position.x + facing * (halfWidth + 0.12),
+        y: position.y + halfHeight * 0.2,
+        z: (Number(position.z) || 0) + (side === 'left' ? -1 : 1) * halfDepth * 0.25
+      };
+    }
+
     function fireEnemyWeapon(enemyActorId, targetActorId, config) {
       var record = actorFactory.getActor(enemyActorId);
       if (!record || record.kind !== 'enemy' || !record.instance) {
@@ -451,12 +481,11 @@
       var definition = record.enemyDefinition || record.instance.campaignEnemyDefinition || {};
       var side = config && config.weaponSide || 'right';
       var profile = definition.weapons && definition.weapons[side];
-      var callbacks = record.instance.campaignWeaponCallbacks;
-      if (!profile || !callbacks || typeof callbacks.getMuzzlePosition !== 'function') {
-        return { handled: false, ignored: true, reason: 'enemy-weapon-adapter-unavailable' };
+      if (!profile) {
+        return { handled: false, ignored: true, reason: 'enemy-weapon-profile-unavailable' };
       }
-      var muzzle = callbacks.getMuzzlePosition(side, record.instance);
-      if (!muzzle || !Number.isFinite(muzzle.x) || !Number.isFinite(muzzle.y)) {
+      var muzzle = resolveEnemyMuzzlePosition(record, side);
+      if (!muzzle) {
         return { handled: false, ignored: true, reason: 'enemy-weapon-muzzle-unavailable' };
       }
       var target = getCombatTarget(targetActorId);
