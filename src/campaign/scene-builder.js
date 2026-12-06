@@ -268,70 +268,101 @@
       });
 
       try {
-        stage.geometry.forEach(function (item) {
-          var mesh = BABYLON.MeshBuilder.CreateBox('campaign-' + item.id, {
-            width: item.size.width,
-            height: item.size.height,
-            depth: item.size.depth
-          }, scene);
-          mesh.position.x = item.position.x;
-          mesh.position.y = item.position.y;
-          mesh.position.z = item.position.z;
-          if (item.rotation) {
-            mesh.rotation.x = item.rotation.x;
-            mesh.rotation.y = item.rotation.y;
-            mesh.rotation.z = item.rotation.z;
-          }
-          mesh.parent = container;
-          meshes.push(mesh);
-          if (item.collidable && (item.kind === 'platform' || item.kind === 'elevator')) {
-            floorSurfaces.push({ mesh: mesh, halfWidth: item.size.width / 2, halfDepth: item.size.depth / 2, halfHeight: item.size.height / 2 });
-          }
-          mesh.isPickable = item.kind !== 'decoration';
-          mesh.checkCollisions = item.collidable;
-          mesh.metadata = {
-            campaignStageId: stage.id,
-            sceneObjectId: item.id,
-            kind: item.kind,
-            prefabId: item.prefabId || null,
-            materialId: item.materialId || null,
-            collidable: item.collidable
-          };
-          var material = item.materialId ? resolveMaterial(item.materialId, item, scene) : null;
-          if (material) mesh.material = material;
-          if (item.kind === 'elevator') {
-            mesh.metadata.elevator = true;
-            elevators.push({
-              id: item.id,
-              mesh: mesh,
-              startY: item.position.y,
-              travelY: item.elevator.travelY,
-              speed: item.elevator.speed,
-              direction: 1,
-              halfWidth: item.size.width / 2,
-              halfDepth: item.size.depth / 2,
-              halfHeight: item.size.height / 2
-            });
-          }
-          if (item.destructible) {
-            mesh.metadata.destructible = true;
-            var damageVisualState = { level: 0, cracks: [], fragmentsSpawned: false };
-            var destructible = root.MWCampaignDestruction.create({
-              id: item.id,
-              maxHealth: item.destructible.maxHealth,
-              mesh: mesh,
-              onDamage: function (event) {
-                spawnStructureDamageVisual(event, item, mesh, damageVisualState);
-                spawnPartialStructureFragments(event, item, mesh, damageVisualState);
-                spawnStructureImpact(event, item);
-                if (typeof options.onStructureImpact === 'function') options.onStructureImpact(event);
-              },
-              onDestroyed: function (event) {
-                spawnStructureDebris(mesh, item);
-                if (typeof options.onStructureDestroyed === 'function') options.onStructureDestroyed(event);
+      function createGeometryMesh(item, sceneObjectId, structureId, segmentId) {
+        var mesh = BABYLON.MeshBuilder.CreateBox('campaign-' + sceneObjectId, {
+          width: item.size.width,
+          height: item.size.height,
+          depth: item.size.depth
+        }, scene);
+        mesh.position.x = item.position.x;
+        mesh.position.y = item.position.y;
+        mesh.position.z = item.position.z;
+        if (item.rotation) {
+          mesh.rotation.x = item.rotation.x;
+          mesh.rotation.y = item.rotation.y;
+          mesh.rotation.z = item.rotation.z;
+        }
+        mesh.parent = container;
+        meshes.push(mesh);
+        if (item.collidable && (item.kind === 'platform' || item.kind === 'elevator')) {
+          floorSurfaces.push({ mesh: mesh, halfWidth: item.size.width / 2, halfDepth: item.size.depth / 2, halfHeight: item.size.height / 2 });
+        }
+        mesh.isPickable = item.kind !== 'decoration';
+        mesh.checkCollisions = item.collidable;
+        mesh.metadata = {
+          campaignStageId: stage.id,
+          sceneObjectId: sceneObjectId,
+          structureId: structureId || null,
+          segmentId: segmentId || null,
+          kind: item.kind,
+          prefabId: item.prefabId || null,
+          materialId: item.materialId || null,
+          collidable: item.collidable
+        };
+        var material = item.materialId ? resolveMaterial(item.materialId, item, scene) : null;
+        if (material) mesh.material = material;
+        if (item.kind === 'elevator') {
+          mesh.metadata.elevator = true;
+          elevators.push({
+            id: sceneObjectId,
+            mesh: mesh,
+            startY: item.position.y,
+            travelY: item.elevator.travelY,
+            speed: item.elevator.speed,
+            direction: 1,
+            halfWidth: item.size.width / 2,
+            halfDepth: item.size.depth / 2,
+            halfHeight: item.size.height / 2
+          });
+        }
+        if (item.destructible) {
+          mesh.metadata.destructible = true;
+          var damageVisualState = { level: 0, cracks: [], fragmentsSpawned: false };
+          var destructible = root.MWCampaignDestruction.create({
+            id: sceneObjectId,
+            maxHealth: item.destructible.maxHealth,
+            mesh: mesh,
+            onDamage: function (event) {
+              spawnStructureDamageVisual(event, item, mesh, damageVisualState);
+              spawnPartialStructureFragments(event, item, mesh, damageVisualState);
+              spawnStructureImpact(event, item);
+              if (typeof options.onStructureImpact === 'function') {
+                options.onStructureImpact(Object.assign({}, event, { structureId: structureId || item.id, segmentId: segmentId || null }));
               }
+            },
+            onDestroyed: function (event) {
+              spawnStructureDebris(mesh, item);
+              if (typeof options.onStructureDestroyed === 'function') {
+                options.onStructureDestroyed(Object.assign({}, event, { structureId: structureId || item.id, segmentId: segmentId || null }));
+              }
+            }
+          });
+          destructibles.push(destructible);
+        }
+      }
+
+      try {
+        stage.geometry.forEach(function (item) {
+          if (Array.isArray(item.segments)) {
+            item.segments.forEach(function (segment) {
+              var segmentId = item.id + '--' + segment.id;
+              createGeometryMesh({
+                id: segmentId,
+                kind: 'structure',
+                position: {
+                  x: item.position.x + segment.offset.x,
+                  y: item.position.y + segment.offset.y,
+                  z: item.position.z + segment.offset.z
+                },
+                size: segment.size,
+                rotation: item.rotation,
+                collidable: true,
+                materialId: segment.materialId || item.materialId,
+                destructible: segment.destructible
+              }, segmentId, item.id, segment.id);
             });
-            destructibles.push(destructible);
+          } else {
+            createGeometryMesh(item, item.id, null, null);
           }
         });
       } catch (error) {
