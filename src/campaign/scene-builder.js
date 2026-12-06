@@ -19,6 +19,7 @@
       var destructibles = [];
       var elevators = [];
       var debris = [];
+      var structureFragments = [];
       var impactPuffs = [];
       var impactMaterials = Object.create(null);
       var damageCracks = [];
@@ -127,6 +128,46 @@
         state.level = targetLevel;
       }
 
+      function spawnPartialStructureFragments(event, item, sourceMesh, state) {
+        var ratio = event.maxHealth > 0 ? event.health / event.maxHealth : 0;
+        if (ratio > 1 / 3 || state.fragmentsSpawned || event.destroyed) return;
+        state.fragmentsSpawned = true;
+        var material = sourceMesh.material || null;
+        for (var i = 0; i < 2; i += 1) {
+          while (debris.length + structureFragments.length >= maxDebris) {
+            var oldest = debris.length ? debris.shift() : structureFragments.shift();
+            if (oldest.mesh && typeof oldest.mesh.dispose === 'function') oldest.mesh.dispose();
+          }
+          var width = Math.max(0.12, Math.min(item.size.width * 0.16, 0.42));
+          var height = Math.max(0.12, Math.min(item.size.height * 0.14, 0.38));
+          var shard = BABYLON.MeshBuilder.CreateBox(
+            'campaign-structure-fragment-' + item.id + '-' + (i + 1),
+            { width: width, height: height, depth: Math.max(0.1, Math.min(item.size.depth * 0.18, 0.32)) },
+            scene
+          );
+          shard.parent = container;
+          shard.position.x = sourceMesh.position.x + (i === 0 ? -0.28 : 0.28) * item.size.width;
+          shard.position.y = sourceMesh.position.y + (i === 0 ? 0.22 : -0.2) * item.size.height;
+          shard.position.z = sourceMesh.position.z - item.size.depth * 0.18;
+          shard.rotation = shard.rotation || { x: 0, y: 0, z: 0 };
+          shard.checkCollisions = false;
+          shard.isPickable = false;
+          shard.material = material;
+          shard.metadata = { campaignStructureFragment: true, structureId: item.id, detachedAtHealth: event.health };
+          structureFragments.push({
+            mesh: shard,
+            vx: (i === 0 ? -1 : 1) * (1.1 + i * 0.35),
+            vy: 1.2 + i * 0.45,
+            vz: i === 0 ? -0.35 : 0.35,
+            rx: (i === 0 ? -1 : 1) * 2.4,
+            ry: (i === 0 ? 1 : -1) * 1.8,
+            rz: (i === 0 ? -1 : 1) * 2.8,
+            age: 0,
+            lifetime: debrisLifetime
+          });
+        }
+      }
+
       function spawnStructureImpact(event, item) {
         var sourceMesh = event.mesh;
         var count = event.destroyed ? 5 : 3;
@@ -224,13 +265,14 @@
           }
           if (item.destructible) {
             mesh.metadata.destructible = true;
-            var damageVisualState = { level: 0, cracks: [] };
+            var damageVisualState = { level: 0, cracks: [], fragmentsSpawned: false };
             var destructible = root.MWCampaignDestruction.create({
               id: item.id,
               maxHealth: item.destructible.maxHealth,
               mesh: mesh,
               onDamage: function (event) {
                 spawnStructureDamageVisual(event, item, mesh, damageVisualState);
+                spawnPartialStructureFragments(event, item, mesh, damageVisualState);
                 spawnStructureImpact(event, item);
                 if (typeof options.onStructureImpact === 'function') options.onStructureImpact(event);
               },
@@ -298,6 +340,23 @@
               impactPuffs.splice(impactPuffs.indexOf(entry), 1);
             }
           });
+          structureFragments.slice().forEach(function (entry) {
+            entry.age += dt;
+            entry.vy -= 9.8 * dt;
+            entry.mesh.position.x += entry.vx * dt;
+            entry.mesh.position.y += entry.vy * dt;
+            entry.mesh.position.z += entry.vz * dt;
+            entry.mesh.rotation.x += entry.rx * dt;
+            entry.mesh.rotation.y += entry.ry * dt;
+            entry.mesh.rotation.z += entry.rz * dt;
+            entry.vx *= Math.max(0, 1 - dt * 0.9);
+            entry.vz *= Math.max(0, 1 - dt * 0.9);
+            entry.mesh.visibility = Math.max(0, 1 - entry.age / entry.lifetime);
+            if (entry.age >= entry.lifetime) {
+              if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
+              structureFragments.splice(structureFragments.indexOf(entry), 1);
+            }
+          });
           debris.slice().forEach(function (entry) {
             entry.age += dt;
             entry.vy -= 9.8 * dt;
@@ -317,7 +376,8 @@
           });
           return elevatorDeltas;
         },
-        get debris() { return debris.map(function (entry) { return entry.mesh; }); },
+        get debris() { return debris.map(function (entry) { return entry.mesh; }).concat(structureFragments.map(function (entry) { return entry.mesh; })); },
+        get structureFragments() { return structureFragments.map(function (entry) { return entry.mesh; }); },
         get impactPuffs() { return impactPuffs.map(function (entry) { return entry.mesh; }); },
         get damageCracks() { return damageCracks.slice(); },
         get damageMarks() { return damageMarks.slice(); },
@@ -326,6 +386,8 @@
         dispose: function () {
           debris.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
           debris.length = 0;
+          structureFragments.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
+          structureFragments.length = 0;
           impactPuffs.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
           impactPuffs.length = 0;
           damageCracks.forEach(function (crack) { if (crack && typeof crack.dispose === 'function') crack.dispose(); });
