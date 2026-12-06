@@ -52,6 +52,12 @@
       }
     }
 
+    function finishFrame(dt) {
+      var current = snapshot();
+      if (typeof callbacks.updateAnimation === 'function') callbacks.updateAnimation(dt, current);
+      return current;
+    }
+
     function update(deltaTime) {
       if (disposed || !enabled) return snapshot();
       var dt = Number(deltaTime);
@@ -64,7 +70,7 @@
       if (!target) {
         transition('patrol', null);
         if (typeof callbacks.patrol === 'function') callbacks.patrol(dt);
-        return snapshot();
+        return finishFrame(dt);
       }
       var preferredRange = Number.isFinite(config.preferredRange) ? config.preferredRange : config.attackRange;
       var retreatRange = Number.isFinite(config.retreatRange) ? config.retreatRange : 0;
@@ -76,12 +82,12 @@
           z: target.position.z
         };
         callbacks.moveToward(pursuit, config.chaseSpeed, dt);
-        return snapshot();
+        return finishFrame(dt);
       }
       if (retreatRange > 0 && target.distance < retreatRange && typeof callbacks.moveAway === 'function') {
         transition('chase', target);
         callbacks.moveAway(target.position, config.chaseSpeed, dt);
-        return snapshot();
+        return finishFrame(dt);
       }
       transition('attack', target);
       if (burstRemaining <= 0 && cooldown <= 1e-9) {
@@ -102,7 +108,7 @@
           if (burstRemaining === 0) cooldown = config.attackCooldown;
         }
       }
-      return snapshot();
+      return finishFrame(dt);
     }
 
     function snapshot() {
