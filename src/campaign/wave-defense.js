@@ -19,6 +19,31 @@
     var state = 'ready';
     var disposed = false;
     var totalDefeated = 0;
+    var spawnQueue = [];
+
+    var ENEMY_TYPES = Object.freeze({
+      'flying-biped-mech': 'flying-biped',
+      'aerial-mech': 'aerial',
+      'sphere-drone': 'drone'
+    });
+
+    function buildSpawnQueue(wave) {
+      var queue = [];
+      if (Array.isArray(wave.units) && wave.units.length) {
+        wave.units.forEach(function (unit) {
+          if (!unit || typeof unit.type !== 'string' || !unit.type) {
+            throw new TypeError('wave unit requires an enemy type');
+          }
+          var count = Math.max(0, Math.floor(Number(unit.count) || 0));
+          for (var i = 0; i < count; i++) queue.push({ type: unit.type, unitIndex: i + 1 });
+        });
+      } else {
+        var count = Math.max(0, Math.floor(Number(wave.count) || 0));
+        var type = wave.enemyType || 'default';
+        for (var j = 0; j < count; j++) queue.push({ type: type, unitIndex: j + 1 });
+      }
+      return queue;
+    }
 
     function notify(name, payload) {
       if (typeof callbacks[name] === 'function') callbacks[name](payload);
@@ -43,7 +68,8 @@
     function beginWave(index) {
       waveIndex = index;
       var wave = waves[index] || {};
-      remainingSpawns = Math.max(0, Math.floor(Number(wave.count) || 0));
+      spawnQueue = buildSpawnQueue(wave);
+      remainingSpawns = spawnQueue.length;
       spawnTimer = 0;
       state = 'active';
       notify('onWaveStart', snapshot());
@@ -90,11 +116,18 @@
         var interval = Math.max(0, Number(wave.spawnInterval) || 0);
         spawnTimer -= dt;
         while (remainingSpawns > 0 && spawnTimer <= 0) {
-          var enemyId = spawnEnemy(wave.enemyType || 'default', {
-            wave: waveIndex + 1, index: (Number(wave.count) || 0) - remainingSpawns + 1
+          var nextSpawn = spawnQueue[0];
+          var spawnIndex = (wave.units && wave.units.length ? spawnQueue.length : (Number(wave.count) || 0)) - remainingSpawns + 1;
+          var enemyId = spawnEnemy(nextSpawn.type, {
+            wave: waveIndex + 1,
+            index: spawnIndex,
+            unitIndex: nextSpawn.unitIndex,
+            enemyType: nextSpawn.type,
+            enemyClass: ENEMY_TYPES[nextSpawn.type] || 'custom'
           });
           if (enemyId == null) break;
           alive.push(enemyId);
+          spawnQueue.shift();
           remainingSpawns--;
           spawnTimer += interval;
           if (interval <= 0) spawnTimer = 0;
@@ -108,11 +141,13 @@
       disposed = true;
       state = 'disposed';
       alive.length = 0;
+      spawnQueue.length = 0;
     }
     return Object.freeze({
       start: start, update: update, reportEnemyDefeated: reportEnemyDefeated,
       enemyReachedBase: enemyReachedBase, dispose: dispose,
-      getSnapshot: snapshot
+      getSnapshot: snapshot,
+      getEnemyTypes: function () { return ENEMY_TYPES; }
     });
   }
 
