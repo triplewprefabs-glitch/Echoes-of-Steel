@@ -543,3 +543,38 @@ test("a support segment can release a dependent platform when detached before de
   assert.ok(lift.position.y < startY);
   built.dispose();
 });
+
+
+test("a mech riding a collapsing platform receives its full three-axis displacement", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const input = stage();
+  input.geometry = input.geometry.filter(item => item.id !== "door");
+  input.geometry.push(
+    {
+      id: "support-column", kind: "structure",
+      position: { x: 5, y: 2, z: 0 }, size: { width: 0.6, height: 4, depth: 0.8 },
+      collidable: true, destructible: { maxHealth: 10 }
+    },
+    {
+      id: "rider-platform", kind: "platform",
+      position: { x: 5, y: 4.5, z: 0 }, size: { width: 4, height: 0.5, depth: 3 },
+      collidable: true, supportedBy: ["support-column"]
+    }
+  );
+  const built = Builder.create({ BABYLON, scene: {} }).build(input);
+  const support = built.destructibles.find(item => item.id === "support-column");
+  const platform = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.sceneObjectId === "rider-platform");
+  support.applyDamage(10, "column-destroyed");
+  const deltas = built.update(0.1);
+  const movement = deltas.find(item => item.id === "rider-platform");
+  assert.ok(movement);
+  assert.equal(movement.collapsing, true);
+  assert.ok(movement.deltaY < 0);
+  assert.equal(movement.deltaX, 0);
+  assert.equal(movement.deltaZ, 0);
+  assert.equal(platform.checkCollisions, true);
+  assert.equal(movement.previousY, 4.5);
+  assert.equal(movement.currentY, platform.position.y);
+  built.dispose();
+});
