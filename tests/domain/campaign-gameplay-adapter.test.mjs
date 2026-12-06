@@ -327,6 +327,36 @@ test("explosive player projectiles apply splash damage around the impact point",
   gameplay.dispose();
 });
 
+test("fast moving physical debris damages and knocks back campaign enemies once per contact", async () => {
+  const ctx = await load();
+  const events = [];
+  const debrisMesh = new FakeMesh("moving-debris");
+  debrisMesh.position.set(2, 1.78, 0);
+  const piece = { id: "wall-debris-1", mesh: debrisMesh, vx: -4, vy: 0, vz: 0,
+    halfWidth: .3, halfHeight: .3, halfDepth: .3, health: 35 };
+  const campaignRuntime = {
+    update() { return []; },
+    getDebrisState() { return [piece]; }
+  };
+  const { gameplay, actors } = setup(ctx, campaignRuntime, records => {
+    records.enemy1.enemyDefinition = { id: "grunt", stats: { maxHp: 40, colliderHalfWidth: .4, colliderHalfHeight: .8, colliderHalfDepth: .3 } };
+    records.enemy1.instance.campaignEnemyDefinition = records.enemy1.enemyDefinition;
+    records.enemy1.instance.campaignDamageCallbacks = {
+      onDamage(event) { events.push({ damage: event.damage, source: event.source }); }
+    };
+  });
+  gameplay.setEnabled(true);
+  gameplay.update(.016);
+  assert.equal(actors.enemy1.instance.hp, 34);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].source, "campaign-debris:wall-debris-1");
+  assert.ok(actors.enemy1.instance.physicsRoot.position.x < 2);
+  gameplay.update(.016);
+  assert.equal(actors.enemy1.instance.hp, 34, "continuous overlap must not apply repeated impact damage");
+  assert.equal(events.length, 1);
+  gameplay.dispose();
+});
+
 test("campaign mech pushes nearby small debris through the runtime adapter", async () => {
   const ctx = await load();
   const pushes = [];
