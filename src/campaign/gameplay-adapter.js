@@ -968,7 +968,7 @@
         damage: profile.damage, life: Number(profile.life) || 2.0,
         explosionRadius: Number(profile.explosionRadius || profile.blastRadius) > 0 ? Number(profile.explosionRadius || profile.blastRadius) : 0,
         explosionDamage: Number(profile.explosionDamage) > 0 ? Number(profile.explosionDamage) : profile.damage,
-        explosionFalloff: profile.explosionFalloff || 'linear',
+        explosionFalloff: profile.explosionFalloff === 'constant' ? 'constant' : 'linear',
         source: 'campaign-player', dispose: function () { if (!projectileDisposed) { projectileDisposed = true; mesh.dispose(); } }
       });
     }
