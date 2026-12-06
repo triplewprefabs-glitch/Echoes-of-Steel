@@ -73,6 +73,12 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   assert.equal(BABYLON.created[2].checkCollisions, true);
   built.destructibles[0].applyDamage(50);
   assert.equal(BABYLON.created[2].checkCollisions, false);
+  assert.equal(built.debris.length, 8);
+  assert.equal(built.debris.every(mesh => mesh.checkCollisions === false && mesh.isPickable === false), true);
+  const debrisMeshes = built.debris.slice();
+  for (let i = 0; i < 12; i += 1) built.update(0.25);
+  assert.equal(built.debris.length, 0);
+  assert.equal(debrisMeshes.every(mesh => mesh.disposed), true);
   assert.equal(BABYLON.created[2].isVisible, false);
   assert.equal(built.spawn.x, 1);
   assert.equal(built.spawn.y, 1);
