@@ -206,3 +206,17 @@ test("scene builder moves collidable elevators between authored vertical endpoin
   }, /elevator/);
   built.dispose();
 });
+
+
+test("scene builder disposes partially detached structure fragments with the stage", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const built = Builder.create({ BABYLON, scene: {} }).build(stage());
+  built.destructibles[0].applyDamage(40, "test-shot");
+  const fragments = built.structureFragments.slice();
+  assert.equal(fragments.length, 2);
+  assert.equal(fragments.every(mesh => !mesh.disposed), true);
+  built.dispose();
+  assert.equal(fragments.every(mesh => mesh.disposed), true);
+  assert.equal(built.structureFragments.length, 0);
+});
