@@ -370,6 +370,61 @@
       return { handled: true, ignored: false, actorId: actorId, applied: before - health, health: health, maxHp: maxHp, destroyed: destroyed };
     }
 
+    function damageEnemyPart(actorId, partId, amount, source, hitPosition) {
+      var record = actorFactory.getActor(actorId);
+      if (!record || record.kind !== 'enemy' || !record.instance) {
+        return { handled: false, ignored: true, reason: 'unknown-enemy', actorId: actorId, partId: partId };
+      }
+      var enemy = record.instance;
+      var parts = enemy.campaignParts || enemy.parts || {};
+      var part = parts[partId];
+      if (!part || typeof part !== 'object') {
+        return { handled: false, ignored: true, reason: 'unknown-enemy-part', actorId: actorId, partId: partId };
+      }
+      if (enemy.destroyed === true || record.descriptor.destroyed === true || part.destroyed === true) {
+        return { handled: true, ignored: true, destroyed: !!part.destroyed, actorId: actorId, partId: partId, health: 0 };
+      }
+      var maxHp = Number(part.maxHp);
+      if (!(maxHp > 0) || !Number.isFinite(maxHp)) {
+        return { handled: true, ignored: true, reason: 'part-health-unconfigured', actorId: actorId, partId: partId };
+      }
+      if (!Number.isFinite(Number(part.hp))) part.hp = maxHp;
+      var damage = Number(amount);
+      if (!(damage > 0) || !Number.isFinite(damage)) {
+        return { handled: true, ignored: true, reason: 'invalid-damage', actorId: actorId, partId: partId, health: part.hp };
+      }
+      var before = part.hp;
+      part.hp = Math.max(0, before - damage);
+      var destroyed = part.hp <= 0;
+      var event = {
+        actorId: actorId, actor: enemy, partId: partId, part: part,
+        damage: before - part.hp, health: part.hp, maxHp: maxHp,
+        source: source || null,
+        hitPosition: hitPosition && Number.isFinite(hitPosition.x) && Number.isFinite(hitPosition.y)
+          ? { x: hitPosition.x, y: hitPosition.y, z: Number(hitPosition.z) || 0 } : null
+      };
+      var callbacks = enemy.campaignDamageCallbacks || enemy.campaignVisualCallbacks || {};
+      if (typeof callbacks.onPartDamage === 'function') callbacks.onPartDamage(event);
+      if (typeof part.onDamage === 'function') part.onDamage(event);
+      if (destroyed) {
+        part.destroyed = true;
+        var mesh = part.mesh || part.root || part.node;
+        if (mesh && typeof mesh.setEnabled === 'function') mesh.setEnabled(false);
+        else if (mesh && typeof mesh.dispose === 'function') mesh.dispose();
+        if (typeof callbacks.onPartDestroyed === 'function') callbacks.onPartDestroyed(event);
+        if (typeof part.onDestroyed === 'function') part.onDestroyed(event);
+        if (part.critical === true || partId === 'core') {
+          return damageEnemy(actorId, Number(enemy.hp) > 0 ? Number(enemy.hp) : Number((record.enemyDefinition || {}).stats && record.enemyDefinition.stats.maxHp) || 1,
+            source || 'critical-part-destroyed', hitPosition);
+        }
+      }
+      return {
+        handled: true, ignored: false, actorId: actorId, partId: partId,
+        applied: before - part.hp, health: part.hp, maxHp: maxHp, destroyed: destroyed,
+        enemyDestroyed: enemy.destroyed === true
+      };
+    }
+
     function damagePlayer(amount, source) {
       var rig = getPlayerRig();
       var damage = Number(amount);
@@ -830,8 +885,10 @@
               var actorDamage = damageActor(hitMeta.campaignActorId, p.damage, p.source);
               handled = !!actorDamage.handled;
             } else if (hitMeta.campaignActorId && hitMeta.campaignKind === 'enemy') {
-              var enemyDamage = damageEnemy(hitMeta.campaignActorId, p.damage, p.source,
-                hit.pickedPoint || (hit.pickedMesh && hit.pickedMesh.getAbsolutePosition && hit.pickedMesh.getAbsolutePosition()));
+              var impactPosition = hit.pickedPoint || (hit.pickedMesh && hit.pickedMesh.getAbsolutePosition && hit.pickedMesh.getAbsolutePosition());
+              var enemyDamage = hitMeta.campaignPartId
+                ? damageEnemyPart(hitMeta.campaignActorId, hitMeta.campaignPartId, p.damage, p.source, impactPosition)
+                : damageEnemy(hitMeta.campaignActorId, p.damage, p.source, impactPosition);
               handled = !!enemyDamage.handled;
             }
             if (!handled && options.campaignRuntime && typeof options.campaignRuntime.handleProjectileCollision === 'function') {
@@ -1061,6 +1118,7 @@
       saveForNextStage: function () { return controller.saveForNextStage(); },
       damageActor: damageActor,
       damageEnemy: damageEnemy,
+      damageEnemyPart: damageEnemyPart,
       damagePlayer: damagePlayer,
       findNearestAbandonedMech: findNearestAbandonedMech,
       findNearestEnemyTarget: findNearestEnemyTarget,
