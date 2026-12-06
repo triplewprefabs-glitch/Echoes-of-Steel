@@ -326,6 +326,13 @@ test("destroying an explosive structure section triggers a bounded multi-section
   assert.equal(destroyed[1].mesh.checkCollisions, false);
   assert.equal(destroyed[2].mesh.checkCollisions, false);
   built.dispose();
+
+  input.geometry.find(item => item.id === "chain-wall").segments[0].chainReaction.maxDepth = 1;
+  const bounded = Builder.create({ BABYLON: fakeBabylon(), scene: {} }).build(input);
+  bounded.destructibles.find(item => item.id === "chain-wall--charge-a").applyDamage(10, "direct-hit");
+  assert.equal(bounded.destructibles.find(item => item.id === "chain-wall--charge-b").destroyed, true);
+  assert.equal(bounded.destructibles.find(item => item.id === "chain-wall--panel-c").destroyed, false);
+  bounded.dispose();
 });
 
 test("area damage reaches nearby destructible segments with distance falloff and blast resistance", async () => {
