@@ -603,6 +603,55 @@ test("enemy projectiles can hit and damage the pilot collider",async()=>{
 });
 
 
+test("enemy explosive shots damage destructible cover and nearby structures", async () => {
+  const ctx = await load();
+  const impacts = [];
+  const blasts = [];
+  const campaignRuntime = {
+    update() { return []; },
+    handleProjectileCollision(hit) {
+      impacts.push({ mesh: hit.mesh, damage: hit.damage, source: hit.source });
+      return { handled: true, blocked: true };
+    },
+    applyAreaDamage(blast) { blasts.push(blast); return []; }
+  };
+  const { gameplay, actors, scene } = setup(ctx, campaignRuntime);
+  gameplay.controller.exitMech();
+  gameplay.pilot.physicsRoot.position.set(4, 1, 0);
+  const enemy = actors.enemy1;
+  enemy.enemyDefinition = { weapons: { right: {
+    speed: 10, damage: 12, cooldown: 0.4, explosionRadius: 2.5,
+    explosionDamage: 28, explosionFalloff: "constant"
+  } } };
+  enemy.instance.campaignEnemyDefinition = enemy.enemyDefinition;
+  enemy.instance.campaignWeaponCallbacks = { getMuzzlePosition() { return { x: 2, y: 1, z: 0 }; } };
+  const cover = new FakeMesh("destructible-cover");
+  cover.checkCollisions = true;
+  cover.metadata = { campaignStageId: "stage-1", sceneObjectId: "cover-panel", destructible: true };
+  scene.pickWithRay = () => ({
+    hit: true, pickedMesh: cover, pickedPoint: new Vector3(2.7, 1, 0), distance: 0.7
+  });
+  const behavior = gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 6, attackRange: 3, attackCooldown: 0.1,
+    damage: 1, chaseSpeed: 2, weaponSide: "right"
+  }, { moveToward() {} });
+  behavior.update(0.1);
+  gameplay.setEnabled(true);
+  gameplay.update(0.1);
+  assert.equal(impacts.length, 1);
+  assert.equal(impacts[0].mesh, cover);
+  assert.equal(impacts[0].damage, 12);
+  assert.equal(impacts[0].source, "campaign-enemy:enemy1");
+  assert.equal(blasts.length, 1);
+  assert.deepEqual(blasts[0].position, { x: 2.7, y: 1, z: 0 });
+  assert.equal(blasts[0].radius, 2.5);
+  assert.equal(blasts[0].damage, 28);
+  assert.equal(blasts[0].falloff, "constant");
+  assert.deepEqual(blasts[0].excludeIds, ["cover-panel"]);
+  behavior.dispose();
+  gameplay.dispose();
+});
+
 test("campaign enemy uses collision-aware ground movement when no custom mover is supplied",async()=>{
   const ctx=await load(),{gameplay,actors}=setup(ctx);
   actors.wreck.instance.root.position.set(4,1,0);
