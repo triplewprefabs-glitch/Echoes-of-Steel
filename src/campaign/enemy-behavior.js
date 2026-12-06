@@ -34,6 +34,11 @@
     var burstCount = config.burstCount == null ? 1 : Math.floor(config.burstCount);
     if (burstCount < 1 || burstCount > 12) throw new RangeError('Enemy AI config.burstCount must be between 1 and 12');
     var burstInterval = Number(config.burstInterval) || 0.12;
+    var tactic = config.tactic || 'intercept';
+    if (['intercept', 'standoff-strafe', 'swarm-dive'].indexOf(tactic) === -1) {
+      throw new TypeError('Enemy AI tactic is not supported');
+    }
+    var strafeDirection = Number(config.strafeDirection) < 0 ? -1 : 1;
     var enabled = true;
     var disposed = false;
     var state = 'patrol';
@@ -81,7 +86,21 @@
           y: target.position.y + (Number(config.verticalOffset) || 0),
           z: target.position.z
         };
-        callbacks.moveToward(pursuit, config.chaseSpeed, dt);
+        if (tactic === 'standoff-strafe' && typeof callbacks.strafeAroundTarget === 'function' &&
+            target.distance <= preferredRange * 1.18 && target.distance >= preferredRange * 0.82) {
+          callbacks.strafeAroundTarget(target.position, preferredRange, config.chaseSpeed, dt, strafeDirection);
+        } else if (tactic === 'standoff-strafe' && target.distance < preferredRange * 0.82 &&
+            typeof callbacks.moveAway === 'function') {
+          callbacks.moveAway(target.position, config.chaseSpeed, dt);
+        } else {
+          callbacks.moveToward(pursuit, config.chaseSpeed, dt);
+        }
+        return finishFrame(dt);
+      }
+      if (tactic === 'standoff-strafe' && target.distance < preferredRange * 0.82 &&
+          typeof callbacks.moveAway === 'function') {
+        transition('chase', target);
+        callbacks.moveAway(target.position, config.chaseSpeed, dt);
         return finishFrame(dt);
       }
       if (retreatRange > 0 && target.distance < retreatRange && typeof callbacks.moveAway === 'function') {
