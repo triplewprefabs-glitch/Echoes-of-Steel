@@ -60,6 +60,8 @@
     if (item.materialId != null) requireText(item.materialId, label + '.materialId');
     validateChainReaction(item.chainReaction, label + '.chainReaction');
     if (item.supportedBy != null) {
+      if (!item.collidable) throw new TypeError(label + '.supportedBy requires collidable geometry');
+      if (Array.isArray(item.segments)) throw new TypeError(label + '.supportedBy must be configured on individual segments');
       if (!Array.isArray(item.supportedBy) || item.supportedBy.length === 0) {
         throw new TypeError(label + '.supportedBy must be a non-empty array of geometry ids');
       }
