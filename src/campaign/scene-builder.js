@@ -19,9 +19,55 @@
       var destructibles = [];
       var elevators = [];
       var debris = [];
+      var impactPuffs = [];
+      var impactMaterials = Object.create(null);
       var debrisSequence = 0;
+      var impactSequence = 0;
+      var maxImpactPuffs = Number.isInteger(options.maxImpactPuffs) && options.maxImpactPuffs > 0 ? options.maxImpactPuffs : 36;
       var debrisLifetime = Number.isFinite(options.debrisLifetime) && options.debrisLifetime > 0 ? options.debrisLifetime : 2.8;
       var maxDebris = Number.isInteger(options.maxDebris) && options.maxDebris > 0 ? options.maxDebris : 48;
+
+      function resolveImpactMaterial(item, sourceMesh) {
+        var key = String(item.materialId || item.kind || 'default').toLowerCase();
+        if (impactMaterials[key]) return impactMaterials[key];
+        if (!BABYLON.StandardMaterial || !BABYLON.Color3) return sourceMesh.material || null;
+        var material = new BABYLON.StandardMaterial('campaign-impact-dust-' + key.replace(/[^a-z0-9_-]/g, '-'), scene);
+        var color = key.indexOf('wood') >= 0 ? [0.48, 0.29, 0.14]
+          : key.indexOf('stone') >= 0 || key.indexOf('rock') >= 0 || key.indexOf('concrete') >= 0 ? [0.42, 0.43, 0.44]
+          : key.indexOf('glass') >= 0 ? [0.55, 0.72, 0.78]
+          : key.indexOf('metal') >= 0 || key.indexOf('steel') >= 0 ? [0.36, 0.4, 0.44]
+          : [0.38, 0.39, 0.4];
+        material.diffuseColor = new BABYLON.Color3(color[0], color[1], color[2]);
+        material.emissiveColor = new BABYLON.Color3(color[0] * 0.12, color[1] * 0.12, color[2] * 0.12);
+        material.alpha = 0.5;
+        impactMaterials[key] = material;
+        return material;
+      }
+
+      function spawnStructureImpact(event, item) {
+        var sourceMesh = event.mesh;
+        var count = event.destroyed ? 5 : 3;
+        for (var i = 0; i < count; i += 1) {
+          while (impactPuffs.length >= maxImpactPuffs) {
+            var oldest = impactPuffs.shift();
+            if (oldest.mesh && typeof oldest.mesh.dispose === 'function') oldest.mesh.dispose();
+          }
+          var seed = ++impactSequence;
+          var size = 0.12 + Math.random() * 0.12;
+          var puff = BABYLON.MeshBuilder.CreateSphere
+            ? BABYLON.MeshBuilder.CreateSphere('campaign-impact-puff-' + item.id + '-' + seed, { diameter: size, segments: 5 }, scene)
+            : BABYLON.MeshBuilder.CreateBox('campaign-impact-puff-' + item.id + '-' + seed, { width: size, height: size, depth: size }, scene);
+          puff.parent = container;
+          puff.position.x = sourceMesh.position.x + (Math.random() - 0.5) * item.size.width * 0.45;
+          puff.position.y = sourceMesh.position.y + (Math.random() - 0.5) * item.size.height * 0.45;
+          puff.position.z = sourceMesh.position.z + (Math.random() - 0.5) * item.size.depth * 0.45;
+          puff.scaling = puff.scaling || { x: 1, y: 1, z: 1 };
+          puff.checkCollisions = false;
+          puff.isPickable = false;
+          puff.material = resolveImpactMaterial(item, sourceMesh);
+          impactPuffs.push({ mesh: puff, age: 0, lifetime: event.destroyed ? 0.85 : 0.55, vx: (Math.random() - 0.5) * 0.5, vy: 0.35 + Math.random() * 0.65, vz: (Math.random() - 0.5) * 0.4, baseScale: 1 });
+        }
+      }
 
       function spawnStructureDebris(sourceMesh, item) {
         var count = Math.min(8, Math.max(4, Math.ceil((item.size.width * item.size.height) / 2)));
@@ -99,7 +145,7 @@
               id: item.id,
               maxHealth: item.destructible.maxHealth,
               mesh: mesh,
-              onDamage: function (event) { if (typeof options.onStructureImpact === 'function') options.onStructureImpact(event); },
+              onDamage: function (event) { spawnStructureImpact(event, item); if (typeof options.onStructureImpact === 'function') options.onStructureImpact(event); },
               onDestroyed: function (event) {
                 spawnStructureDebris(mesh, item);
                 if (typeof options.onStructureDestroyed === 'function') options.onStructureDestroyed(event);
@@ -148,6 +194,22 @@
               halfHeight: elevator.halfHeight
             };
           });
+          impactPuffs.slice().forEach(function (entry) {
+            entry.age += dt;
+            entry.mesh.position.x += entry.vx * dt;
+            entry.mesh.position.y += entry.vy * dt;
+            entry.mesh.position.z += entry.vz * dt;
+            var progress = Math.min(1, entry.age / entry.lifetime);
+            var scale = entry.baseScale * (1 + progress * 2.2);
+            entry.mesh.scaling.x = scale;
+            entry.mesh.scaling.y = scale;
+            entry.mesh.scaling.z = scale;
+            entry.mesh.visibility = Math.max(0, 1 - progress);
+            if (entry.age >= entry.lifetime) {
+              if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
+              impactPuffs.splice(impactPuffs.indexOf(entry), 1);
+            }
+          });
           debris.slice().forEach(function (entry) {
             entry.age += dt;
             entry.vy -= 9.8 * dt;
@@ -168,11 +230,15 @@
           return elevatorDeltas;
         },
         get debris() { return debris.map(function (entry) { return entry.mesh; }); },
+        get impactPuffs() { return impactPuffs.map(function (entry) { return entry.mesh; }); },
         spawn: JSON.parse(JSON.stringify(stage.spawn)),
         exit: JSON.parse(JSON.stringify(stage.exit)),
         dispose: function () {
           debris.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
           debris.length = 0;
+          impactPuffs.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
+          impactPuffs.length = 0;
+          Object.keys(impactMaterials).forEach(function (key) { if (impactMaterials[key] && typeof impactMaterials[key].dispose === 'function') impactMaterials[key].dispose(); });
           meshes.forEach(function (mesh) { mesh.dispose(); });
           container.dispose();
         }
