@@ -322,7 +322,8 @@ test("explosive player projectiles apply splash damage around the impact point",
   assert.equal(blasts[0].radius,4);
   assert.equal(blasts[0].damage,20);
   assert.equal(blasts[0].falloff,"linear");
-  assert.deepEqual(blasts[0].excludeIds,["direct-panel"]);
+  assert.equal(blasts[0].excludeIds.length,1);
+  assert.equal(blasts[0].excludeIds[0],"direct-panel");
   gameplay.dispose();
 });
 
