@@ -5,6 +5,13 @@ import vm from "node:vm";
 
 function fakeBabylon() {
   const created = [];
+  class StandardMaterial {
+    constructor(name) { this.name = name; this.disposed = false; }
+    dispose() { this.disposed = true; }
+  }
+  class Color3 {
+    constructor(r, g, b) { this.r = r; this.g = g; this.b = b; }
+  }
   class TransformNode {
     constructor(name) { this.name = name; this.disposed = false; }
     dispose() { this.disposed = true; }
@@ -12,6 +19,8 @@ function fakeBabylon() {
   return {
     created,
     TransformNode,
+    StandardMaterial,
+    Color3,
     MeshBuilder: {
       CreateBox(name, options) {
         const mesh = {
@@ -51,7 +60,7 @@ function stage() {
     geometry: [
       { id: "floor", kind: "platform", position: { x: 10, y: 0, z: 0 }, size: { width: 20, height: 1, depth: 8 }, collidable: true, materialId: "metal" },
       { id: "pipe", kind: "decoration", position: { x: 5, y: 3, z: 2 }, size: { width: 3, height: 0.3, depth: 0.3 }, collidable: false },
-      { id: "door", kind: "structure", position: { x: 12, y: 2, z: 0 }, size: { width: 1, height: 4, depth: 3 }, collidable: true, destructible: { maxHealth: 50 } }
+      { id: "door", kind: "structure", materialId: "steel", position: { x: 12, y: 2, z: 0 }, size: { width: 1, height: 4, depth: 3 }, collidable: true, destructible: { maxHealth: 50 } }
     ],
     actors: [{ id: "mech-neutral", kind: "neutral-mech", position: { x: 8, y: 1, z: 0 }, mechDefinitionId: "abandoned-biped", pilotable: true }]
   };
@@ -81,12 +90,16 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   assert.equal(BABYLON.created[2].checkCollisions, true);
   assert.equal(built.impactPuffs.length, 3);
   assert.equal(built.damageCracks.length, 0);
+  assert.equal(built.damageMarks.length, 0);
   built.destructibles[0].applyDamage(10, "test-shot");
   assert.equal(BABYLON.created[2].checkCollisions, true);
   assert.equal(built.damageCracks.length, 3);
+  assert.equal(built.damageMarks.length, 1);
+  assert.equal(built.damageCracks[0].material.diffuseColor.r, 0.22);
   built.destructibles[0].applyDamage(15, "test-shot");
   assert.equal(BABYLON.created[2].checkCollisions, true);
   assert.equal(built.damageCracks.length, 6);
+  assert.equal(built.damageMarks.length, 2);
   assert.equal(built.damageCracks.every(mesh => mesh.checkCollisions === false && mesh.isPickable === false), true);
   built.destructibles[0].applyDamage(15, "test-shot");
   assert.equal(structureImpacts.length, 4);
@@ -100,6 +113,7 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   const debrisMeshes = built.debris.slice();
   const puffMeshes = built.impactPuffs.slice();
   const crackMeshes = built.damageCracks.slice();
+  const markMeshes = built.damageMarks.slice();
   for (let i = 0; i < 12; i += 1) built.update(0.25);
   assert.equal(built.impactPuffs.length, 0);
   assert.equal(puffMeshes.every(mesh => mesh.disposed), true);
@@ -112,6 +126,8 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   built.dispose();
   assert.equal(crackMeshes.every(mesh => mesh.disposed), true);
   assert.equal(built.damageCracks.length, 0);
+  assert.equal(markMeshes.every(mesh => mesh.disposed), true);
+  assert.equal(built.damageMarks.length, 0);
   assert.equal(built.root.disposed, true);
 });
 
