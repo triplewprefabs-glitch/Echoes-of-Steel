@@ -31,6 +31,7 @@
     var actorFactory = null;
     var runtime = null;
     var gameplay = null;
+    var waveDefense = null;
     var loadedStage = null;
     var disposed = false;
 
@@ -74,7 +75,23 @@
         autoStart: options.autoStart
       });
       gameplay.setEnabled(options.enabled !== false);
+      if (options.waveDefense) {
+        if (!root.MWCampaignWaveDefense || typeof root.MWCampaignWaveDefense.create !== 'function') {
+          throw new Error('Campaign wave defense module is not loaded');
+        }
+        if (typeof options.spawnWaveEnemy !== 'function') {
+          throw new TypeError('spawnWaveEnemy adapter is required when wave defense is enabled');
+        }
+        waveDefense = root.MWCampaignWaveDefense.create({
+          baseHealth: options.waveDefense.baseHealth,
+          waves: options.waveDefense.waves,
+          spawnEnemy: options.spawnWaveEnemy,
+          callbacks: options.waveDefense.callbacks || {}
+        });
+        if (options.waveDefense.autoStart === true) waveDefense.start();
+      }
     } catch (error) {
+      try { if (waveDefense) waveDefense.dispose(); } catch (_) {}
       try { if (gameplay && typeof gameplay.dispose === 'function') gameplay.dispose(); } catch (_) {}
       try { if (runtime && typeof runtime.dispose === 'function') runtime.dispose(); } catch (_) {}
       try { if (actorFactory && typeof actorFactory.dispose === 'function') actorFactory.dispose(); } catch (_) {}
@@ -95,6 +112,7 @@
     function update(dt) {
       if (disposed) return false;
       gameplay.update(dt);
+      if (waveDefense) waveDefense.update(dt);
       return true;
     }
     function applyAreaDamage(blast) {
@@ -117,10 +135,26 @@
       if (disposed) return;
       gameplay.setEnabled(value);
     }
+    function startWaveDefense() {
+      if (disposed || !waveDefense) return false;
+      return waveDefense.start();
+    }
+    function reportWaveEnemyDefeated(id) {
+      if (disposed || !waveDefense) return false;
+      return waveDefense.reportEnemyDefeated(id);
+    }
+    function waveEnemyReachedBase(id, damage) {
+      if (disposed || !waveDefense) return { handled: false };
+      return waveDefense.enemyReachedBase(id, damage);
+    }
+    function getWaveDefenseSnapshot() {
+      return waveDefense ? waveDefense.getSnapshot() : null;
+    }
     function dispose() {
       if (disposed) return;
       disposed = true;
       var cleanupError = null;
+      try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }
       try { gameplay.dispose(); } catch (error) { cleanupError = error; }
       try { runtime.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { actorFactory.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
@@ -138,6 +172,10 @@
       damageDebris: damageDebris,
       pushDebris: pushDebris,
       getDebrisState: getDebrisState,
+      startWaveDefense: startWaveDefense,
+      reportWaveEnemyDefeated: reportWaveEnemyDefeated,
+      waveEnemyReachedBase: waveEnemyReachedBase,
+      getWaveDefenseSnapshot: getWaveDefenseSnapshot,
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
       dispose: dispose,
