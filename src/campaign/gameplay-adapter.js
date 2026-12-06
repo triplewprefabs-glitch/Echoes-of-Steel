@@ -1155,7 +1155,7 @@
       adapters: adapters()
     });
 
-    function carryRiderOnElevators(displacements) {
+    function carryRiderOnMovingSurfaces(displacements) {
       if (!activeRig || !activeRig.physicsRoot || !Array.isArray(displacements)) return;
       var physics = activeRig.physicsRoot;
       var position = physics.position;
@@ -1164,16 +1164,29 @@
       var halfDepth = physics.ellipsoid ? physics.ellipsoid.z : 0;
       var wasGrounded = activeRig.grounded || grounded(activeRig);
       if (!wasGrounded) return;
-      displacements.forEach(function (elevator) {
-        if (!elevator || !elevator.mesh || Math.abs(elevator.deltaY) < 0.000001) return;
-        var platform = elevator.mesh.position;
+      displacements.forEach(function (surface) {
+        if (!surface || !surface.mesh) return;
+        var dx = Number(surface.deltaX) || 0;
+        var dy = Number(surface.deltaY) || 0;
+        var dz = Number(surface.deltaZ) || 0;
+        if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < 0.000001) return;
+        var previousX = Number.isFinite(surface.previousX) ? surface.previousX : surface.mesh.position.x;
+        var previousY = Number.isFinite(surface.previousY) ? surface.previousY : surface.mesh.position.y - dy;
+        var previousZ = Number.isFinite(surface.previousZ) ? surface.previousZ : surface.mesh.position.z;
         var footY = position.y - halfHeight;
-        var previousTop = elevator.previousY + elevator.halfHeight;
-        var overlapsX = Math.abs(position.x - platform.x) <= elevator.halfWidth + halfWidth;
-        var overlapsZ = Math.abs(position.z - platform.z) <= elevator.halfDepth + halfDepth;
-        if (overlapsX && overlapsZ && Math.abs(footY - previousTop) <= 0.18) {
-          position.y += elevator.deltaY;
+        var previousTop = previousY + surface.halfHeight;
+        var overlapsX = Math.abs(position.x - previousX) <= surface.halfWidth + halfWidth;
+        var overlapsZ = Math.abs(position.z - previousZ) <= surface.halfDepth + halfDepth;
+        if (overlapsX && overlapsZ && Math.abs(footY - previousTop) <= 0.2) {
+          if (typeof physics.moveWithCollisions === 'function') {
+            physics.moveWithCollisions(new B.Vector3(dx, dy, dz));
+          } else {
+            position.x += dx;
+            position.y += dy;
+            position.z += dz;
+          }
           activeRig.velocityY = 0;
+          activeRig.grounded = true;
         }
       });
     }
@@ -1182,7 +1195,7 @@
       if (!enabled || disposed) return;
       var elevatorDeltas = options.campaignRuntime && typeof options.campaignRuntime.update === 'function'
         ? options.campaignRuntime.update(dt) : [];
-      carryRiderOnElevators(elevatorDeltas);
+      carryRiderOnMovingSurfaces(elevatorDeltas);
       var input = readInput();
       if (input.interact && !lastInput.interact) interact();
       lastInput = input;
