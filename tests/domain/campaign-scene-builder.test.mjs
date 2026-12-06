@@ -56,7 +56,8 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   const Builder = await loadBuilder();
   const BABYLON = fakeBabylon();
   const materials = { metal: { name: "metal-material" } };
-  const builder = Builder.create({ BABYLON, scene: {}, resolveMaterial: id => materials[id] });
+  const structureImpacts = [];
+  const builder = Builder.create({ BABYLON, scene: {}, resolveMaterial: id => materials[id], onStructureImpact: event => structureImpacts.push(event) });
   const built = builder.build(stage());
   assert.equal(BABYLON.created.length, 3);
   assert.equal(BABYLON.created[0].options.width, 20);
@@ -72,6 +73,9 @@ test("scene builder creates true 3D boxes, preserves 2.5D positions and collisio
   assert.equal(built.destructibles.length, 1);
   assert.equal(BABYLON.created[2].checkCollisions, true);
   built.destructibles[0].applyDamage(50);
+  assert.equal(structureImpacts.length, 1);
+  assert.equal(structureImpacts[0].id, "door");
+  assert.equal(structureImpacts[0].destroyed, true);
   assert.equal(BABYLON.created[2].checkCollisions, false);
   assert.equal(built.debris.length, 4);
   assert.equal(built.debris.every(mesh => mesh.checkCollisions === false && mesh.isPickable === false), true);
