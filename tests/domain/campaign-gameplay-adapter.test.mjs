@@ -276,6 +276,24 @@ test("campaign enemies receive damage, visual hit callbacks, and a death event",
   assert.equal(gameplay.damageEnemy("enemy1",10,"campaign-player").ignored,true);
   gameplay.dispose();
 });
+test("player projectiles apply damage when their ray hits an enemy collider",async()=>{
+  const ctx=await load();
+  const {gameplay,actors,scene}=setup(ctx,null,records=>{
+    records.enemy1.enemyDefinition={id:"grunt",visualId:"grunt-model",stats:{maxHp:30}};
+    records.enemy1.instance.campaignEnemyDefinition=records.enemy1.enemyDefinition;
+  });
+  const enemy=actors.enemy1.instance;
+  scene.pickWithRay=(_ray,predicate)=>{
+    if(predicate(enemy.physicsRoot)) return {hit:true,pickedMesh:enemy.physicsRoot,distance:0.1};
+    return {hit:false};
+  };
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyJ",preventDefault(){}});
+  gameplay.update(0.016);
+  assert.equal(enemy.hp,22);
+  assert.equal(actors.enemy1.descriptor.hp,22);
+  gameplay.dispose();
+});
 test("campaign elevator carries a grounded mech upward",async()=>{
   const ctx=await load();
   const campaignRuntime={update(){return [{
