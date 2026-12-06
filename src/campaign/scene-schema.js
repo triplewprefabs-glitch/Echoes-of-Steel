@@ -59,6 +59,18 @@
     }
     if (item.materialId != null) requireText(item.materialId, label + '.materialId');
     validateChainReaction(item.chainReaction, label + '.chainReaction');
+    if (item.supportedBy != null) {
+      if (!Array.isArray(item.supportedBy) || item.supportedBy.length === 0) {
+        throw new TypeError(label + '.supportedBy must be a non-empty array of geometry ids');
+      }
+      var supportIds = new Set();
+      item.supportedBy.forEach(function (supportId) {
+        requireText(supportId, label + '.supportedBy entry');
+        if (supportIds.has(supportId)) throw new TypeError(label + '.supportedBy cannot contain duplicate ids');
+        if (supportId === item.id) throw new TypeError(label + '.supportedBy cannot reference itself');
+        supportIds.add(supportId);
+      });
+    }
     if (item.chainReaction != null && item.destructible == null) {
       throw new TypeError(label + '.chainReaction requires destructible geometry; configure it on individual segments instead');
     }
@@ -105,6 +117,18 @@
           throw new TypeError(segmentLabel + '.blastResistance must be between 0 and 1');
         }
         validateChainReaction(segment.chainReaction, segmentLabel + '.chainReaction');
+        if (segment.supportedBy != null) {
+          if (!Array.isArray(segment.supportedBy) || segment.supportedBy.length === 0) {
+            throw new TypeError(segmentLabel + '.supportedBy must be a non-empty array of geometry ids');
+          }
+          var segmentSupportIds = new Set();
+          segment.supportedBy.forEach(function (supportId) {
+            requireText(supportId, segmentLabel + '.supportedBy entry');
+            if (segmentSupportIds.has(supportId)) throw new TypeError(segmentLabel + '.supportedBy cannot contain duplicate ids');
+            if (supportId === item.id + '--' + segment.id) throw new TypeError(segmentLabel + '.supportedBy cannot reference itself');
+            segmentSupportIds.add(supportId);
+          });
+        }
         if (segment.materialId != null) requireText(segment.materialId, segmentLabel + '.materialId');
       });
     }
@@ -158,18 +182,43 @@
     }
 
     var ids = new Set();
+    var geometryIds = new Set();
+    var supportDependencies = Object.create(null);
     stage.geometry.forEach(function (item, index) {
       validateGeometry(item, index);
       if (ids.has(item.id)) throw new TypeError('duplicate scene object id: ' + item.id);
       ids.add(item.id);
+      geometryIds.add(item.id);
+      if (item.supportedBy) supportDependencies[item.id] = item.supportedBy.slice();
     });
     stage.geometry.forEach(function (item) {
       if (Array.isArray(item.segments)) item.segments.forEach(function (segment) {
         var segmentSceneId = item.id + '--' + segment.id;
         if (ids.has(segmentSceneId)) throw new TypeError('duplicate scene object id: ' + segmentSceneId);
         ids.add(segmentSceneId);
+        geometryIds.add(segmentSceneId);
+        if (segment.supportedBy) supportDependencies[segmentSceneId] = segment.supportedBy.slice();
       });
     });
+    Object.keys(supportDependencies).forEach(function (dependentId) {
+      supportDependencies[dependentId].forEach(function (supportId) {
+        if (!geometryIds.has(supportId)) {
+          throw new TypeError(dependentId + '.supportedBy references unknown collidable geometry: ' + supportId);
+        }
+        if (supportId === dependentId) throw new TypeError(dependentId + '.supportedBy cannot reference itself');
+      });
+    });
+    var visitingSupports = new Set();
+    var visitedSupports = new Set();
+    function visitSupportNode(id) {
+      if (visitingSupports.has(id)) throw new TypeError('structural support dependencies cannot contain cycles');
+      if (visitedSupports.has(id)) return;
+      visitingSupports.add(id);
+      (supportDependencies[id] || []).forEach(visitSupportNode);
+      visitingSupports.delete(id);
+      visitedSupports.add(id);
+    }
+    Object.keys(supportDependencies).forEach(visitSupportNode);
     stage.actors.forEach(function (item, index) {
       validateActor(item, index);
       if (ids.has(item.id)) throw new TypeError('duplicate scene object id: ' + item.id);
