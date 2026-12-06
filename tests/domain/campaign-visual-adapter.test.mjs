@@ -43,9 +43,10 @@ test("visual adapter delegates enemies to the registered game visual bridge by v
     assert.equal(id, "scout");
     return definition;
   } };
+  const visualCallbacks = { onStateChange() {}, onAttack() {}, updateAnimation() {} };
   ctx.MWCampaignVisuals = { createEnemy(descriptor, context, resolved) {
     calls.push({ descriptor, context, resolved });
-    return { root: {}, hp: resolved.stats.maxHp };
+    return { root: {}, hp: resolved.stats.maxHp, campaignBehaviorCallbacks: visualCallbacks };
   } };
   const adapter = ctx.MWCampaignVisualAdapter.create({
     enemyCatalog: ctx.MWCampaignEnemyRegistry
@@ -59,5 +60,6 @@ test("visual adapter delegates enemies to the registered game visual bridge by v
   assert.equal(calls[0].context.stageId, "stage-02");
   assert.equal(actor.instance.campaignEnemyDefinition.visualId, "scout-model");
   assert.equal(actor.instance.campaignBehaviorConfig, null);
+  assert.equal(actor.instance.campaignBehaviorCallbacks, visualCallbacks);
   adapter.dispose();
 });
