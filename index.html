@@ -3697,10 +3697,79 @@
         return wrapper;
       }
 
+      // Fábricas visuais de inimigos são registradas pelo visualId da definição.
+      // Nenhum modelo fictício é criado: a campanha só instancia IDs explicitamente registrados.
+      var campaignEnemyVisualFactories = Object.create(null);
+      function registerCampaignEnemyVisual(visualId, factory) {
+        if (typeof visualId !== 'string' || !visualId.trim()) throw new TypeError('Enemy visualId is required');
+        if (typeof factory !== 'function') throw new TypeError('Enemy visual factory must be a function');
+        if (campaignEnemyVisualFactories[visualId]) throw new Error('Enemy visual factory already registered: ' + visualId);
+        campaignEnemyVisualFactories[visualId] = factory;
+        return function () {
+          if (campaignEnemyVisualFactories[visualId] === factory) delete campaignEnemyVisualFactories[visualId];
+        };
+      }
+
       // Ponte visual para reutilizar os modelos 3D reais do jogo na campanha.
       // Esta API apenas instancia a representação visual; controle, física e IA
       // continuam sob responsabilidade dos adaptadores próprios da campanha.
       window.MWCampaignVisuals = Object.freeze({
+        registerEnemyVisual: registerCampaignEnemyVisual,
+        createEnemy: function (descriptor, context, definition) {
+          if (!B || !scene) throw new Error('A cena Babylon.js ainda não está inicializada');
+          if (!descriptor || !descriptor.id) throw new TypeError('Campaign enemy descriptor is required');
+          if (!definition || !definition.visualId) throw new TypeError('Campaign enemy definition with visualId is required');
+          var factory = campaignEnemyVisualFactories[definition.visualId];
+          if (typeof factory !== 'function') {
+            throw new Error('No enemy visual factory registered for visualId: ' + definition.visualId);
+          }
+          var visualContext = Object.assign({}, context || {}, {
+            scene: scene,
+            parent: context && context.parent || null,
+            definition: definition
+          });
+          var created = factory(descriptor, visualContext, definition);
+          var visualRoot = created && created.root ? created.root : created;
+          if (!visualRoot || !visualRoot.position) {
+            if (created && typeof created.dispose === 'function') created.dispose();
+            throw new TypeError('Enemy visual factory must return a Babylon node or an object with root');
+          }
+          try {
+            if (visualContext.parent && !visualRoot.parent) visualRoot.parent = visualContext.parent;
+            var p = descriptor.position || { x: 0, y: 0, z: 0 };
+            if (typeof visualRoot.position.set === 'function') visualRoot.position.set(p.x, p.y, p.z);
+            else {
+              visualRoot.position.x = p.x;
+              visualRoot.position.y = p.y;
+              visualRoot.position.z = p.z;
+            }
+            visualRoot.isPickable = true;
+            visualRoot.metadata = Object.assign({}, visualRoot.metadata || {}, {
+              campaignActorId: descriptor.id,
+              campaignStageId: visualContext.stageId || null,
+              campaignKind: 'enemy',
+              enemyDefinitionId: descriptor.enemyDefinitionId,
+              visualId: definition.visualId
+            });
+            var stats = definition.stats || {};
+            return {
+              root: visualRoot,
+              position: visualRoot.position,
+              hp: Number.isFinite(descriptor.hp) ? descriptor.hp : stats.maxHp,
+              maxHp: stats.maxHp,
+              facing: descriptor.facing < 0 ? -1 : 1,
+              campaignWeaponCallbacks: created && (created.campaignWeaponCallbacks || created.weaponCallbacks) || null,
+              dispose: function () {
+                if (created && created !== visualRoot && typeof created.dispose === 'function') created.dispose();
+                else disposeNodeTree(visualRoot);
+              }
+            };
+          } catch (error) {
+            if (created && typeof created.dispose === 'function') created.dispose();
+            else disposeNodeTree(visualRoot);
+            throw error;
+          }
+        },
         createNeutralMech: function (descriptor, context) {
           if (!B || !scene) throw new Error('A cena Babylon.js ainda não está inicializada');
           if (!descriptor || !descriptor.id) throw new TypeError('Neutral mech descriptor is required');
