@@ -63,7 +63,7 @@ test("campaign runtime exposes area damage and safely ignores calls without an a
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
   const runtime = Runtime.create({ BABYLON, scene: {} });
-  assert.deepEqual(runtime.applyAreaDamage({}), []);
+  assert.equal(runtime.applyAreaDamage({}).length, 0);
   runtime.load(makeStage());
   const result = runtime.applyAreaDamage({
     position: { x: 7, y: 2, z: 0 }, radius: 4, damage: 20
