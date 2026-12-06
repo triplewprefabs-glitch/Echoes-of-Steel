@@ -115,6 +115,7 @@
       if (!active) return 0;
       return active.built.pushDebris(push);
     }
+    function getDebrisState() { return active ? active.built.getDebrisState() : []; }
 
     function dispose() { disposeActive(); }
 
@@ -125,6 +126,7 @@
       applyAreaDamage: applyAreaDamage,
       damageDebris: damageDebris,
       pushDebris: pushDebris,
+      getDebrisState: getDebrisState,
       dispose: dispose,
       get active() { return !!active; },
       get stageId() { return active ? active.built.stageId : null; },
