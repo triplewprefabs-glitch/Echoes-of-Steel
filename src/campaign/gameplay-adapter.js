@@ -1000,6 +1000,10 @@
                 ? damageEnemyPart(hitMeta.campaignActorId, hitMeta.campaignPartId, p.damage, p.source, impactPosition)
                 : damageEnemy(hitMeta.campaignActorId, p.damage, p.source, impactPosition);
               handled = !!enemyDamage.handled;
+            } else if (hitMeta.campaignDebris && options.campaignRuntime &&
+                typeof options.campaignRuntime.damageDebris === 'function') {
+              var debrisDamage = options.campaignRuntime.damageDebris(hit.pickedMesh, p.damage, p.source);
+              handled = !!(debrisDamage && debrisDamage.handled);
             }
             if (!handled && options.campaignRuntime && typeof options.campaignRuntime.handleProjectileCollision === 'function') {
               var impact = options.campaignRuntime.handleProjectileCollision({ mesh: hit.pickedMesh, damage: p.damage, source: p.source, projectile: p });
@@ -1200,6 +1204,18 @@
       if (input.interact && !lastInput.interact) interact();
       lastInput = input;
       controller.applyInput(input);
+      if (activeRig && options.campaignRuntime && typeof options.campaignRuntime.pushDebris === 'function' &&
+          (input.x !== 0 || input.y !== 0)) {
+        var pushPhysics = activeRig.physicsRoot;
+        var pushEllipsoid = pushPhysics && pushPhysics.ellipsoid;
+        options.campaignRuntime.pushDebris({
+          position: { x: pushPhysics.position.x, y: pushPhysics.position.y, z: pushPhysics.position.z },
+          direction: { x: input.x, z: input.y },
+          radius: Math.max(pushEllipsoid ? pushEllipsoid.x : 0.6, pushEllipsoid ? pushEllipsoid.z : 0.6),
+          halfHeight: pushEllipsoid ? pushEllipsoid.y : 0.8,
+          strength: Math.min(4, Math.hypot(input.x, input.y) * 2.5)
+        });
+      }
       controller.step(dt);
       updateProjectiles(dt);
       updateDetachedParts(dt);
