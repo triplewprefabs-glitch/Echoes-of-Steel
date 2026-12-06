@@ -97,6 +97,10 @@
       gameplay.update(dt);
       return true;
     }
+    function applyAreaDamage(blast) {
+      if (disposed) throw new Error('Campaign session is disposed');
+      return runtime.applyAreaDamage(blast);
+    }
     function setEnabled(value) {
       if (disposed) return;
       gameplay.setEnabled(value);
@@ -118,6 +122,7 @@
       controller: gameplay.controller,
       update: update,
       setEnabled: setEnabled,
+      applyAreaDamage: applyAreaDamage,
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
       dispose: dispose,
