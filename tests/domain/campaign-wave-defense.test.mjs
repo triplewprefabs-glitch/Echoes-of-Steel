@@ -77,9 +77,9 @@ test("wave defense spawns the three allied-ship attacker classes from mixed comp
     baseHealth: 120,
     waves: [{
       units: [
-        { type: "flying-biped-mech", count: 2 },
-        { type: "aerial-mech", count: 1 },
-        { type: "sphere-drone", count: 3 }
+        { type: "flying-biped-mech", count: 2, spawnLane: "upper", targetSector: "bridge", spawnAltitude: 3.5 },
+        { type: "aerial-mech", count: 1, spawnLane: "right", targetSector: "hangar", spawnAltitude: 5 },
+        { type: "sphere-drone", count: 3, spawnLane: "left", targetSector: "core", spawnAltitude: 2 }
       ],
       spawnInterval: 0
     }],
@@ -101,6 +101,14 @@ test("wave defense spawns the three allied-ship attacker classes from mixed comp
   assert.deepEqual(spawned.map(item => item.meta.enemyClass), [
     "flying-biped", "flying-biped", "aerial", "drone", "drone", "drone"
   ]);
+  assert.deepEqual(spawned.map(item => item.meta.spawnLane), [
+    "upper", "upper", "right", "left", "left", "left"
+  ]);
+  assert.deepEqual(spawned.map(item => item.meta.targetSector), [
+    "bridge", "bridge", "hangar", "core", "core", "core"
+  ]);
+  assert.deepEqual(spawned.map(item => item.meta.spawnAltitude), [3.5, 3.5, 5, 2, 2, 2]);
+  assert.ok(spawned.every(item => item.meta.movementMode === "flying"));
   assert.equal(defense.getSnapshot().remainingSpawns, 0);
   spawned.forEach(item => defense.reportEnemyDefeated(item.id));
   assert.equal(defense.getSnapshot().state, "victory");
