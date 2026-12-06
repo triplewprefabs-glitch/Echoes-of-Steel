@@ -1410,25 +1410,3 @@
 
   root.MWCampaignGameplay = Object.freeze({ create: create });
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
-
-
-test("ground campaign enemy probes a lateral 2.5D route when its direct lane is blocked",async()=>{
-  const ctx=await load(),{gameplay,actors}=setup(ctx);
-  const enemy=actors.enemy1.instance;
-  const physics=new FakeMesh("blocked-enemy-physics");
-  physics.position.set(2,1,0);
-  physics.moveWithCollisions=function(v){
-    if(Math.abs(v.x)>0) return; // A wall blocks the direct horizontal lane.
-    this.position.z+=v.z;
-  };
-  enemy.physicsRoot=physics;
-  gameplay.activeRig.physicsRoot.position.set(4,1,0);
-  const behavior=gameplay.createEnemyBehavior("enemy1",{
-    detectionRange:6,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
-  });
-  behavior.update(.1);
-  assert.equal(physics.position.x,2);
-  assert.ok(physics.position.z>0,"the enemy should begin a lateral detour around the obstruction");
-  behavior.dispose();
-  gameplay.dispose();
-});
