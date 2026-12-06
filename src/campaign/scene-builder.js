@@ -342,10 +342,7 @@
         return true;
       }
 
-      function notifySupportLost(supportId) {
-        var lost = supportNodesById[supportId];
-        if (!lost || !lost.active) return;
-        lost.active = false;
+      function evaluateUnsupportedStructures() {
         supportNodes.forEach(function (dependent) {
           if (!dependent.active || dependent.falling || !dependent.supportedBy.length) return;
           var hasRemainingSupport = dependent.supportedBy.some(function (id) {
@@ -356,8 +353,16 @@
         });
       }
 
+      function notifySupportLost(supportId) {
+        var lost = supportNodesById[supportId];
+        if (!lost || !lost.active) return;
+        lost.active = false;
+        evaluateUnsupportedStructures();
+      }
+
       function startStructuralCollapse(node) {
         if (!node || !node.active || node.falling) return;
+        node.active = false;
         node.falling = true;
         node.mesh.metadata = node.mesh.metadata || {};
         node.mesh.metadata.structuralCollapse = true;
@@ -374,12 +379,16 @@
           age: 0,
           lifetime: 15
         });
-        notifySupportLost(node.id);
+        evaluateUnsupportedStructures();
       }
 
       function updateStructuralCollapses(dt) {
+        var deltas = [];
         structuralCollapses.slice().forEach(function (entry) {
           var mesh = entry.node.mesh;
+          var previousX = mesh.position.x;
+          var previousY = mesh.position.y;
+          var previousZ = mesh.position.z;
           entry.age += dt;
           entry.vy -= 9.8 * dt;
           var dx = entry.vx * dt;
@@ -404,8 +413,27 @@
             else mesh.isVisible = false;
             if (typeof mesh.dispose === 'function') mesh.dispose();
             structuralCollapses.splice(structuralCollapses.indexOf(entry), 1);
+            return;
           }
+          deltas.push({
+            id: entry.node.id,
+            mesh: mesh,
+            previousX: previousX,
+            previousY: previousY,
+            previousZ: previousZ,
+            currentX: mesh.position.x,
+            currentY: mesh.position.y,
+            currentZ: mesh.position.z,
+            deltaX: mesh.position.x - previousX,
+            deltaY: mesh.position.y - previousY,
+            deltaZ: mesh.position.z - previousZ,
+            halfWidth: entry.node.halfWidth,
+            halfHeight: entry.node.halfHeight,
+            halfDepth: entry.node.halfDepth,
+            collapsing: true
+          });
         });
+        return deltas;
       }
 
       function targetPosition(target) {
@@ -540,6 +568,9 @@
             id: sceneObjectId,
             mesh: mesh,
             supportedBy: Array.isArray(item.supportedBy) ? item.supportedBy.slice() : [],
+            halfWidth: item.size.width / 2,
+            halfHeight: item.size.height / 2,
+            halfDepth: item.size.depth / 2,
             active: true,
             falling: false
           };
@@ -660,7 +691,7 @@
           var dt = Number(deltaTime);
           if (!Number.isFinite(dt) || dt <= 0) return [];
           dt = Math.min(dt, 0.25);
-          updateStructuralCollapses(dt);
+          var collapseDeltas = updateStructuralCollapses(dt);
           var elevatorDeltas = elevators.filter(function (elevator) { return !elevator.falling; }).map(function (elevator) {
             var previousY = elevator.mesh.position.y;
             var nextY = previousY + elevator.direction * elevator.speed * dt;
@@ -676,9 +707,15 @@
             return {
               id: elevator.id,
               mesh: elevator.mesh,
+              previousX: elevator.mesh.position.x,
               previousY: previousY,
+              previousZ: elevator.mesh.position.z,
+              currentX: elevator.mesh.position.x,
               currentY: nextY,
+              currentZ: elevator.mesh.position.z,
+              deltaX: 0,
               deltaY: nextY - previousY,
+              deltaZ: 0,
               halfWidth: elevator.halfWidth,
               halfDepth: elevator.halfDepth,
               halfHeight: elevator.halfHeight
@@ -724,7 +761,7 @@
               debris.splice(debris.indexOf(entry), 1);
             }
           });
-          return elevatorDeltas;
+          return elevatorDeltas.concat(collapseDeltas);
         },
         get debris() { return debris.map(function (entry) { return entry.mesh; }).concat(structureFragments.map(function (entry) { return entry.mesh; })); },
         get structureFragments() { return structureFragments.map(function (entry) { return entry.mesh; }); },
