@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+async function load() {
+  const context = { Object, Array, Number, Math, TypeError };
+  context.window = context;
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/wave-defense.js", import.meta.url), "utf8"), context);
+  return context.MWCampaignWaveDefense;
+}
+
+test("wave defense spawns configured waves and reports victory after every enemy is defeated", async () => {
+  const api = await load();
+  const spawned = [], events = [];
+  let nextId = 0;
+  const defense = api.create({
+    baseHealth: 100,
+    waves: [{ count: 2, spawnInterval: 0.5 }, { count: 1, spawnInterval: 0 }],
+    spawnEnemy(type, meta) { const id = "enemy-" + (++nextId); spawned.push({ id, type, meta }); return id; },
+    callbacks: {
+      onWaveStart: value => events.push("start-" + value.wave),
+      onWaveComplete: value => events.push("complete-" + value.wave),
+      onVictory: () => events.push("victory")
+    }
+  });
+  assert.equal(defense.start(), true);
+  defense.update(0.01);
+  assert.equal(spawned.length, 1);
+  defense.update(0.5);
+  assert.equal(spawned.length, 2);
+  assert.equal(defense.reportEnemyDefeated("enemy-1"), true);
+  assert.equal(defense.reportEnemyDefeated("enemy-2"), true);
+  assert.equal(defense.getSnapshot().state, "intermission");
+  defense.update(0.01);
+  assert.equal(spawned.length, 3);
+  defense.reportEnemyDefeated("enemy-3");
+  assert.equal(defense.getSnapshot().state, "victory");
+  assert.deepEqual(events, ["start-1", "complete-1", "start-2", "complete-2", "victory"]);
+});
+
+test("base damage removes breaching enemies and defeat occurs when core health reaches zero", async () => {
+  const api = await load();
+  const damageEvents = [];
+  const defense = api.create({
+    baseHealth: 30, waves: [{ count: 2, spawnInterval: 0 }],
+    spawnEnemy(type, meta) { return "breach-" + meta.index; },
+    callbacks: { onBaseDamaged: event => damageEvents.push(event.applied) }
+  });
+  defense.start();
+  defense.update(0.01);
+  assert.deepEqual(damageEvents, []);
+  assert.equal(defense.enemyReachedBase("breach-1", 12).health, 18);
+  const result = defense.enemyReachedBase("breach-2", 25);
+  assert.equal(result.health, 0);
+  assert.equal(defense.getSnapshot().state, "defeat");
+  assert.deepEqual(damageEvents, [12, 18]);
+});
+
+test("wave defense rejects invalid setup and ignores duplicate enemy resolutions", async () => {
+  const api = await load();
+  assert.throws(() => api.create({ waves: [{ count: 1 }], spawnEnemy() {} }), /baseHealth/);
+  const defense = api.create({ baseHealth: 10, waves: [{ count: 1 }], spawnEnemy() { return "one"; } });
+  defense.start();
+  defense.update(0.01);
+  assert.equal(defense.reportEnemyDefeated("one"), true);
+  assert.equal(defense.reportEnemyDefeated("one"), false);
+  defense.dispose();
+  assert.equal(defense.getSnapshot().state, "disposed");
+});
