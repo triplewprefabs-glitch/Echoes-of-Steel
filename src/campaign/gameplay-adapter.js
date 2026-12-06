@@ -966,6 +966,9 @@
         mesh: mesh, x: origin.x, y: origin.y, z: origin.z,
         vx: dir.x * profile.speed, vy: dir.y * profile.speed, vz: 0,
         damage: profile.damage, life: Number(profile.life) || 2.0,
+        explosionRadius: Number(profile.explosionRadius || profile.blastRadius) > 0 ? Number(profile.explosionRadius || profile.blastRadius) : 0,
+        explosionDamage: Number(profile.explosionDamage) > 0 ? Number(profile.explosionDamage) : profile.damage,
+        explosionFalloff: profile.explosionFalloff || 'linear',
         source: 'campaign-player', dispose: function () { if (!projectileDisposed) { projectileDisposed = true; mesh.dispose(); } }
       });
     }
@@ -1001,6 +1004,24 @@
             if (!handled && options.campaignRuntime && typeof options.campaignRuntime.handleProjectileCollision === 'function') {
               var impact = options.campaignRuntime.handleProjectileCollision({ mesh: hit.pickedMesh, damage: p.damage, source: p.source, projectile: p });
               handled = !!(impact && impact.handled);
+            }
+            if (p.explosionRadius > 0 && options.campaignRuntime &&
+                typeof options.campaignRuntime.applyAreaDamage === 'function') {
+              var blastPoint = hit.pickedPoint ||
+                (hit.pickedMesh.getAbsolutePosition && hit.pickedMesh.getAbsolutePosition()) ||
+                hit.pickedMesh.position;
+              if (blastPoint && ['x', 'y', 'z'].every(function (key) { return Number.isFinite(blastPoint[key]); })) {
+                var hitMetadata = hit.pickedMesh.metadata || {};
+                p.areaDamageResults = options.campaignRuntime.applyAreaDamage({
+                  position: { x: blastPoint.x, y: blastPoint.y, z: blastPoint.z },
+                  radius: p.explosionRadius,
+                  damage: p.explosionDamage,
+                  falloff: p.explosionFalloff,
+                  source: p.source + '-blast',
+                  excludeIds: hitMetadata.destructible === true && hitMetadata.sceneObjectId
+                    ? [hitMetadata.sceneObjectId] : []
+                });
+              }
             }
             if (!handled && typeof options.onProjectileHit === 'function') options.onProjectileHit(hit.pickedMesh, p);
             p.dispose();
