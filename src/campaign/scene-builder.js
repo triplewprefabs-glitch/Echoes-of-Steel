@@ -800,6 +800,16 @@
         actors: actors,
         destructibles: destructibles,
         elevators: elevators,
+        getElevatorState: function () {
+          return elevators.map(function (elevator) {
+            return {
+              id: elevator.id, mesh: elevator.mesh, startY: elevator.startY,
+              travelY: elevator.travelY, falling: elevator.falling === true,
+              halfWidth: elevator.halfWidth, halfHeight: elevator.halfHeight,
+              halfDepth: elevator.halfDepth
+            };
+          });
+        },
         applyAreaDamage: function (blast) {
           if (!blast || !blast.position || !['x', 'y', 'z'].every(function (key) {
             return typeof blast.position[key] === 'number' && Number.isFinite(blast.position[key]);
