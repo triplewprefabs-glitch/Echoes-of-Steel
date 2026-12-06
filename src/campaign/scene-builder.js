@@ -171,6 +171,8 @@
         spawn: JSON.parse(JSON.stringify(stage.spawn)),
         exit: JSON.parse(JSON.stringify(stage.exit)),
         dispose: function () {
+          debris.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
+          debris.length = 0;
           meshes.forEach(function (mesh) { mesh.dispose(); });
           container.dispose();
         }
