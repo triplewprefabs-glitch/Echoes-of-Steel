@@ -903,6 +903,7 @@ test("campaign enemies ride moving elevators using the platform displacement",as
   enemy.physicsRoot=new FakeMesh("enemy-physics");
   enemy.physicsRoot.position.set(2,1.1,0);
   enemy.grounded=true;
+  gameplay.setEnabled(true);
   gameplay.update(.1);
   assert.ok(Math.abs(enemy.physicsRoot.position.y-1.2)<1e-9);
   assert.equal(enemy.campaignRidingSurfaceId,"enemy-lift");
@@ -925,6 +926,7 @@ test("enemies with jump speed escape a collapsing campaign platform once",async(
   gameplay.createEnemyBehavior("enemy1",{
     detectionRange:6,attackRange:1,attackCooldown:.5,damage:10,chaseSpeed:2
   });
+  gameplay.setEnabled(true);
   gameplay.update(.1);
   assert.equal(enemy.campaignSurfaceEscaping,true);
   assert.ok(enemy.velocityY>0,"collapse should trigger the configured escape impulse");
