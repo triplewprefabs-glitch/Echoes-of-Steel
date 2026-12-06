@@ -477,8 +477,9 @@
             throw new TypeError('area damage falloff must be linear or constant');
           }
           var results = [];
+          var excluded = Array.isArray(blast.excludeIds) ? blast.excludeIds : [];
           areaDamageTargets.forEach(function (target) {
-            if (target.destructible.destroyed) return;
+            if (target.destructible.destroyed || excluded.indexOf(target.id) >= 0) return;
             var position = typeof target.mesh.getAbsolutePosition === 'function'
               ? target.mesh.getAbsolutePosition()
               : target.mesh.position;
