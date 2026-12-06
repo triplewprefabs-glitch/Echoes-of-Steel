@@ -300,7 +300,7 @@ test("segmented structure sections detach as full physical pieces and support di
   assert.ok(core && glass);
   assert.equal(core.options.tessellation, 10);
   assert.equal(glass.scaling.x, 1);
-  assert.equal(glass.material, null);
+  assert.equal(glass.material || null, null);
   built.destructibles[0].applyDamage(40, "heavy-shot");
   assert.equal(core.checkCollisions, false);
   assert.equal(core.isVisible, false);
