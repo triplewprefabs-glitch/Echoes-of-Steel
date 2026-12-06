@@ -943,6 +943,7 @@ test("ground enemy routes toward a reachable elevator when the player is on anot
     update(){return [{id:"lift",mesh:lift,previousX:4,previousY:0,previousZ:0,deltaX:0,deltaY:.1,deltaZ:0,halfWidth:1.5,halfHeight:.2,halfDepth:1.2}];}
   };
   const {gameplay,actors}=setup(await load(),runtime);
+  actors.wreck.instance.root.position.set(100,1,0);
   const enemy=actors.enemy1.instance;
   enemy.physicsRoot=new FakeMesh("enemy-route-physics");
   enemy.physicsRoot.position.set(2,1.1,0);
@@ -970,6 +971,7 @@ test("ground enemy refuses unreachable or collapsing elevators for a different-l
     lift.checkCollisions=true;
     const runtime={getElevatorState(){return [{id:"lift",mesh:lift,startY:0,travelY:liftState.travelY,halfWidth:2,halfHeight:.2,halfDepth:2,falling:liftState.falling}];},update(){return [];}};
     const {gameplay,actors}=setup(await load(),runtime);
+    actors.wreck.instance.root.position.set(100,1,0);
     const enemy=actors.enemy1.instance;
     enemy.physicsRoot=new FakeMesh("enemy-no-route-physics");
     enemy.physicsRoot.position.set(2,1.1,0);
