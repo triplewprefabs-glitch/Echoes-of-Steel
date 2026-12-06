@@ -220,3 +220,19 @@ test("scene builder disposes partially detached structure fragments with the sta
   assert.equal(fragments.every(mesh => mesh.disposed), true);
   assert.equal(built.structureFragments.length, 0);
 });
+
+
+test("partially detached structure fragments bounce and settle on collidable platforms", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const built = Builder.create({ BABYLON, scene: {} }).build(stage());
+  built.destructibles[0].applyDamage(40, "test-shot");
+  const fragment = built.structureFragments[0];
+  assert.equal(fragment.metadata.campaignStructureFragment, true);
+  assert.equal(fragment.position.y > 0.5, true);
+  for (let i = 0; i < 5; i += 1) built.update(0.25);
+  assert.equal(fragment.position.y, 0.5 + fragment.options.height / 2);
+  assert.equal(fragment.disposed, false);
+  assert.equal(fragment.checkCollisions, false);
+  built.dispose();
+});
