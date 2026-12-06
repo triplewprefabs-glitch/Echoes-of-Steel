@@ -326,7 +326,7 @@ test("enemy components can be destroyed independently without killing the whole 
   assert.equal(actors.enemy1.instance.hp,60);
   assert.deepEqual(events.slice(0,3),[["damage","rightArm",4],["damage","rightArm",0],["part-destroyed","rightArm"]]);
   const core=gameplay.damageEnemyPart("enemy1","core",20,"player-shot");
-  assert.equal(core.enemyDestroyed,true);
+  assert.equal(core.destroyed,true);
   assert.equal(actors.enemy1.instance.destroyed,true);
   assert.deepEqual(events[3],["damage","core",0]);
   assert.deepEqual(events[4],["part-destroyed","core"]);
