@@ -1,0 +1,120 @@
+(function (root) {
+  'use strict';
+
+  function create(options) {
+    options = options || {};
+    var waves = Array.isArray(options.waves) ? options.waves : [];
+    if (!waves.length) throw new TypeError('wave defense requires at least one wave');
+    var baseHealth = Number(options.baseHealth);
+    if (!Number.isFinite(baseHealth) || baseHealth <= 0) throw new TypeError('baseHealth must be positive');
+    var spawnEnemy = options.spawnEnemy;
+    if (typeof spawnEnemy !== 'function') throw new TypeError('spawnEnemy callback is required');
+    var callbacks = options.callbacks || {};
+    var health = baseHealth;
+    var waveIndex = -1;
+    var remainingSpawns = 0;
+    var spawnTimer = 0;
+    var intermissionTimer = 0;
+    var alive = [];
+    var state = 'ready';
+    var disposed = false;
+    var totalDefeated = 0;
+
+    function notify(name, payload) {
+      if (typeof callbacks[name] === 'function') callbacks[name](payload);
+    }
+    function snapshot() {
+      return Object.freeze({
+        state: state, wave: Math.max(0, waveIndex + 1), totalWaves: waves.length,
+        baseHealth: health, maxBaseHealth: baseHealth, alive: alive.length,
+        remainingSpawns: remainingSpawns, defeated: totalDefeated
+      });
+    }
+    function finishWave() {
+      notify('onWaveComplete', snapshot());
+      if (waveIndex >= waves.length - 1) {
+        state = 'victory';
+        notify('onVictory', snapshot());
+      } else {
+        state = 'intermission';
+        intermissionTimer = Math.max(0, Number(waves[waveIndex].intermission) || 0);
+      }
+    }
+    function beginWave(index) {
+      waveIndex = index;
+      var wave = waves[index] || {};
+      remainingSpawns = Math.max(0, Math.floor(Number(wave.count) || 0));
+      spawnTimer = 0;
+      state = 'active';
+      notify('onWaveStart', snapshot());
+      if (!remainingSpawns && !alive.length) finishWave();
+    }
+    function start() {
+      if (disposed || state !== 'ready') return false;
+      beginWave(0);
+      return true;
+    }
+    function reportEnemyDefeated(id) {
+      if (disposed || state !== 'active') return false;
+      var index = alive.indexOf(id);
+      if (index < 0) return false;
+      alive.splice(index, 1);
+      totalDefeated++;
+      notify('onEnemyDefeated', { id: id, snapshot: snapshot() });
+      if (!remainingSpawns && !alive.length) finishWave();
+      return true;
+    }
+    function enemyReachedBase(id, damage) {
+      if (disposed || state !== 'active') return { handled: false };
+      var index = alive.indexOf(id);
+      if (index < 0) return { handled: false };
+      alive.splice(index, 1);
+      var applied = Math.min(health, Math.max(0, Number(damage) || 0));
+      health = Math.max(0, health - applied);
+      notify('onBaseDamaged', { id: id, applied: applied, health: health, maxHealth: baseHealth });
+      if (health <= 0) {
+        state = 'defeat';
+        notify('onDefeat', snapshot());
+      } else if (!remainingSpawns && !alive.length) finishWave();
+      return { handled: true, applied: applied, health: health };
+    }
+    function update(deltaTime) {
+      if (disposed || !Number.isFinite(deltaTime) || deltaTime <= 0) return snapshot();
+      var dt = Math.min(1, deltaTime);
+      if (state === 'intermission') {
+        intermissionTimer -= dt;
+        if (intermissionTimer <= 0) beginWave(waveIndex + 1);
+      }
+      if (state === 'active') {
+        var wave = waves[waveIndex] || {};
+        var interval = Math.max(0, Number(wave.spawnInterval) || 0);
+        spawnTimer -= dt;
+        while (remainingSpawns > 0 && spawnTimer <= 0) {
+          var enemyId = spawnEnemy(wave.enemyType || 'default', {
+            wave: waveIndex + 1, index: (Number(wave.count) || 0) - remainingSpawns + 1
+          });
+          if (enemyId == null) break;
+          alive.push(enemyId);
+          remainingSpawns--;
+          spawnTimer += interval;
+          if (interval <= 0) spawnTimer = 0;
+        }
+        if (!remainingSpawns && !alive.length && state === 'active') finishWave();
+      }
+      return snapshot();
+    }
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      state = 'disposed';
+      alive.length = 0;
+    }
+    return Object.freeze({
+      start: start, update: update, reportEnemyDefeated: reportEnemyDefeated,
+      enemyReachedBase: enemyReachedBase, dispose: dispose,
+      getSnapshot: snapshot
+    });
+  }
+
+  root.MWCampaignWaveDefense = Object.freeze({ create: create });
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
