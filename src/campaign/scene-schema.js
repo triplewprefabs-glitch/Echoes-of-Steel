@@ -47,6 +47,29 @@
         throw new TypeError(label + '.destructible.maxHealth must be a positive number');
       }
     }
+    if (item.segments != null) {
+      if (item.kind !== 'structure') throw new TypeError(label + '.segments are only valid for structure geometry');
+      if (!item.collidable) throw new TypeError(label + ' segmented structure must be collidable');
+      if (item.destructible != null) throw new TypeError(label + ' segmented structure uses per-segment destructible health');
+      if (!Array.isArray(item.segments) || item.segments.length === 0) throw new TypeError(label + '.segments must be a non-empty array');
+      var segmentIds = new Set();
+      item.segments.forEach(function (segment, segmentIndex) {
+        var segmentLabel = label + '.segments[' + segmentIndex + ']';
+        if (!segment || typeof segment !== 'object') throw new TypeError(segmentLabel + ' must be an object');
+        requireText(segment.id, segmentLabel + '.id');
+        if (segmentIds.has(segment.id)) throw new TypeError('duplicate structure segment id: ' + segment.id);
+        segmentIds.add(segment.id);
+        validateTransform(segment.offset, segmentLabel + '.offset');
+        if (!segment.size || !['width', 'height', 'depth'].every(function (key) {
+          return isFiniteNumber(segment.size[key]) && segment.size[key] > 0;
+        })) throw new TypeError(segmentLabel + '.size must contain positive width, height and depth');
+        if (!segment.destructible || typeof segment.destructible !== 'object' ||
+            !isFiniteNumber(segment.destructible.maxHealth) || segment.destructible.maxHealth <= 0) {
+          throw new TypeError(segmentLabel + '.destructible.maxHealth must be a positive number');
+        }
+        if (segment.materialId != null) requireText(segment.materialId, segmentLabel + '.materialId');
+      });
+    }
     if (item.kind === 'elevator') {
       if (!item.collidable) throw new TypeError(label + ' elevator must be collidable');
       if (!item.elevator || typeof item.elevator !== 'object' ||
@@ -101,6 +124,13 @@
       validateGeometry(item, index);
       if (ids.has(item.id)) throw new TypeError('duplicate scene object id: ' + item.id);
       ids.add(item.id);
+    });
+    stage.geometry.forEach(function (item) {
+      if (Array.isArray(item.segments)) item.segments.forEach(function (segment) {
+        var segmentSceneId = item.id + '--' + segment.id;
+        if (ids.has(segmentSceneId)) throw new TypeError('duplicate scene object id: ' + segmentSceneId);
+        ids.add(segmentSceneId);
+      });
     });
     stage.actors.forEach(function (item, index) {
       validateActor(item, index);
