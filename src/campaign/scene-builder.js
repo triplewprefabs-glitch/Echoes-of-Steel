@@ -21,6 +21,8 @@
       var debris = [];
       var impactPuffs = [];
       var impactMaterials = Object.create(null);
+      var damageCracks = [];
+      var damageMaterials = Object.create(null);
       var debrisSequence = 0;
       var impactSequence = 0;
       var maxImpactPuffs = Number.isInteger(options.maxImpactPuffs) && options.maxImpactPuffs > 0 ? options.maxImpactPuffs : 36;
@@ -42,6 +44,61 @@
         material.alpha = 0.5;
         impactMaterials[key] = material;
         return material;
+      }
+
+      function resolveDamageMaterial(item) {
+        var key = String(item.materialId || item.kind || 'default').toLowerCase();
+        if (damageMaterials[key]) return damageMaterials[key];
+        var material = BABYLON.StandardMaterial
+          ? new BABYLON.StandardMaterial('campaign-damage-cracks-' + key.replace(/[^a-z0-9_-]/g, '-'), scene)
+          : { name: 'campaign-damage-cracks-' + key };
+        if (BABYLON.Color3) {
+          material.diffuseColor = new BABYLON.Color3(0.055, 0.045, 0.04);
+          material.emissiveColor = new BABYLON.Color3(0.018, 0.014, 0.012);
+        }
+        material.alpha = 0.96;
+        damageMaterials[key] = material;
+        return material;
+      }
+
+      function spawnStructureDamageVisual(event, item, sourceMesh, state) {
+        var ratio = event.maxHealth > 0 ? event.health / event.maxHealth : 0;
+        var targetLevel = ratio <= 1 / 3 ? 2 : ratio <= 2 / 3 ? 1 : 0;
+        if (targetLevel <= state.level) return;
+        var material = resolveDamageMaterial(item);
+        var patterns = [
+          [[-0.13, 0.24, -0.035, 0.055], [-0.035, 0.055, 0.075, -0.045], [0.075, -0.045, 0.16, -0.23]],
+          [[0.19, 0.2, 0.105, 0.035], [0.105, 0.035, 0.17, -0.085], [0.17, -0.085, 0.25, -0.22]]
+        ];
+        for (var level = state.level; level < targetLevel; level += 1) {
+          patterns[level].forEach(function (segment, index) {
+            var x1 = segment[0] * item.size.width;
+            var y1 = segment[1] * item.size.height;
+            var x2 = segment[2] * item.size.width;
+            var y2 = segment[3] * item.size.height;
+            var dx = x2 - x1;
+            var dy = y2 - y1;
+            var length = Math.sqrt(dx * dx + dy * dy);
+            var crack = BABYLON.MeshBuilder.CreateBox(
+              'campaign-damage-crack-' + item.id + '-' + (level + 1) + '-' + index,
+              { width: Math.max(0.08, length), height: Math.max(0.018, item.size.height * 0.008), depth: 0.018 },
+              scene
+            );
+            crack.parent = sourceMesh;
+            crack.position.x = (x1 + x2) / 2;
+            crack.position.y = (y1 + y2) / 2;
+            crack.position.z = -(item.size.depth / 2 + 0.012);
+            crack.rotation = crack.rotation || { x: 0, y: 0, z: 0 };
+            crack.rotation.z = Math.atan2(dy, dx);
+            crack.material = material;
+            crack.checkCollisions = false;
+            crack.isPickable = false;
+            crack.metadata = { campaignDamageCrack: true, stage: level + 1, structureId: item.id };
+            damageCracks.push(crack);
+            state.cracks.push(crack);
+          });
+        }
+        state.level = targetLevel;
       }
 
       function spawnStructureImpact(event, item) {
@@ -141,11 +198,16 @@
           }
           if (item.destructible) {
             mesh.metadata.destructible = true;
+            var damageVisualState = { level: 0, cracks: [] };
             var destructible = root.MWCampaignDestruction.create({
               id: item.id,
               maxHealth: item.destructible.maxHealth,
               mesh: mesh,
-              onDamage: function (event) { spawnStructureImpact(event, item); if (typeof options.onStructureImpact === 'function') options.onStructureImpact(event); },
+              onDamage: function (event) {
+                spawnStructureDamageVisual(event, item, mesh, damageVisualState);
+                spawnStructureImpact(event, item);
+                if (typeof options.onStructureImpact === 'function') options.onStructureImpact(event);
+              },
               onDestroyed: function (event) {
                 spawnStructureDebris(mesh, item);
                 if (typeof options.onStructureDestroyed === 'function') options.onStructureDestroyed(event);
@@ -231,6 +293,7 @@
         },
         get debris() { return debris.map(function (entry) { return entry.mesh; }); },
         get impactPuffs() { return impactPuffs.map(function (entry) { return entry.mesh; }); },
+        get damageCracks() { return damageCracks.slice(); },
         spawn: JSON.parse(JSON.stringify(stage.spawn)),
         exit: JSON.parse(JSON.stringify(stage.exit)),
         dispose: function () {
@@ -238,6 +301,9 @@
           debris.length = 0;
           impactPuffs.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
           impactPuffs.length = 0;
+          damageCracks.forEach(function (crack) { if (crack && typeof crack.dispose === 'function') crack.dispose(); });
+          damageCracks.length = 0;
+          Object.keys(damageMaterials).forEach(function (key) { if (damageMaterials[key] && typeof damageMaterials[key].dispose === 'function') damageMaterials[key].dispose(); });
           Object.keys(impactMaterials).forEach(function (key) { if (impactMaterials[key] && typeof impactMaterials[key].dispose === 'function') impactMaterials[key].dispose(); });
           meshes.forEach(function (mesh) { mesh.dispose(); });
           container.dispose();
