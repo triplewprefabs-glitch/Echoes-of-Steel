@@ -427,9 +427,9 @@ test("campaign mech is carried in three axes by a collapsing platform",async()=>
   const ctx=await load();
   const campaignRuntime={update(){return [{
     id:"falling-platform",
-    mesh:{position:{x:0.3,y:4.34,z:0.2}},
-    previousX:0,previousY:4.5,previousZ:0,
-    currentX:0.3,currentY:4.34,currentZ:0.2,
+    mesh:{position:{x:0.3,y:-0.16,z:0.2}},
+    previousX:0,previousY:0,previousZ:0,
+    currentX:0.3,currentY:-0.16,currentZ:0.2,
     deltaX:0.3,deltaY:-0.16,deltaZ:0.2,
     halfWidth:3,halfDepth:2,halfHeight:0.2,collapsing:true
   }]}};
@@ -439,6 +439,7 @@ test("campaign mech is carried in three axes by a collapsing platform",async()=>
   rig.physicsRoot.position.set(0,1.12,0);
   rig.grounded=true;
   rig.velocityY=0;
+  rig.gravity=0;
   gameplay.update(0.016);
   assert.equal(rig.physicsRoot.position.x,0.3);
   assert.equal(rig.physicsRoot.position.y,0.96);
