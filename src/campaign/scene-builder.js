@@ -253,9 +253,12 @@
             if (oldest.mesh && typeof oldest.mesh.dispose === 'function') oldest.mesh.dispose();
           }
           var seed = ++debrisSequence;
-          var sx = Math.max(0.12, Math.min(item.size.width * 0.32, 0.55));
-          var sy = Math.max(0.12, Math.min(item.size.height * 0.32, 0.55));
-          var sz = Math.max(0.12, Math.min(item.size.depth * 0.32, 0.55));
+          var lightShard = i % 2 === 0;
+          var shardScale = lightShard ? 0.18 : 0.32;
+          var shardLimit = lightShard ? 0.32 : 0.55;
+          var sx = Math.max(0.12, Math.min(item.size.width * shardScale, shardLimit));
+          var sy = Math.max(0.12, Math.min(item.size.height * shardScale, shardLimit));
+          var sz = Math.max(0.12, Math.min(item.size.depth * shardScale, shardLimit));
           var shard = BABYLON.MeshBuilder.CreateBox('campaign-debris-' + item.id + '-' + seed, { width: sx, height: sy, depth: sz }, scene);
           shard.parent = container;
           shard.position.x = sourceMesh.position.x + (Math.random() - 0.5) * item.size.width * 0.7;
