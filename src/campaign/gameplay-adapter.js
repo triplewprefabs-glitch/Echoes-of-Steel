@@ -322,6 +322,54 @@
       return activeRig || pilot;
     }
 
+    function damageEnemy(actorId, amount, source, hitPosition) {
+      var record = actorFactory.getActor(actorId);
+      if (!record || record.kind !== 'enemy' || !record.instance) {
+        return { handled: false, ignored: true, reason: 'unknown-enemy', actorId: actorId };
+      }
+      var enemy = record.instance;
+      var definition = record.enemyDefinition || enemy.campaignEnemyDefinition || {};
+      var stats = definition.stats || {};
+      var maxHp = Number(enemy.maxHp) > 0 ? Number(enemy.maxHp) : Number(stats.maxHp);
+      if (!Number.isFinite(maxHp) || maxHp <= 0) {
+        return { handled: false, ignored: true, reason: 'enemy-health-unconfigured', actorId: actorId };
+      }
+      if (!Number.isFinite(Number(enemy.hp))) enemy.hp = maxHp;
+      enemy.maxHp = maxHp;
+      if (record.descriptor.destroyed === true || enemy.destroyed === true || !(enemy.hp > 0)) {
+        return { handled: true, ignored: true, destroyed: true, health: 0, actorId: actorId };
+      }
+      var damage = Number(amount);
+      if (!Number.isFinite(damage) || damage <= 0) {
+        return { handled: true, ignored: true, reason: 'invalid-damage', health: enemy.hp, actorId: actorId };
+      }
+      var before = enemy.hp;
+      var health = Math.max(0, before - damage);
+      enemy.hp = health;
+      record.descriptor.hp = health;
+      record.descriptor.maxHp = maxHp;
+      var event = {
+        actorId: actorId, actor: enemy, damage: before - health, health: health,
+        maxHp: maxHp, source: source || null,
+        hitPosition: hitPosition && Number.isFinite(hitPosition.x) && Number.isFinite(hitPosition.y)
+          ? { x: hitPosition.x, y: hitPosition.y, z: Number(hitPosition.z) || 0 } : null
+      };
+      var visualCallbacks = enemy.campaignDamageCallbacks || enemy.campaignVisualCallbacks || {};
+      if (typeof visualCallbacks.onDamage === 'function') visualCallbacks.onDamage(event);
+      if (typeof options.onEnemyDamaged === 'function') options.onEnemyDamaged(event);
+      var destroyed = health <= 0;
+      if (destroyed) {
+        enemy.destroyed = true;
+        record.descriptor.destroyed = true;
+        if (enemy.physicsRoot && typeof enemy.physicsRoot.setEnabled === 'function') enemy.physicsRoot.setEnabled(false);
+        if (enemy.campaignPhysicsRoot && enemy.campaignPhysicsRoot !== enemy.physicsRoot &&
+            typeof enemy.campaignPhysicsRoot.setEnabled === 'function') enemy.campaignPhysicsRoot.setEnabled(false);
+        if (typeof visualCallbacks.onDeath === 'function') visualCallbacks.onDeath(event);
+        if (typeof options.onEnemyDestroyed === 'function') options.onEnemyDestroyed(event);
+      }
+      return { handled: true, ignored: false, actorId: actorId, applied: before - health, health: health, maxHp: maxHp, destroyed: destroyed };
+    }
+
     function damagePlayer(amount, source) {
       var rig = getPlayerRig();
       var damage = Number(amount);
@@ -781,6 +829,10 @@
             } else if (hitMeta.campaignActorId && hitMeta.campaignKind === 'neutral-mech') {
               var actorDamage = damageActor(hitMeta.campaignActorId, p.damage, p.source);
               handled = !!actorDamage.handled;
+            } else if (hitMeta.campaignActorId && hitMeta.campaignKind === 'enemy') {
+              var enemyDamage = damageEnemy(hitMeta.campaignActorId, p.damage, p.source,
+                hit.pickedPoint || (hit.pickedMesh && hit.pickedMesh.getAbsolutePosition && hit.pickedMesh.getAbsolutePosition()));
+              handled = !!enemyDamage.handled;
             }
             if (!handled && options.campaignRuntime && typeof options.campaignRuntime.handleProjectileCollision === 'function') {
               var impact = options.campaignRuntime.handleProjectileCollision({ mesh: hit.pickedMesh, damage: p.damage, source: p.source, projectile: p });
@@ -1008,6 +1060,7 @@
       setEnabled: setEnabled,
       saveForNextStage: function () { return controller.saveForNextStage(); },
       damageActor: damageActor,
+      damageEnemy: damageEnemy,
       damagePlayer: damagePlayer,
       findNearestAbandonedMech: findNearestAbandonedMech,
       findNearestEnemyTarget: findNearestEnemyTarget,
