@@ -503,11 +503,11 @@
               }
             },
             onDestroyed: function (event) {
-              enqueueChainReaction(areaTarget);
               spawnStructureDebris(mesh, item);
               if (typeof options.onStructureDestroyed === 'function') {
                 options.onStructureDestroyed(Object.assign({}, event, { structureId: structureId || item.id, segmentId: segmentId || null }));
               }
+              enqueueChainReaction(areaTarget);
             }
           });
           areaTarget.destructible = destructible;
