@@ -334,6 +334,34 @@ test("enemy components can be destroyed independently without killing the whole 
   assert.deepEqual(events[5],["death",0]);
   gameplay.dispose();
 });
+test("destroyed enemy parts detach, fall, and are removed after their lifetime",async()=>{
+  const ctx=await load();
+  const detachedEvents=[];
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    const enemy=records.enemy1.instance;
+    const arm=new FakeMesh("detached-arm");
+    arm.parent=enemy.root;
+    arm.position.set(.25,1,0);
+    enemy.campaignParts={rightArm:{hp:1,maxHp:1,mesh:arm}};
+    enemy.campaignDamageCallbacks={onPartDetached:part=>detachedEvents.push(part)};
+  });
+  const arm=actors.enemy1.instance.campaignParts.rightArm.mesh;
+  const result=gameplay.damageEnemyPart("enemy1","rightArm",1,"player-shot");
+  assert.equal(result.destroyed,true);
+  assert.equal(arm.parent,null);
+  assert.equal(arm.isEnabled(),true);
+  assert.equal(detachedEvents.length,1);
+  assert.equal(gameplay.getDetachedParts().length,1);
+  const startX=arm.position.x;
+  gameplay.setEnabled(true);
+  gameplay.update(.25);
+  assert.notEqual(arm.position.x,startX);
+  for(let i=0;i<23;i++) gameplay.update(.25);
+  assert.equal(gameplay.getDetachedParts().length,0);
+  assert.equal(arm.isDisposed(),true);
+  gameplay.dispose();
+});
+
 test("campaign elevator carries a grounded mech upward",async()=>{
   const ctx=await load();
   const campaignRuntime={update(){return [{
