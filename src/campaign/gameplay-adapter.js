@@ -1195,6 +1195,53 @@
       });
     }
 
+    var debrisEnemyContacts = Object.create(null);
+
+    function collideDebrisWithEnemies() {
+      if (!options.campaignRuntime || typeof options.campaignRuntime.getDebrisState !== 'function' ||
+          typeof actorFactory.getActors !== 'function') return;
+      var pieces = options.campaignRuntime.getDebrisState();
+      var enemies = actorFactory.getActors().filter(function (actor) {
+        return actor && actor.campaignKind === 'enemy' && actor.destroyed !== true && actor.hp !== 0;
+      });
+      var activeContacts = Object.create(null);
+      pieces.forEach(function (piece) {
+        if (!piece || !piece.mesh || piece.health <= 0) return;
+        var speed = Math.hypot(piece.vx || 0, piece.vy || 0, piece.vz || 0);
+        if (speed < 1.8) return;
+        var p = piece.mesh.position;
+        enemies.forEach(function (enemy) {
+          var physics = ensureEnemyPhysics(enemy);
+          if (!physics || !physics.position || !physics.ellipsoid || !physics.isEnabled()) return;
+          var e = physics.position;
+          var half = physics.ellipsoid;
+          var overlaps = Math.abs(p.x - e.x) <= piece.halfWidth + half.x &&
+            Math.abs(p.y - e.y) <= piece.halfHeight + half.y &&
+            Math.abs(p.z - e.z) <= piece.halfDepth + half.z;
+          var key = piece.id + ':' + enemy.campaignActorId;
+          if (!overlaps) return;
+          activeContacts[key] = true;
+          if (debrisEnemyContacts[key]) return;
+          debrisEnemyContacts[key] = true;
+          var impactDamage = Math.max(1, Math.min(18, Math.round((speed - 1.2) * 2.2)));
+          damageEnemy(enemy.campaignActorId, impactDamage, 'campaign-debris:' + piece.id, {
+            x: p.x, y: p.y, z: p.z
+          });
+          var horizontal = Math.hypot(piece.vx || 0, piece.vz || 0);
+          if (horizontal > 0.1 && typeof physics.moveWithCollisions === 'function') {
+            var impulse = Math.min(0.42, horizontal * 0.035);
+            physics.moveWithCollisions(new B.Vector3(
+              (piece.vx / horizontal) * impulse, Math.min(0.12, Math.abs(piece.vy || 0) * 0.012),
+              (piece.vz / horizontal) * impulse
+            ));
+          }
+        });
+      });
+      Object.keys(debrisEnemyContacts).forEach(function (key) {
+        if (!activeContacts[key]) delete debrisEnemyContacts[key];
+      });
+    }
+
     function update(dt) {
       if (!enabled || disposed) return;
       var elevatorDeltas = options.campaignRuntime && typeof options.campaignRuntime.update === 'function'
@@ -1218,6 +1265,7 @@
       }
       controller.step(dt);
       updateProjectiles(dt);
+      collideDebrisWithEnemies();
       updateDetachedParts(dt);
       enemyBehaviors.forEach(function (behavior) { behavior.update(dt); });
       if (activeRig && options.camera && typeof options.camera.setTarget === 'function') {
