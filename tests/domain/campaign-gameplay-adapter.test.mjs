@@ -81,6 +81,21 @@ test("campaign gameplay creates a separate player rig and moves it from campaign
   assert.equal(gameplay.controller.activeRig.hp,100);
   gameplay.dispose();
 });
+test("player mech damage is forwarded to its visual damage and death callbacks",async()=>{
+  const ctx=await load(),{gameplay}=setup(ctx);
+  const rig=gameplay.activeRig;
+  const damageStages=[];
+  const deathStages=[];
+  rig.visualHandle.campaignDamageCallbacks={
+    onDamage(event){damageStages.push(event.stage);},
+    onDeath(event){deathStages.push(event.stage);}
+  };
+  for(const amount of [25,25,20,15,15]) gameplay.damagePlayer(amount,"enemy-projectile");
+  assert.deepEqual(damageStages,["damaged","heavy","severe","critical","destroyed"]);
+  assert.deepEqual(deathStages,["destroyed"]);
+  assert.equal(gameplay.pilot.hp,100,"pilot is not damaged when the mech itself is hit");
+  gameplay.dispose();
+});
 test("a mech at critical health cannot fire either arm weapon",async()=>{
   const ctx=await load(),{gameplay}=setup(ctx);
   const rig=gameplay.activeRig;
@@ -166,7 +181,7 @@ test("abandoned mechs receive independent damage and become unavailable when des
   assert.equal(last.destroyed,true);
   assert.equal(last.health,0);
   assert.equal(last.stage,"destroyed");
-  assert.deepEqual(visualEvents.map(event=>event.stage),["damaged","heavy","severe","critical","destroyed"]);
+  assert.deepEqual(visualEvents.map(event=>event.stage),["damaged","heavy","severe","critical","destroyed","destroyed"],"lethal damage emits both the final damage visual and the death visual");
   assert.equal(record.descriptor.destroyed,true);
   assert.equal(record.descriptor.pilotable,false);
   assert.equal(record.instance.physicsRoot.isEnabled(),false);
