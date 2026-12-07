@@ -1021,3 +1021,36 @@ test("campaign enemy part meshes are registered as individual projectile hit tar
   assert.equal(gameplay.getDetachedParts().length, 1);
   gameplay.dispose();
 });
+
+
+test("enemy AI falls back to melee after its explicitly linked weapon component is destroyed", async () => {
+  const ctx = await load();
+  const { gameplay, actors } = setup(ctx);
+  gameplay.controller.exitMech();
+  gameplay.pilot.physicsRoot.position.set(2, 1, 0);
+  const enemy = actors.enemy1;
+  enemy.enemyDefinition = {
+    weapons: { right: { speed: 10, damage: 25, cooldown: 0.2 } }
+  };
+  enemy.instance.campaignEnemyDefinition = enemy.enemyDefinition;
+  enemy.instance.campaignWeaponCallbacks = {
+    getMuzzlePosition() { return { x: 1, y: 1, z: 0 }; }
+  };
+  enemy.instance.campaignParts = {
+    rightWeapon: { weaponSide: "right", hp: 5, maxHp: 5 }
+  };
+  const combat = enemy.instance.campaignCombat;
+  assert.equal(combat.isWeaponAvailable("right"), true);
+  const lost = gameplay.damageEnemyPart("enemy1", "rightWeapon", 5, "campaign-player");
+  assert.equal(lost.destroyed, true);
+  assert.equal(combat.isWeaponAvailable("right"), false);
+  const behavior = gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 6, attackRange: 3, attackCooldown: 0.1,
+    damage: 8, chaseSpeed: 2, weaponSide: "right"
+  }, { moveToward() {} });
+  const before = gameplay.pilot.hp;
+  behavior.update(0.1);
+  assert.equal(gameplay.pilot.hp, before - 8);
+  behavior.dispose();
+  gameplay.dispose();
+});
