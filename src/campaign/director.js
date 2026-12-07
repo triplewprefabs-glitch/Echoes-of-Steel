@@ -91,6 +91,15 @@
       old.dispose();
 
       var progress = progression.getSnapshot();
+      if (typeof options.onStageCompleted === 'function') {
+        options.onStageCompleted(registry.get(completedId), snapshot(), {
+          completedStageId: completedId,
+          completedCount: progress.completed.length,
+          totalStages: progress.stages.length,
+          nextStageId: progress.currentStageId,
+          campaignComplete: progress.complete === true
+        });
+      }
       if (progress.currentStageId) {
         var next = createStageSession(progress.currentStageId);
         session = next;
