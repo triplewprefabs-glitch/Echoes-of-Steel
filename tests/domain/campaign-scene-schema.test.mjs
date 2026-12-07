@@ -287,3 +287,68 @@ test("campaign scene schema validates destroy, eliminate and defend objective ta
   stage.objectives[3].targetId = "missing-base";
   assert.throws(() => schema.validateStage(stage), /defend objective targetId must reference a collidable geometry or an actor/);
 });
+
+
+test("campaign scene schema validates declarative ship defense sectors, spawn lanes and mixed attacker waves", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry.push(
+    { id: "ship-core", kind: "structure", position: { x: 60, y: 2, z: 0 }, size: { width: 8, height: 3, depth: 5 }, collidable: true },
+    { id: "ship-bridge", kind: "structure", position: { x: 72, y: 4, z: 0 }, size: { width: 5, height: 4, depth: 5 }, collidable: true },
+    { id: "ship-hangar", kind: "structure", position: { x: 84, y: 2, z: 0 }, size: { width: 10, height: 3, depth: 5 }, collidable: true }
+  );
+  stage.objectives = [{ id: "defend-ship", type: "defend", targetId: "ship-core", description: "Defender a nave aliada" }];
+  stage.waveDefense = {
+    targetId: "ship-core",
+    baseHealth: 500,
+    sectors: [
+      { id: "bridge", targetId: "ship-bridge" },
+      { id: "hangar", targetId: "ship-hangar" }
+    ],
+    spawnPoints: [
+      { id: "upper", lane: "upper" },
+      { id: "left", lane: "left" },
+      { id: "right", lane: "right" }
+    ],
+    waves: [{
+      spawnInterval: 1.2,
+      units: [
+        { type: "flying-biped-mech", count: 2, spawnLane: "upper", targetSector: "bridge" },
+        { type: "aerial-mech", count: 1, spawnLane: "right", targetSector: "hangar" },
+        { type: "sphere-drone", count: 4, spawnLane: "left", targetSector: "bridge" }
+      ]
+    }]
+  };
+  assert.equal(schema.validateStage(stage), true);
+  const created = schema.createStage(stage);
+  assert.equal(created.waveDefense.targetId, "ship-core");
+  assert.equal(created.waveDefense.waves[0].units.length, 3);
+
+  stage.waveDefense.waves[0].units[0].spawnLane = "unmapped";
+  assert.throws(() => schema.validateStage(stage), /spawnLane must reference a configured spawn point/);
+  stage.waveDefense.waves[0].units[0].spawnLane = "upper";
+  stage.waveDefense.waves[0].units[0].targetSector = "unknown-sector";
+  assert.throws(() => schema.validateStage(stage), /targetSector must reference a configured defense sector/);
+  stage.waveDefense.waves[0].units[0].targetSector = "bridge";
+  stage.waveDefense.sectors[0].targetId = "not-a-ship-part";
+  assert.throws(() => schema.validateStage(stage), /sector targetId must reference collidable geometry or an actor/);
+});
+
+test("campaign scene schema requires ship defense core to match its defend objective", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry.push({
+    id: "ship-core", kind: "structure",
+    position: { x: 60, y: 2, z: 0 }, size: { width: 8, height: 3, depth: 5 }, collidable: true
+  });
+  stage.objectives = [{ id: "defend-ship", type: "defend", targetId: "ship-core", description: "Defender a nave" }];
+  stage.waveDefense = {
+    targetId: "floor-main", baseHealth: 200,
+    sectors: [{ id: "core", targetId: "ship-core" }],
+    spawnPoints: [{ id: "front", lane: "front" }],
+    waves: [{ units: [{ type: "sphere-drone", count: 1, spawnLane: "front", targetSector: "core" }] }]
+  };
+  assert.throws(() => schema.validateStage(stage), /must match a defend objective/);
+  stage.waveDefense.targetId = "ship-core";
+  assert.equal(schema.validateStage(stage), true);
+});
