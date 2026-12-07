@@ -1180,6 +1180,41 @@ test("on-foot pilot uses an articulated gait while walking and running", async (
   gameplay.dispose();
 });
 
+test("on-foot pilot turns toward movement and recoils only when a weapon fires", async () => {
+  const ctx = await load();
+  const { gameplay } = setup(ctx, {});
+  gameplay.controller.exitMech();
+  const pilot = gameplay.pilot;
+  pilot.ejectionState = "none";
+  pilot.isAirborne = false;
+  pilot.grounded = true;
+  pilot.velocityY = 0;
+  pilot.gravity = 0;
+  pilot.pilotVisual.landingTime = null;
+  pilot.projectileProfiles = {
+    right: { speed: 12, damage: 5, cooldown: 0.5 },
+    left: { speed: 12, damage: 5, cooldown: 0.5 }
+  };
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown", { code: "ArrowLeft", preventDefault() {} });
+  gameplay.update(0.1);
+  assert.equal(pilot.facing, -1);
+  assert.ok(pilot.pilotVisual.group.rotation.y > 0,
+    "the pilot visual smoothly turns around when movement changes direction");
+  ctx.dispatch("keyup", { code: "ArrowLeft", preventDefault() {} });
+  ctx.dispatch("keydown", { code: "KeyJ", preventDefault() {} });
+  gameplay.update(0.02);
+  assert.ok(pilot.pilotVisual.recoilRight > 0,
+    "a successful right-weapon shot starts a short recoil animation");
+  const recoilPose = pilot.pilotVisual.armR.rotation.z;
+  gameplay.update(0.04);
+  assert.notEqual(pilot.pilotVisual.armR.rotation.z, recoilPose,
+    "the firing arm visibly recovers from recoil");
+  assert.equal(pilot.pilotVisual.recoilLeft, 0,
+    "the unused weapon arm does not recoil");
+  gameplay.dispose();
+});
+
 test("destroying a mech with its pilot inside kills the pilot without a successful ejection", async () => {
   const ctx = await load();
   const { gameplay } = setup(ctx);
