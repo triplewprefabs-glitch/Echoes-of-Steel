@@ -198,6 +198,7 @@
       if (!point || typeof point !== 'object') throw new TypeError(label + ' must be an object');
       requireText(point.id, label + '.id');
       requireText(point.lane, label + '.lane');
+      requireText(point.anchorId, label + '.anchorId');
       if (spawnPointIds.has(point.id) || spawnLanes.has(point.lane)) {
         throw new TypeError('wave defense spawn point ids and lanes must be unique');
       }
@@ -346,6 +347,11 @@
     });
     if (stage.waveDefense != null) {
       validateWaveDefense(stage.waveDefense);
+      stage.waveDefense.spawnPoints.forEach(function (point) {
+        if (!ids.has(point.anchorId) || !geometryById.has(point.anchorId)) {
+          throw new TypeError('wave defense spawn point anchorId must reference stage geometry: ' + point.anchorId);
+        }
+      });
       var coreActor = actorsById.get(stage.waveDefense.targetId);
       var coreGeometry = geometryById.get(stage.waveDefense.targetId);
       if (!((coreGeometry && coreGeometry.collidable) || coreActor)) {
