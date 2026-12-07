@@ -160,9 +160,9 @@ test("abandoned mechs receive independent damage and become unavailable when des
   assert.equal(second.stage,"heavy");
   const third=gameplay.damageActor("wreck",20,"enemy-projectile");
   assert.equal(third.stage,"severe");
-  const fourth=gameplay.damageActor("wreck",10,"enemy-projectile");
+  const fourth=gameplay.damageActor("wreck",15,"enemy-projectile");
   assert.equal(fourth.stage,"critical");
-  const last=gameplay.damageActor("wreck",20,"enemy-projectile");
+  const last=gameplay.damageActor("wreck",15,"enemy-projectile");
   assert.equal(last.destroyed,true);
   assert.equal(last.health,0);
   assert.equal(last.stage,"destroyed");
