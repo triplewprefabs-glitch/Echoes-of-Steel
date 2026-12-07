@@ -82,6 +82,10 @@
           if (objectives && event) objectives.reportMatching('eliminate', event.actorId);
           if (typeof options.onEnemyDestroyed === 'function') options.onEnemyDestroyed(event);
         },
+        onRescue: function (event) {
+          if (objectives && event) objectives.reportMatching('rescue', event.actorId);
+          if (typeof options.onRescue === 'function') options.onRescue(event);
+        },
         onPlayerDamaged: options.onPlayerDamaged,
         onPlayerDefeated: options.onPlayerDefeated,
         autoStart: options.autoStart
