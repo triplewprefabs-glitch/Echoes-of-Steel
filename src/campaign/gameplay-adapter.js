@@ -217,7 +217,38 @@
       var to = event.to && event.to.physicsRoot ? event.to : (event.to ? ensureRig(event.to) : null);
       if (event.toMode === 'pilot' || !to) {
         if (from && from.physicsRoot) {
-          pilot.physicsRoot.position.copyFrom(from.physicsRoot.position);
+          var meta = event.meta || {};
+          var eject = event.toMode === 'pilot' && meta.action === 'exit' && meta.eject !== false;
+          if (eject) {
+            var mechPosition = from.physicsRoot.position;
+            var mechHalfHeight = from.physicsRoot.ellipsoid ? from.physicsRoot.ellipsoid.y : 0.9;
+            var pilotHalfHeight = pilot.physicsRoot.ellipsoid ? pilot.physicsRoot.ellipsoid.y : 0.48;
+            pilot.physicsRoot.position.set(
+              mechPosition.x,
+              mechPosition.y + mechHalfHeight + pilotHalfHeight + 0.08,
+              mechPosition.z
+            );
+            pilot.velocityY = 8.5;
+            pilot.ejectionVelocityX = -(Number(from.facing) || 1) * 1.25;
+            pilot.isAirborne = true;
+            pilot.grounded = false;
+            pilot.ejectionState = 'launched';
+            if (typeof options.onPilotEjected === 'function') {
+              options.onPilotEjected({
+                pilot: pilot, mech: from,
+                position: pilot.physicsRoot.position.clone(),
+                velocity: { x: pilot.ejectionVelocityX, y: pilot.velocityY },
+                reason: meta.reason || 'voluntary'
+              });
+            }
+          } else {
+            pilot.physicsRoot.position.copyFrom(from.physicsRoot.position);
+            pilot.velocityY = 0;
+            pilot.ejectionVelocityX = 0;
+            pilot.isAirborne = false;
+            pilot.grounded = false;
+            pilot.ejectionState = 'none';
+          }
           if (from !== pilot) from.physicsRoot.setEnabled(false);
         }
         pilot.physicsRoot.position.z = 0;
