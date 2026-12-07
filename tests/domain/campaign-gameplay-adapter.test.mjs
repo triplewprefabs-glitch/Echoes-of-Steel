@@ -102,6 +102,21 @@ test("pilot rescues a nearby rescue target once using the existing interaction k
   assert.equal(gameplay.controller.mode,"pilot","rescuing a person does not enter a mech");
   gameplay.dispose();
 });
+test("campaign pilot can respawn at a checkpoint with full health after defeat",async()=>{
+  const ctx=await load(),{gameplay}=setup(ctx);
+  gameplay.setEnabled(true);
+  gameplay.damagePlayer(1000,"test");
+  assert.equal(gameplay.pilot.hp,0);
+  const result=gameplay.respawnAt({x:7,y:2,z:0});
+  assert.equal(result.respawned,true);
+  assert.equal(gameplay.pilot.hp,gameplay.pilot.maxHp);
+  assert.equal(gameplay.pilot.physicsRoot.position.x,7);
+  assert.equal(gameplay.pilot.physicsRoot.position.y,2.48);
+  assert.equal(gameplay.pilot.visible,true);
+  assert.equal(gameplay.pilot.pilotVisual.dead,false);
+  assert.equal(gameplay.damagePlayer(1,"test").defeated,false);
+  gameplay.dispose();
+});
 test("campaign gameplay creates a separate player rig and moves it from campaign-only input",async()=>{
   const ctx=await load(),{gameplay}=setup(ctx);
   const before=gameplay.controller.activeRig.physicsRoot.position.x;
