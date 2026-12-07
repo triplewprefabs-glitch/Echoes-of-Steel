@@ -61,5 +61,205 @@
     return Object.freeze({ update: update, getSnapshot: getSnapshot, dispose: dispose });
   }
 
-  root.MWCampaignShipDamageAdapter = Object.freeze({ create: create, stages: STAGES });
+  function createVisuals(options) {
+    options = options || {};
+    var B = options.BABYLON;
+    var scene = options.scene;
+    var meshes = Array.isArray(options.meshes) ? options.meshes.filter(Boolean) : [];
+    if (!B || !B.MeshBuilder || !scene) throw new TypeError('Babylon MeshBuilder and scene are required');
+    var overlays = [];
+    var materials = [];
+    var animated = [];
+    var appliedStage = 'intact';
+    var disposed = false;
+
+    function extents(mesh) {
+      var box = mesh && typeof mesh.getBoundingInfo === 'function' ? mesh.getBoundingInfo().boundingBox : null;
+      var size = box && (box.extendSize || box.extendSizeWorld);
+      return {
+        x: size && Number.isFinite(size.x) ? Math.max(0.1, size.x) : 0.5,
+        y: size && Number.isFinite(size.y) ? Math.max(0.1, size.y) : 0.5,
+        z: size && Number.isFinite(size.z) ? Math.max(0.05, size.z) : 0.25
+      };
+    }
+
+    function addMesh(mesh, name, create) {
+      var effect = create();
+      if (!effect) return null;
+      effect.parent = mesh;
+      effect.checkCollisions = false;
+      effect.isPickable = false;
+      effect.metadata = Object.assign({}, effect.metadata || {}, { campaignShipDamageVisual: true });
+      overlays.push(effect);
+      return effect;
+    }
+
+    function tintHull(mesh) {
+      if (!mesh.material || typeof mesh.material.clone !== 'function') return;
+      var original = mesh.material;
+      var clone = original.clone('campaign-ship-damaged-' + (mesh.name || 'hull'));
+      if (!clone) return;
+      if (clone.diffuseColor && typeof clone.diffuseColor.scale === 'function') {
+        clone.diffuseColor = clone.diffuseColor.scale(0.58);
+      }
+      if (clone.emissiveColor && typeof clone.emissiveColor.scale === 'function') {
+        clone.emissiveColor = clone.emissiveColor.scale(0.35);
+      }
+      mesh.material = clone;
+      materials.push({ mesh: mesh, original: original, clone: clone });
+    }
+
+    function addImpactMarks(mesh, size, index) {
+      var offsets = [[-0.42, 0.28], [0.26, 0.08], [-0.08, -0.34], [0.43, -0.3]];
+      offsets.forEach(function (offset, markIndex) {
+        var mark = addMesh(mesh, 'campaign-ship-impact-' + index + '-' + markIndex, function () {
+          return B.MeshBuilder.CreateBox('campaign-ship-impact-' + index + '-' + markIndex, {
+            width: Math.max(0.12, size.x * 0.34),
+            height: Math.max(0.07, size.y * 0.055),
+            depth: Math.max(0.018, size.z * 0.035)
+          }, scene);
+        });
+        if (!mark) return;
+        mark.position.x = offset[0] * size.x;
+        mark.position.y = offset[1] * size.y;
+        mark.position.z = -size.z - 0.025;
+        mark.rotation = mark.rotation || { x: 0, y: 0, z: 0 };
+        mark.rotation.z = markIndex % 2 ? 0.42 : -0.36;
+        mark.material = null;
+      });
+    }
+
+    function addSmoke(mesh, size, index) {
+      for (var i = 0; i < 3; i += 1) {
+        var puff = addMesh(mesh, 'campaign-ship-smoke-' + index + '-' + i, function () {
+          return B.MeshBuilder.CreateSphere('campaign-ship-smoke-' + index + '-' + i, { diameter: 1, segments: 6 }, scene);
+        });
+        if (!puff) continue;
+        puff.position.x = (i - 1) * size.x * 0.22;
+        puff.position.y = size.y * (0.48 + i * 0.08);
+        puff.position.z = -size.z - 0.12;
+        puff.scaling = puff.scaling || { x: 1, y: 1, z: 1 };
+        puff.scaling.x = 0.22 + i * 0.04;
+        puff.scaling.y = 0.3 + i * 0.05;
+        puff.scaling.z = 0.22 + i * 0.04;
+        puff.material = createEffectMaterial(B, scene, 'campaign-ship-smoke-material-' + index + '-' + i, [0.22, 0.24, 0.26], 0.58);
+        animated.push({ mesh: puff, baseY: puff.position.y, phase: i * 1.7, kind: 'smoke' });
+      }
+    }
+
+    function addFire(mesh, size, index) {
+      for (var i = 0; i < 2; i += 1) {
+        var flame = addMesh(mesh, 'campaign-ship-fire-' + index + '-' + i, function () {
+          if (B.MeshBuilder.CreateCylinder) {
+            return B.MeshBuilder.CreateCylinder('campaign-ship-fire-' + index + '-' + i, {
+              height: 1, diameterTop: 0.02, diameterBottom: 0.42, tessellation: 6
+            }, scene);
+          }
+          return B.MeshBuilder.CreateSphere('campaign-ship-fire-' + index + '-' + i, { diameter: 0.4, segments: 6 }, scene);
+        });
+        if (!flame) continue;
+        flame.position.x = (i ? 0.28 : -0.28) * size.x;
+        flame.position.y = size.y * 0.38;
+        flame.position.z = -size.z - 0.14;
+        flame.scaling = flame.scaling || { x: 1, y: 1, z: 1 };
+        flame.scaling.x = 0.48;
+        flame.scaling.y = 0.72;
+        flame.scaling.z = 0.48;
+        flame.material = createEffectMaterial(B, scene, 'campaign-ship-fire-material-' + index + '-' + i, [1, 0.22, 0.035], 0.92);
+        animated.push({ mesh: flame, baseY: flame.position.y, phase: i * 2.1, kind: 'fire' });
+      }
+    }
+
+    function createEffectMaterial(engine, targetScene, name, rgb, alpha) {
+      if (!engine.StandardMaterial || !engine.Color3) return null;
+      var material = new engine.StandardMaterial(name, targetScene);
+      material.diffuseColor = new engine.Color3(rgb[0], rgb[1], rgb[2]);
+      material.emissiveColor = new engine.Color3(rgb[0] * 0.65, rgb[1] * 0.65, rgb[2] * 0.65);
+      material.alpha = alpha;
+      material.disableLighting = true;
+      materials.push({ standalone: material });
+      return material;
+    }
+
+    function addWreckage(mesh, size, index) {
+      for (var i = 0; i < 3; i += 1) {
+        var plate = addMesh(mesh, 'campaign-ship-wreckage-' + index + '-' + i, function () {
+          return B.MeshBuilder.CreateBox('campaign-ship-wreckage-' + index + '-' + i, {
+            width: Math.max(0.18, size.x * 0.3),
+            height: Math.max(0.12, size.y * 0.13),
+            depth: Math.max(0.08, size.z * 0.12)
+          }, scene);
+        });
+        if (!plate) continue;
+        plate.position.x = (i - 1) * size.x * 0.32;
+        plate.position.y = (i % 2 ? -0.22 : 0.2) * size.y;
+        plate.position.z = -size.z - 0.06;
+        plate.rotation = plate.rotation || { x: 0, y: 0, z: 0 };
+        plate.rotation.z = i % 2 ? -0.62 : 0.48;
+        plate.material = mesh.material || null;
+      }
+    }
+
+    function applyStage(stage) {
+      if (disposed || !stage || stage.id === appliedStage) return;
+      appliedStage = stage.id;
+      meshes.forEach(function (mesh, index) {
+        var size = extents(mesh);
+        var effects = stage.effects || [];
+        if (effects.indexOf('darkened-hull') >= 0 && stage.id === 'damaged') tintHull(mesh);
+        if (effects.indexOf('impact-marks') >= 0 && stage.id === 'damaged') addImpactMarks(mesh, size, index);
+        if (effects.indexOf('smoke') >= 0 && stage.id === 'critical') addSmoke(mesh, size, index);
+        if (effects.indexOf('fire') >= 0 && stage.id === 'severe') addFire(mesh, size, index);
+        if (effects.indexOf('wreckage') >= 0 && stage.id === 'destroyed') addWreckage(mesh, size, index);
+        if (stage.id === 'critical' || stage.id === 'severe' || stage.id === 'destroyed') {
+          if (effects.indexOf('darkened-hull') >= 0 && !materials.some(function (entry) { return entry.mesh === mesh; })) tintHull(mesh);
+          if (effects.indexOf('impact-marks') >= 0 && stage.id !== 'damaged' && !mesh.metadata?.campaignShipDamageMarks) {
+            addImpactMarks(mesh, size, index);
+            mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageMarks: true });
+          }
+        }
+        if (stage.id === 'severe' && !mesh.metadata?.campaignShipDamageSmoke) {
+          addSmoke(mesh, size, index);
+          mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageSmoke: true });
+        }
+        if (stage.id === 'destroyed' && !mesh.metadata?.campaignShipDamageFire) {
+          addFire(mesh, size, index);
+          mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageFire: true });
+        }
+      });
+    }
+
+    function update(dt) {
+      if (disposed || !Number.isFinite(dt) || dt <= 0) return;
+      animated.forEach(function (entry) {
+        var t = Date.now() / 1000 + entry.phase;
+        entry.mesh.position.y = entry.baseY + Math.sin(t * (entry.kind === 'fire' ? 8 : 1.8)) * (entry.kind === 'fire' ? 0.035 : 0.08);
+        if (entry.kind === 'fire') {
+          var pulse = 0.92 + Math.sin(t * 9) * 0.12;
+          entry.mesh.scaling.y = 0.72 * pulse;
+        } else {
+          var swell = 1 + Math.sin(t * 1.4) * 0.12;
+          entry.mesh.scaling.x = (entry.mesh.scaling.x || 0.25) * (swell > 0 ? 1 : 1);
+        }
+      });
+    }
+
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      overlays.forEach(function (mesh) { if (mesh && typeof mesh.dispose === 'function') mesh.dispose(); });
+      materials.forEach(function (entry) {
+        if (entry.mesh && entry.mesh.material === entry.clone) entry.mesh.material = entry.original;
+        if (entry.clone && typeof entry.clone.dispose === 'function') entry.clone.dispose();
+        if (entry.standalone && typeof entry.standalone.dispose === 'function') entry.standalone.dispose();
+      });
+      overlays.length = 0;
+      materials.length = 0;
+      animated.length = 0;
+    }
+
+    return Object.freeze({ applyStage: applyStage, update: update, dispose: dispose });
+  }
+
+  root.MWCampaignShipDamageAdapter = Object.freeze({ create: create, createVisuals: createVisuals, stages: STAGES });
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
