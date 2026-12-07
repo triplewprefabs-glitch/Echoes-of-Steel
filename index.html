@@ -827,6 +827,49 @@
                 spawnMechVisual: adapters.spawnMechVisual,
                 animateRig: adapters.animateRig,
                 onProjectileHit: adapters.onProjectileHit,
+                onPlayerDefeated: function (event) {
+                  if (typeof adapters.onPlayerDefeated === 'function') adapters.onPlayerDefeated(event);
+                  var delay = Math.max(0, Number(event && event.deathAnimationDuration) || 0) * 1000;
+                  window.setTimeout(function () {
+                    if (document.getElementById('campaign-defeat-screen')) return;
+                    if (!campaignDirector || campaignDirector.activeStageId !== stage.id) return;
+                    var screen = document.createElement('div');
+                    screen.id = 'campaign-defeat-screen';
+                    screen.style.cssText = 'position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(3,7,18,.88);backdrop-filter:blur(8px);';
+                    var panel = document.createElement('div');
+                    panel.style.cssText = 'width:min(440px,100%);padding:30px 26px;border:1px solid rgba(248,113,113,.55);border-radius:16px;background:linear-gradient(160deg,#1f1720,#0b1220);box-shadow:0 24px 80px rgba(0,0,0,.65);text-align:center;color:#f8fafc;font-family:system-ui,sans-serif;';
+                    var title = document.createElement('div');
+                    title.textContent = 'MISSÃO FRACASSADA';
+                    title.style.cssText = 'font-size:clamp(24px,5vw,36px);font-weight:900;letter-spacing:.12em;color:#f87171;';
+                    var message = document.createElement('p');
+                    message.textContent = 'PILOTO ABATIDO · SINAL VITAL PERDIDO';
+                    message.style.cssText = 'margin:12px 0 24px;color:#cbd5e1;font-size:12px;letter-spacing:.12em;';
+                    var actions = document.createElement('div');
+                    actions.style.cssText = 'display:flex;justify-content:center;gap:10px;flex-wrap:wrap;';
+                    var retry = document.createElement('button');
+                    retry.className = 'btn btn-primary';
+                    retry.textContent = 'Reiniciar campanha';
+                    retry.addEventListener('click', function () {
+                      screen.remove();
+                      window.MWResetCampaign();
+                      window.MWStartCampaign();
+                    });
+                    var exit = document.createElement('button');
+                    exit.className = 'btn';
+                    exit.textContent = 'Voltar ao hangar';
+                    exit.addEventListener('click', function () {
+                      screen.remove();
+                      window.MWExitCampaign();
+                    });
+                    actions.appendChild(retry);
+                    actions.appendChild(exit);
+                    panel.appendChild(title);
+                    panel.appendChild(message);
+                    panel.appendChild(actions);
+                    screen.appendChild(panel);
+                    document.body.appendChild(screen);
+                  }, delay);
+                },
                 onImpact: adapters.onImpact,
                 onStructureDestroyed: adapters.onStructureDestroyed,
                 onStructureImpact: adapters.onStructureImpact,
