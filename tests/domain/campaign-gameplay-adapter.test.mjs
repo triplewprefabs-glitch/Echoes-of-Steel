@@ -836,6 +836,10 @@ test("enemy targeting and directed projectiles account for depth and hit the 3D 
   gameplay.pilot.grounded=true;
   gameplay.pilot.velocityY=0;
   gameplay.pilot.gravity=0;
+  // This test isolates 3D projectile targeting, not the voluntary ejection impulse.
+  gameplay.pilot.ejectionVelocityX=0;
+  gameplay.pilot.isAirborne=false;
+  gameplay.pilot.ejectionState="landed";
   actors.wreck.instance.root.position.set(30,1,0);
   const enemy=actors.enemy1;
   enemy.instance.root.position.set(2,1,0);
