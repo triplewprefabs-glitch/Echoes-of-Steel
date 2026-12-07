@@ -119,7 +119,9 @@
       if (burstRemaining > 0) {
         burstTimer -= dt;
         if (burstTimer <= 1e-9) {
-          var result = config.weaponSide && typeof combat.attackTarget === 'function'
+          var weaponAvailable = config.weaponSide && typeof combat.attackTarget === 'function' &&
+            (typeof combat.isWeaponAvailable !== 'function' || combat.isWeaponAvailable(config.weaponSide));
+          var result = weaponAvailable
             ? combat.attackTarget(target.actorId, config)
             : combat.damageTarget(target.actorId, config.damage);
           burstRemaining -= 1;
