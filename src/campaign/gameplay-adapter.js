@@ -330,7 +330,10 @@
           options.onActorDestroyed(damageEvent);
         }
       }
-      return { handled: true, ignored: false, actorId: actorId, applied: before - health, health: health, destroyed: destroyed };
+      return {
+        handled: true, ignored: false, actorId: actorId, applied: before - health,
+        health: health, maxHp: maxHp, healthPercent: healthPercent, stage: damageStage, destroyed: destroyed
+      };
     }
 
     function getPlayerRig() {
