@@ -171,10 +171,24 @@ test("abandoned mechs receive independent damage and become unavailable when des
   assert.equal(record.descriptor.pilotable,false);
   assert.equal(record.instance.physicsRoot.isEnabled(),false);
   assert.equal(gameplay.controller.mode,"pilot");
+  assert.equal(gameplay.pilot.hp,0,"pilot dies if still inside when the mech explodes");
+  const afterExplosion=gameplay.damagePlayer(10,"enemy-projectile");
+  assert.equal(afterExplosion.ignored,true);
+  assert.equal(afterExplosion.defeated,true);
   assert.throws(()=>gameplay.controller.enterMech("wreck"),/not available or pilotable/);
   const repeated=gameplay.damageActor("wreck",20,"enemy-projectile");
   assert.equal(repeated.ignored,true);
   assert.equal(record.descriptor.hp,0);
+  gameplay.dispose();
+});
+test("a pilot who ejects before abandoned mech destruction survives",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  gameplay.controller.enterMech("wreck");
+  gameplay.controller.exitMech();
+  const result=gameplay.damageActor("wreck",100,"enemy-projectile");
+  assert.equal(result.destroyed,true);
+  assert.ok(gameplay.pilot.hp>0);
+  assert.equal(gameplay.damagePlayer(1,"enemy-projectile").defeated,false);
   gameplay.dispose();
 });
 test("enemy combat adapter selects the nearest living abandoned mech and routes damage",async()=>{
