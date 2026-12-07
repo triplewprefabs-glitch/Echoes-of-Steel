@@ -164,7 +164,7 @@
         var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
         rig.physicsRoot.metadata = { campaignActorId: PLAYER_TARGET_ID, campaignStageId: options.stageId || null, campaignKind: 'campaign-player' };
         rig.loadout = null;
-        rig.pilotVisual = { group: group, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0, landingTime: null, gaitTime: 0, jumpWasAirborne: false, jumpLandingTime: null };
+        rig.pilotVisual = { group: group, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0, landingTime: null, gaitTime: 0, jumpWasAirborne: false, jumpLandingTime: null, facingAngle: 0, recoilRight: 0, recoilLeft: 0 };
         group.setEnabled(false);
         rig.visible = false;
         return rig;
@@ -1208,8 +1208,8 @@
     function fire(rig, side) {
       var profile = profileFor(rig, side);
       var maxHp = Number(rig && rig.maxHp);
-      if (maxHp > 0 && Number(rig.hp) / maxHp <= 0.15) return;
-      if (!profile || rig.cooldowns[side] > 0) return;
+      if (maxHp > 0 && Number(rig.hp) / maxHp <= 0.15) return false;
+      if (!profile || rig.cooldowns[side] > 0) return false;
       rig.cooldowns[side] = Math.max(0.01, profile.cooldown);
       var origin = rig.physicsRoot.position.clone();
       var muzzle = profile.muzzleOffset || { x: 0.52, y: 0.45 };
@@ -1236,6 +1236,7 @@
         explosionFalloff: profile.explosionFalloff === 'constant' ? 'constant' : 'linear',
         source: 'campaign-player', dispose: function () { if (!projectileDisposed) { projectileDisposed = true; mesh.dispose(); } }
       });
+      return true;
     }
 
     function updateProjectiles(dt) {
@@ -1412,11 +1413,20 @@
         var landingArm = -0.62 * impactBlend - 0.34 * jumpImpact;
         var landingLeg = -0.72 * impactBlend - 0.46 * jumpImpact;
         var landingTilt = 0.10 * impactBlend + 0.06 * jumpImpact;
+        visual.recoilRight = Math.max(0, visual.recoilRight - dt);
+        visual.recoilLeft = Math.max(0, visual.recoilLeft - dt);
+        var recoilRight = visual.recoilRight > 0 ? visual.recoilRight / 0.14 : 0;
+        var recoilLeft = visual.recoilLeft > 0 ? visual.recoilLeft / 0.14 : 0;
+        var facingTarget = rig.facing < 0 ? Math.PI : 0;
+        var facingDelta = ((facingTarget - visual.facingAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        visual.facingAngle += facingDelta * Math.min(1, dt * 14);
+        visual.group.rotation.y = visual.facingAngle;
+        var aimTilt = Math.max(-0.32, Math.min(0.32, (Number(rig.aim.y) || 0) * 0.32));
         var jumpArm = normalJump ? -0.30 : 0;
         var jumpLeg = normalJump ? 0.30 : 0;
         visual.group.rotation.z = airbornePose ? -Math.max(-0.22, Math.min(0.22, rig.velocityY * 0.018)) : landingTilt + (moving ? Math.sin(visual.gaitTime * 2) * 0.018 : 0);
-        visual.armL.rotation.z = airbornePose ? -0.92 + flutter : landingPose ? landingArm : normalJump ? jumpArm : gait * 0.48;
-        visual.armR.rotation.z = airbornePose ? 0.92 - flutter : landingPose ? -landingArm : normalJump ? -jumpArm : -gait * 0.48;
+        visual.armL.rotation.z = airbornePose ? -0.92 + flutter : landingPose ? landingArm : normalJump ? jumpArm : gait * 0.48 + aimTilt - recoilLeft * 0.72;
+        visual.armR.rotation.z = airbornePose ? 0.92 - flutter : landingPose ? -landingArm : normalJump ? -jumpArm : -gait * 0.48 + aimTilt - recoilRight * 0.72;
         visual.legL.rotation.z = airbornePose ? 0.52 + flutter * 0.5 : landingPose ? landingLeg : normalJump ? jumpLeg : gait;
         visual.legR.rotation.z = airbornePose ? -0.52 - flutter * 0.5 : landingPose ? landingLeg : normalJump ? -jumpLeg : -gait;
         visual.jet.setEnabled(airbornePose);
@@ -1424,8 +1434,8 @@
       }
       rig.cooldowns.right = Math.max(0, rig.cooldowns.right - dt);
       rig.cooldowns.left = Math.max(0, rig.cooldowns.left - dt);
-      if (input.fireRight) fire(rig, 'right');
-      if (input.fireLeft) fire(rig, 'left');
+      if (input.fireRight && fire(rig, 'right') && rig.pilotVisual) rig.pilotVisual.recoilRight = 0.14;
+      if (input.fireLeft && fire(rig, 'left') && rig.pilotVisual) rig.pilotVisual.recoilLeft = 0.14;
     }
 
     function adapters() {
