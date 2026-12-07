@@ -5,6 +5,7 @@ import vm from "node:vm";
 async function load(){
   const ctx={Object,Array,Error,TypeError,Number};
   ctx.window=ctx;
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/objectives.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/wave-defense.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/session.js",import.meta.url),"utf8"),ctx);
   return ctx;
@@ -17,7 +18,7 @@ function setup(ctx, failLoad=false){
   ctx.MWCampaignMechState={create(){return state;}};
   ctx.MWCampaignVisualAdapter={create(){calls.push("factory-create");return actors;}};
   ctx.MWCampaignRuntime={create(opts){calls.push("runtime-create");return {
-    load(stage){ctx.MWCampaignSceneSchema.validateStage(stage);calls.push("load:"+stage.id); if(failLoad)throw new Error("load failed");opts.actorFactory({id:"neutral"},{});return {stageId:stage.id,actors:[],meshes:[],spawn:{x:1,y:0,z:0}};},
+    load(stage){ctx.MWCampaignSceneSchema.validateStage(stage);calls.push("load:"+stage.id); if(failLoad)throw new Error("load failed");opts.actorFactory({id:"neutral"},{});(stage.structureEvents||[]).forEach(event=>opts.onStructureDestroyed(event));return {stageId:stage.id,actors:[],meshes:[],spawn:{x:1,y:0,z:0}};},
     dispose(){calls.push("runtime-dispose");}
   };}};
   ctx.MWCampaignGameplay={create(opts){calls.push("gameplay-create:"+opts.stageId);calls.push("defeat-handler:"+typeof opts.onPlayerDefeated);return {
@@ -63,3 +64,28 @@ test("campaign session updates and exposes the optional wave defense lifecycle",
   session.dispose();
   assert.equal(session.getWaveDefenseSnapshot().state,"disposed");
 });
+
+test("campaign session reports exact destroyed structure and segment objective ids",async()=>{
+  const ctx=await load();
+  setup(ctx);
+  const forwarded=[];
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},
+    stage:{
+      id:"destroy-objective",
+      objectives:[{id:"destroy-panel",type:"destroy",description:"Destroy the panel",targetId:"wall--panel-a"}],
+      structureEvents:[
+        {id:"wall--panel-a",structureId:"wall",segmentId:"panel-a"},
+        {id:"wall",structureId:"wall",segmentId:null}
+      ]
+    },
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
+    onStructureDestroyed:event=>forwarded.push(event)
+  });
+  const objective=session.getObjectiveSnapshot().objectives[0];
+  assert.equal(objective.progress,1);
+  assert.equal(objective.complete,true);
+  assert.deepEqual(forwarded.map(event=>event.id),["wall--panel-a","wall"]);
+  session.dispose();
+});
+
