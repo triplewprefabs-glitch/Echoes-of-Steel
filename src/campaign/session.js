@@ -129,6 +129,23 @@
       });
       gameplay.setEnabled(options.enabled !== false);
       if (defenseConfig) {
+        if (root.MWCampaignShipDamageAdapter && typeof root.MWCampaignShipDamageAdapter.create === 'function') {
+          shipDamageAdapter = root.MWCampaignShipDamageAdapter.create({
+            maxHealth: defenseConfig.baseHealth,
+            applyVisualStage: function (damageStage, event) {
+              if (shipDamageVisuals) shipDamageVisuals.applyStage(damageStage);
+              if (typeof options.applyShipDamageVisualStage === 'function') options.applyShipDamageVisualStage(damageStage, event);
+            },
+            onStageChange: options.onShipDamageStage
+          });
+          var visualTargetIds = [defenseConfig.targetId].concat((defenseConfig.sectors || []).map(function (sector) { return sector.targetId; }));
+          var visualTargets = loadedStage.meshes.filter(function (mesh) {
+            return mesh && mesh.metadata && visualTargetIds.indexOf(mesh.metadata.sceneObjectId) >= 0;
+          });
+          if (B.MeshBuilder && visualTargets.length) {
+            shipDamageVisuals = root.MWCampaignShipDamageAdapter.createVisuals({ BABYLON: B, scene: scene, meshes: visualTargets });
+          }
+        }
         if (!root.MWCampaignWaveDefense || typeof root.MWCampaignWaveDefense.create !== 'function') {
           throw new Error('Campaign wave defense module is not loaded');
         }
@@ -183,6 +200,7 @@
               }
             },
             onBaseDamaged: function (event) {
+              if (shipDamageAdapter) shipDamageAdapter.update(event);
               if (typeof defenseConfig.callbacks?.onBaseDamaged === 'function') defenseConfig.callbacks.onBaseDamaged(event);
               if (typeof options.onBaseDamaged === 'function') options.onBaseDamaged(event);
             },
@@ -196,6 +214,7 @@
       }
     } catch (error) {
       try { if (waveDefense) waveDefense.dispose(); } catch (_) {}\n      try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (_) {}
+      try { if (shipDamageVisuals) shipDamageVisuals.dispose(); } catch (_) {}
       try { if (gameplay && typeof gameplay.dispose === 'function') gameplay.dispose(); } catch (_) {}
       try { if (runtime && typeof runtime.dispose === 'function') runtime.dispose(); } catch (_) {}
       try { if (actorFactory && typeof actorFactory.dispose === 'function') actorFactory.dispose(); } catch (_) {}
@@ -218,6 +237,7 @@
       gameplay.update(dt);
       if (objectives && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
       if (waveDefense) waveDefense.update(dt);
+      if (shipDamageVisuals) shipDamageVisuals.update(dt);
       if (!exitReached) {
         var activeRig = gameplay.controller && gameplay.controller.activeRig;
         var actor = activeRig || gameplay.pilot;
@@ -299,11 +319,15 @@
     function getWaveDefenseSnapshot() {
       return waveDefense ? waveDefense.getSnapshot() : null;
     }
+    function getShipDamageSnapshot() {
+      return shipDamageAdapter ? shipDamageAdapter.getSnapshot() : null;
+    }
     function dispose() {
       if (disposed) return;
       disposed = true;
       var cleanupError = null;
       try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }\n      try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
+      try { if (shipDamageVisuals) shipDamageVisuals.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { gameplay.dispose(); } catch (error) { cleanupError = error; }
       try { runtime.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { actorFactory.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
@@ -330,7 +354,8 @@
       startWaveDefense: startWaveDefense,
       reportWaveEnemyDefeated: reportWaveEnemyDefeated,
       waveEnemyReachedBase: waveEnemyReachedBase,
-      getWaveDefenseSnapshot: getWaveDefenseSnapshot,\n      getShipDamageSnapshot: getShipDamageSnapshot,
+      getWaveDefenseSnapshot: getWaveDefenseSnapshot,
+      getShipDamageSnapshot: getShipDamageSnapshot,\n      getShipDamageSnapshot: getShipDamageSnapshot,
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
       dispose: dispose,
