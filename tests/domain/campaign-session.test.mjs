@@ -158,3 +158,32 @@ test("campaign session starts wave defense from the stage definition without a r
   assert.equal(session.getObjectiveSnapshot().objectives[0].complete,true);
   session.dispose();
 });
+
+test("campaign session forwards base damage into progressive allied ship visual stages",async()=>{
+  const ctx=await load();
+  setup(ctx);
+  let next=0;
+  const stages=[];
+  const applied=[];
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},stage:{id:"ship-damage-integration"},
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
+    waveDefense:{baseHealth:100,waves:[{count:4,spawnInterval:0}]},
+    spawnWaveEnemy(){return "attacker-"+(++next);},
+    onShipDamageStage:stage=>stages.push(stage.id),
+    applyShipDamageVisualStage:stage=>applied.push(stage.effects.slice())
+  });
+  session.startWaveDefense();
+  session.update(.016);
+  for(let i=1;i<=4;i++) session.waveEnemyReachedBase("attacker-"+i,25);
+  assert.deepEqual(stages,["damaged","critical","severe","destroyed"]);
+  assert.deepEqual(applied.map(e=>e.join(",")),[
+    "impact-marks,darkened-hull",
+    "impact-marks,darkened-hull,smoke",
+    "impact-marks,darkened-hull,smoke,fire",
+    "wreckage,fire,smoke"
+  ]);
+  assert.equal(session.getShipDamageSnapshot().ratio,0);
+  assert.equal(session.getShipDamageSnapshot().id,"destroyed");
+  session.dispose();
+});
