@@ -59,3 +59,20 @@ test("objective tracker reports capped progress and requires every declared obje
   assert.deepEqual(tracker.getSnapshot().objectives.map(item => item.progress), [1, 2]);
   assert.equal(tracker.report("destroy"), false);
 });
+
+
+test("campaign objectives restore only matching valid checkpoint progress", async () => {
+  const { api } = await createObjectives([
+    { id: "rescue-a", type: "rescue", targetId: "survivor-a", description: "Rescue A" },
+    { id: "destroy-b", type: "destroy", targetId: "wall-b", description: "Destroy B", count: 2 }
+  ]);
+  api.report("rescue-a");
+  const saved = api.getSnapshot();
+  const { api: restored } = await createObjectives([
+    { id: "rescue-a", type: "rescue", targetId: "survivor-a", description: "Rescue A" },
+    { id: "destroy-b", type: "destroy", targetId: "wall-b", description: "Destroy B", count: 2 }
+  ]);
+  assert.equal(restored.restore(saved), true);
+  assert.equal(restored.getSnapshot().objectives[0].complete, true);
+  assert.equal(restored.getSnapshot().objectives[1].progress, 0);
+});
