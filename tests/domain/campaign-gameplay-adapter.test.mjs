@@ -1039,15 +1039,15 @@ test("enemy AI falls back to melee after its explicitly linked weapon component 
   enemy.instance.campaignParts = {
     rightWeapon: { weaponSide: "right", hp: 5, maxHp: 5 }
   };
+  const behavior = gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 6, attackRange: 3, attackCooldown: 0.1,
+    damage: 8, chaseSpeed: 2, weaponSide: "right"
+  }, { moveToward() {} });
   const combat = enemy.instance.campaignCombat;
   assert.equal(combat.isWeaponAvailable("right"), true);
   const lost = gameplay.damageEnemyPart("enemy1", "rightWeapon", 5, "campaign-player");
   assert.equal(lost.destroyed, true);
   assert.equal(combat.isWeaponAvailable("right"), false);
-  const behavior = gameplay.createEnemyBehavior("enemy1", {
-    detectionRange: 6, attackRange: 3, attackCooldown: 0.1,
-    damage: 8, chaseSpeed: 2, weaponSide: "right"
-  }, { moveToward() {} });
   const before = gameplay.pilot.hp;
   behavior.update(0.1);
   assert.equal(gameplay.pilot.hp, before - 8);
