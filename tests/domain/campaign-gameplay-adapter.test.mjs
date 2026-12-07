@@ -90,10 +90,14 @@ test("player mech damage is forwarded to its visual damage and death callbacks",
     onDamage(event){damageStages.push(event.stage);},
     onDeath(event){deathStages.push(event.stage);}
   };
-  for(const amount of [25,25,20,15,15]) gameplay.damagePlayer(amount,"enemy-projectile");
+  for(const amount of [25,25,20,15]) gameplay.damagePlayer(amount,"enemy-projectile");
+  assert.equal(gameplay.pilot.hp,100,"pilot remains safe while the occupied mech is still operational");
+  gameplay.damagePlayer(15,"enemy-projectile");
   assert.deepEqual(damageStages,["damaged","heavy","severe","critical","destroyed"]);
   assert.deepEqual(deathStages,["destroyed"]);
-  assert.equal(gameplay.pilot.hp,100,"pilot is not damaged when the mech itself is hit");
+  assert.equal(gameplay.pilot.hp,0,"pilot dies when the occupied mech reaches zero HP");
+  assert.equal(gameplay.controller.mode,"pilot");
+  assert.equal(gameplay.pilot.ejectionState,"none","a destroyed mech does not eject its pilot");
   gameplay.dispose();
 });
 test("a mech at critical health cannot fire either arm weapon",async()=>{
