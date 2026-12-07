@@ -75,3 +75,36 @@ test("campaign objectives restore only matching valid checkpoint progress", asyn
   assert.equal(restored.getSnapshot().objectives[0].complete, true);
   assert.equal(restored.getSnapshot().objectives[1].progress, 0);
 });
+
+
+test("survival objectives advance by elapsed simulation time and stop at their duration", async () => {
+  const ctx = await load();
+  const tracker = ctx.MWCampaignObjectives.create([
+    { id: "survive", type: "survive", description: "Survive for five seconds", count: 5 },
+    { id: "destroy", type: "destroy", targetId: "reactor", description: "Destroy reactor" }
+  ]);
+  assert.equal(tracker.advanceSurvival(1.25), 1);
+  assert.equal(tracker.getSnapshot().objectives[0].progress, 1.25);
+  assert.equal(tracker.isComplete(), false);
+  assert.equal(tracker.advanceSurvival(3.75), 1);
+  assert.equal(tracker.getSnapshot().objectives[0].progress, 5);
+  assert.equal(tracker.getSnapshot().objectives[0].complete, true);
+  assert.equal(tracker.isComplete(), false);
+  assert.equal(tracker.advanceSurvival(10), 0);
+  assert.equal(tracker.report("destroy"), true);
+  assert.equal(tracker.isComplete(), true);
+});
+
+test("survival checkpoint restores fractional elapsed time", async () => {
+  const ctx = await load();
+  const definitions = [
+    { id: "survive", type: "survive", description: "Survive for three seconds", count: 3 }
+  ];
+  const first = ctx.MWCampaignObjectives.create(definitions);
+  first.advanceSurvival(1.5);
+  const restored = ctx.MWCampaignObjectives.create(definitions);
+  assert.equal(restored.restore(first.getSnapshot()), true);
+  assert.equal(restored.getSnapshot().objectives[0].progress, 1.5);
+  restored.advanceSurvival(1.5);
+  assert.equal(restored.isComplete(), true);
+});
