@@ -366,9 +366,15 @@
       enemy.hp = health;
       record.descriptor.hp = health;
       record.descriptor.maxHp = maxHp;
+      var healthPercent = health / maxHp;
+      var damageStage = health <= 0 ? 'destroyed' :
+        healthPercent <= 0.15 ? 'critical' :
+        healthPercent <= 0.30 ? 'severe' :
+        healthPercent <= 0.50 ? 'heavy' :
+        healthPercent <= 0.75 ? 'damaged' : 'intact';
       var event = {
         actorId: actorId, actor: enemy, damage: before - health, health: health,
-        maxHp: maxHp, source: source || null,
+        maxHp: maxHp, healthPercent: healthPercent, stage: damageStage, source: source || null,
         hitPosition: hitPosition && Number.isFinite(hitPosition.x) && Number.isFinite(hitPosition.y)
           ? { x: hitPosition.x, y: hitPosition.y, z: Number(hitPosition.z) || 0 } : null
       };
