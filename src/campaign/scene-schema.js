@@ -179,6 +179,27 @@
     if (!stage.spawn || !stage.exit) throw new TypeError('stage spawn and exit are required');
     validateTransform(stage.spawn, 'stage.spawn');
     validateTransform(stage.exit, 'stage.exit');
+    if (stage.objectives != null) {
+      if (!Array.isArray(stage.objectives)) throw new TypeError('stage.objectives must be an array');
+      var objectiveIds = new Set();
+      var objectiveTypes = ['rescue', 'destroy', 'eliminate', 'defend', 'survive'];
+      stage.objectives.forEach(function (objective, index) {
+        var label = 'objectives[' + index + ']';
+        if (!objective || typeof objective !== 'object') throw new TypeError(label + ' must be an object');
+        requireText(objective.id, label + '.id');
+        requireText(objective.description, label + '.description');
+        if (objectiveIds.has(objective.id)) throw new TypeError('duplicate campaign objective id: ' + objective.id);
+        objectiveIds.add(objective.id);
+        if (objectiveTypes.indexOf(objective.type) === -1) throw new TypeError(label + '.type is invalid');
+        if (objective.targetId != null) requireText(objective.targetId, label + '.targetId');
+        if (['rescue', 'destroy', 'eliminate', 'defend'].indexOf(objective.type) !== -1 && objective.targetId == null) {
+          throw new TypeError(label + '.targetId is required for ' + objective.type + ' objectives');
+        }
+        if (objective.count != null && (!Number.isInteger(objective.count) || objective.count < 1)) {
+          throw new TypeError(label + '.count must be a positive integer');
+        }
+      });
+    }
     if (!Array.isArray(stage.geometry) || !Array.isArray(stage.actors)) {
       throw new TypeError('stage geometry and actors must be arrays');
     }
