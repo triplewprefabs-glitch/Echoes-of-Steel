@@ -317,6 +317,8 @@
       if (typeof visualCallbacks.onDamage === 'function') visualCallbacks.onDamage(damageEvent);
       if (typeof options.onActorDamaged === 'function') options.onActorDamaged(damageEvent);
       var destroyed = health <= 0;
+      var pilotWasInsideDestroyedMech = destroyed && controller &&
+        controller.mode === 'mech' && controller.activeRig === rig;
       if (destroyed) {
         rig.destroyed = true;
         rig.pilotable = false;
@@ -325,7 +327,11 @@
         if (rig.physicsRoot && typeof rig.physicsRoot.setEnabled === 'function') rig.physicsRoot.setEnabled(false);
         if (rig.root && typeof rig.root.setEnabled === 'function') rig.root.setEnabled(false);
         rig.visible = false;
-        if (controller && controller.mode === 'mech' && controller.activeRig === rig) controller.exitMech();
+        if (pilotWasInsideDestroyedMech) {
+          // Destruction is not a successful ejection: restore the pilot rig, then kill the pilot.
+          controller.exitMech();
+          damagePlayer(Math.max(1, Number(pilot.hp) || 1), 'mech-destruction:' + actorId);
+        }
         if (typeof visualCallbacks.onDeath === 'function') visualCallbacks.onDeath(damageEvent);
         if (typeof options.onActorDestroyed === 'function') {
           options.onActorDestroyed(damageEvent);
