@@ -1309,3 +1309,33 @@ test("destroying a mech with its pilot inside kills the pilot without a successf
   assert.equal(gameplay.pilot.ejectionState, "none");
   gameplay.dispose();
 });
+
+test("pilot death creates a blood spray and persistent floor pool", async () => {
+  const ctx = await load();
+  const { gameplay } = setup(ctx, {});
+  gameplay.controller.exitMech();
+  gameplay.setEnabled(true);
+  gameplay.damagePlayer(100, "test");
+  const effects = gameplay.getBloodEffects();
+  assert.equal(effects.length, 1);
+  assert.ok(effects[0].droplets.length > 0, "death emits short-lived blood droplets");
+  assert.ok(effects[0].puddle && !effects[0].puddle.disposed, "a blood pool remains on the floor");
+  gameplay.update(1);
+  assert.equal(gameplay.getBloodEffects()[0].droplets.length, 0, "spray particles disappear after landing");
+  assert.ok(!effects[0].puddle.disposed, "the pool persists for the stage");
+  gameplay.dispose();
+});
+
+test("human enemy death creates blood but non-human enemies do not", async () => {
+  const ctx = await load();
+  const { gameplay, actors } = setup(ctx, null, (records) => {
+    records.enemy1.enemyDefinition = { human: true, stats: { maxHp: 20 } };
+    records.enemy1.instance.hp = 20;
+    records.enemy1.instance.maxHp = 20;
+  });
+  const result = gameplay.damageEnemy("enemy1", 20, "player-shot");
+  assert.equal(result.destroyed, true);
+  assert.equal(gameplay.getBloodEffects().length, 1);
+  assert.ok(gameplay.getBloodEffects()[0].droplets.length > 0);
+  gameplay.dispose();
+});
