@@ -367,12 +367,13 @@
       var nearestMech = null, mechDistance = 1.65;
       var nearestPickup = null, pickupDistance = 1.65;
       var records = actorFactory.getActors();
+      var pilotPosition = actorPosition(pilot);
+      if (!pilotPosition) return;
       records.forEach(function (actor) {
         if (!actor) return;
-        var rootMesh = actor.root || actor.physicsRoot || actor.campaignPhysicsRoot;
-        if (!rootMesh || typeof rootMesh.getAbsolutePosition !== 'function') return;
-        var p = rootMesh.getAbsolutePosition();
-        var d = Math.hypot(p.x - pilot.position.x, p.y - pilot.position.y, p.z - pilot.position.z);
+        var p = actorPosition(actor);
+        if (!p) return;
+        var d = Math.hypot(p.x - pilotPosition.x, p.y - pilotPosition.y, p.z - pilotPosition.z);
         if (actor.campaignKind === 'rescue-target' && actor.rescuable !== false && actor.rescued !== true && d < rescueDistance) {
           rescueDistance = d;
           nearestRescue = actor;
