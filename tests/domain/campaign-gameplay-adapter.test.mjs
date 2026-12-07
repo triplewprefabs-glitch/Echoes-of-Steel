@@ -82,7 +82,10 @@ test("pilot rescues a nearby rescue target once using the existing interaction k
       root:new FakeNode("survivor-visual"),campaignActorId:"survivor-01",campaignKind:"rescue-target",
       rescuable:true,rescued:false
     }};
-    records.survivor.instance.root.position.set(0,1,0);
+    const parent = new FakeNode("survivor-parent");
+    parent.position.set(4,0,0);
+    records.survivor.instance.root.parent = parent;
+    records.survivor.instance.root.position.set(-4,1,0);
   },{onRescue:event=>rescueEvents.push(event.actorId)});
   gameplay.controller.exitMech({ eject: false });
   gameplay.pilot.physicsRoot.position.set(0,1,0);
