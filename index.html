@@ -374,6 +374,14 @@
       </div>
     </div>
 
+    <section id="campaign-objectives-hud" class="panel interactive" aria-live="polite" aria-label="Objetivos da missão" style="display:none;position:fixed;z-index:30;left:14px;top:205px;width:min(290px,calc(100vw - 28px));max-height:38vh;overflow:auto;padding:11px 12px;border:1px solid rgba(56,189,248,.35);border-radius:10px;background:rgba(5,12,25,.88);box-shadow:0 10px 35px rgba(0,0,0,.35);backdrop-filter:blur(8px);pointer-events:none;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+        <strong style="font-size:11px;letter-spacing:.12em;color:#bae6fd;">OBJETIVOS DA MISSÃO</strong>
+        <span id="campaign-objectives-count" style="font:11px monospace;color:#cbd5e1;">0/0</span>
+      </div>
+      <div id="campaign-objectives-list" style="display:flex;flex-direction:column;gap:7px;"></div>
+    </section>
+
     <div id="diag-error-banner" class="panel diag-banner interactive hidden">
       <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(244,63,94,0.35);padding-bottom:4px;">
         <strong style="font-size:11px;color:#fda4af;">DIAGNÓSTICO EM TELA</strong>
@@ -613,6 +621,55 @@
       var campaignTrainingSnapshot = null;
       var campaignActiveSetEnabled = null;
       var campaignVictoryPending = null;
+      var campaignObjectiveHudSignature = '';
+
+      function updateCampaignObjectiveHud() {
+        var panel = document.getElementById('campaign-objectives-hud');
+        var list = document.getElementById('campaign-objectives-list');
+        var count = document.getElementById('campaign-objectives-count');
+        var active = campaignDirector && campaignDirector.session;
+        if (!panel || !list || !count || !active || typeof active.getObjectiveSnapshot !== 'function') {
+          if (panel) panel.style.display = 'none';
+          campaignObjectiveHudSignature = '';
+          return;
+        }
+        var snapshot = active.getObjectiveSnapshot();
+        var objectives = snapshot && Array.isArray(snapshot.objectives) ? snapshot.objectives : [];
+        if (!objectives.length) {
+          panel.style.display = 'none';
+          campaignObjectiveHudSignature = '';
+          return;
+        }
+        var completed = objectives.filter(function (item) { return item.complete; }).length;
+        var signature = JSON.stringify(objectives.map(function (item) {
+          return [item.id, item.description, item.progress, item.target, item.complete];
+        }));
+        panel.style.display = 'block';
+        count.textContent = completed + '/' + objectives.length;
+        if (signature === campaignObjectiveHudSignature) return;
+        campaignObjectiveHudSignature = signature;
+        while (list.firstChild) list.removeChild(list.firstChild);
+        objectives.forEach(function (objective) {
+          var row = document.createElement('div');
+          row.style.cssText = 'display:flex;align-items:flex-start;gap:8px;font-size:11px;line-height:1.35;color:' +
+            (objective.complete ? '#86efac' : '#e2e8f0') + ';';
+          var marker = document.createElement('span');
+          marker.textContent = objective.complete ? '✓' : '○';
+          marker.style.cssText = 'flex:0 0 14px;font-weight:900;color:' + (objective.complete ? '#4ade80' : '#7dd3fc') + ';';
+          var content = document.createElement('span');
+          content.style.cssText = 'min-width:0;flex:1;';
+          var description = document.createElement('span');
+          description.textContent = objective.description;
+          content.appendChild(description);
+          var progress = document.createElement('span');
+          progress.textContent = '  ' + objective.progress + '/' + objective.target;
+          progress.style.cssText = 'display:block;margin-top:2px;font:10px monospace;color:#94a3b8;';
+          content.appendChild(progress);
+          row.appendChild(marker);
+          row.appendChild(content);
+          list.appendChild(row);
+        });
+      }
 
 
       var state = {
@@ -7145,6 +7202,7 @@
               updateWeaponsAndCombat(dt);
               updateCameraFollow(dt);
             }
+            updateCampaignObjectiveHud();
             scene.render();
           });
 
