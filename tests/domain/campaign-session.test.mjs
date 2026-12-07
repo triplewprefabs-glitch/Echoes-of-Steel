@@ -20,7 +20,7 @@ function setup(ctx, failLoad=false){
     load(stage){ctx.MWCampaignSceneSchema.validateStage(stage);calls.push("load:"+stage.id); if(failLoad)throw new Error("load failed");opts.actorFactory({id:"neutral"},{});return {stageId:stage.id,actors:[],meshes:[],spawn:{x:1,y:0,z:0}};},
     dispose(){calls.push("runtime-dispose");}
   };}};
-  ctx.MWCampaignGameplay={create(opts){calls.push("gameplay-create:"+opts.stageId);return {
+  ctx.MWCampaignGameplay={create(opts){calls.push("gameplay-create:"+opts.stageId);calls.push("defeat-handler:"+typeof opts.onPlayerDefeated);return {
     controller:{},update(dt){calls.push("update:"+dt);},setEnabled(v){calls.push("enabled:"+v);},
     saveForNextStage(){calls.push("save");return {playerMode:"mech"};},dispose(){calls.push("gameplay-dispose");}
   };}};
@@ -29,13 +29,13 @@ function setup(ctx, failLoad=false){
 test("campaign session wires stage runtime, actor factory, gameplay and progression",async()=>{
   const ctx=await load(),calls=setup(ctx);
   const progression={completeStage(id){calls.push("complete:"+id);}};
-  const session=ctx.MWCampaignSession.create({BABYLON:{},scene:{},stage:{id:"stage-1"},originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},progression});
+  const session=ctx.MWCampaignSession.create({BABYLON:{},scene:{},stage:{id:"stage-1"},originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},progression,onPlayerDefeated(){}});
   session.update(.016);
   assert.equal(session.saveForNextStage().playerMode,"mech");
   session.completeStage();
   session.dispose();
   assert.equal(session.active,false);
-  assert.deepEqual(calls,["factory-create","runtime-create","validate","load:stage-1","actor:neutral","gameplay-create:stage-1","enabled:true","update:0.016","save","save","complete:stage-1","gameplay-dispose","runtime-dispose","factory-dispose"]);
+  assert.deepEqual(calls,["factory-create","runtime-create","validate","load:stage-1","actor:neutral","gameplay-create:stage-1","defeat-handler:function","enabled:true","update:0.016","save","save","complete:stage-1","gameplay-dispose","runtime-dispose","factory-dispose"]);
 });
 test("campaign session cleans up actor factory when stage construction fails",async()=>{
   const ctx=await load(),calls=setup(ctx,true);
