@@ -71,6 +71,34 @@ function setup(ctx, campaignRuntime, configureActors) {
   });
   return {gameplay,scene,state,actors};
 }
+test("pilot rescues a nearby rescue target once using the existing interaction key",async()=>{
+  const ctx=await load();
+  let rescueEvents=0;
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    records.survivor={descriptor:{id:"survivor-01",kind:"rescue-target"},kind:"rescue-target",instance:{
+      root:new FakeNode("survivor-visual"),campaignActorId:"survivor-01",campaignKind:"rescue-target",
+      rescuable:true,rescued:false
+    }};
+    records.survivor.instance.root.position.set(0,1,0);
+  });
+  gameplay.pilot.physicsRoot.position.set(0,1,0);
+  // The callback is observed through the public gameplay option in the dedicated session adapter;
+  // the actor state itself is authoritative here.
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(actors.survivor.instance.rescued,true);
+  assert.equal(actors.survivor.descriptor.rescued,true);
+  assert.equal(actors.survivor.instance.rescuable,false);
+  assert.equal(actors.survivor.instance.root.enabled,false);
+  ctx.dispatch("keyup",{code:"KeyE"});
+  gameplay.update(.016);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(actors.survivor.instance.rescued,true,"repeated interaction cannot rescue the same actor twice");
+  assert.equal(gameplay.controller.mode,"pilot","rescuing a person does not enter a mech");
+  gameplay.dispose();
+});
 test("campaign gameplay creates a separate player rig and moves it from campaign-only input",async()=>{
   const ctx=await load(),{gameplay}=setup(ctx);
   const before=gameplay.controller.activeRig.physicsRoot.position.x;
