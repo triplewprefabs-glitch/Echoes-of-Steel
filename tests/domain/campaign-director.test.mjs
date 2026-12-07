@@ -66,3 +66,27 @@ test("director can retry stage creation after a missing map is registered",async
   assert.equal(director.continueCampaign().activeStageId,"campaign-01");
   director.dispose();
 });
+
+test("director emits a stage completion summary before starting the next stage", async () => {
+  const ctx = await load(), registry = ctx.MWCampaignStageRegistry.create();
+  registry.register(stage("campaign-01", 1)); registry.register(stage("campaign-02", 2));
+  const progression = ctx.MWCampaignProgression.create({ stageIds: registry.ids(), storage: memoryStorage() });
+  const events = [];
+  const director = ctx.MWCampaignDirector.create({ registry, progression,
+    createSession(map) { return { update() {}, dispose() {}, saveForNextStage() {} }; },
+    onStageCompleted(map, snapshot, result) { events.push({ id: map.id, active: snapshot.active, result }); }
+  });
+  director.start();
+  const snapshot = director.completeCurrent();
+  assert.equal(events.length, 1);
+  assert.equal(events[0].id, "campaign-01");
+  assert.equal(events[0].result.completedCount, 1);
+  assert.equal(events[0].result.totalStages, 2);
+  assert.equal(events[0].result.nextStageId, "campaign-02");
+  assert.equal(events[0].result.campaignComplete, false);
+  assert.equal(snapshot.activeStageId, "campaign-02");
+  director.completeCurrent();
+  assert.equal(events[1].result.campaignComplete, true);
+  assert.equal(events[1].result.completedCount, 2);
+  director.dispose();
+});
