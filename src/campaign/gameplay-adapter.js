@@ -365,6 +365,7 @@
       var nearestRescue = null, rescueDistance = 1.65;
       var nearestCheckpoint = null, checkpointDistance = 1.65;
       var nearestMech = null, mechDistance = 1.65;
+      var nearestPickup = null, pickupDistance = 1.65;
       var records = actorFactory.getActors();
       records.forEach(function (actor) {
         if (!actor) return;
@@ -378,6 +379,9 @@
         } else if (actor.campaignKind === 'checkpoint' && actor.activated !== true && d < checkpointDistance) {
           checkpointDistance = d;
           nearestCheckpoint = actor;
+        } else if (actor.campaignKind === 'pickup' && actor.collected !== true && d < pickupDistance) {
+          pickupDistance = d;
+          nearestPickup = actor;
         } else if (actor.campaignKind === 'neutral-mech' && actor.pilotable === true && d < mechDistance) {
           mechDistance = d;
           nearestMech = actor.campaignActorId;
@@ -408,6 +412,18 @@
             actorId: nearestCheckpoint.campaignActorId,
             position: { x: checkpointPosition.x, y: checkpointPosition.y, z: Number(checkpointPosition.z) || 0 }
           });
+        }
+        return;
+      }
+      if (nearestPickup) {
+        nearestPickup.collected = true;
+        var pickupRecord = actorFactory.getActor(nearestPickup.campaignActorId);
+        if (pickupRecord && pickupRecord.descriptor) pickupRecord.descriptor.collected = true;
+        [nearestPickup.physicsRoot, nearestPickup.campaignPhysicsRoot, nearestPickup.root].forEach(function (node) {
+          if (node && typeof node.setEnabled === 'function') node.setEnabled(false);
+        });
+        if (typeof options.onPickup === 'function') {
+          options.onPickup({ actorId: nearestPickup.campaignActorId, rewardId: pickupRecord && pickupRecord.descriptor.rewardId, distance: pickupDistance });
         }
         return;
       }
