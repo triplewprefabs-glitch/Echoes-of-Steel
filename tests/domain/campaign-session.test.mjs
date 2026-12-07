@@ -18,7 +18,7 @@ function setup(ctx, failLoad=false){
   ctx.MWCampaignMechState={create(){return state;}};
   ctx.MWCampaignVisualAdapter={create(){calls.push("factory-create");return actors;}};
   ctx.MWCampaignRuntime={create(opts){calls.push("runtime-create");return {
-    load(stage){ctx.MWCampaignSceneSchema.validateStage(stage);calls.push("load:"+stage.id); if(failLoad)throw new Error("load failed");opts.actorFactory({id:"neutral"},{});(stage.structureEvents||[]).forEach(event=>opts.onStructureDestroyed(event));return {stageId:stage.id,actors:[],meshes:[],spawn:{x:1,y:0,z:0}};},
+    load(stage){ctx.MWCampaignSceneSchema.validateStage(stage);calls.push("load:"+stage.id); if(failLoad)throw new Error("load failed");opts.actorFactory({id:"neutral"},{});(stage.structureEvents||[]).forEach(event=>opts.onStructureDestroyed(event));return {stageId:stage.id,actors:[],meshes:[{metadata:{sceneObjectId:"ship-core"},position:{x:12,y:4,z:2}},{metadata:{sceneObjectId:"ship-spawn"},position:{x:30,y:8,z:5}}],spawn:{x:1,y:0,z:0}};},
     dispose(){calls.push("runtime-dispose");}
   };}};
   ctx.MWCampaignGameplay={create(opts){calls.push("gameplay-create:"+opts.stageId);calls.push("defeat-handler:"+typeof opts.onPlayerDefeated);return {
@@ -133,12 +133,12 @@ test("campaign session starts wave defense from the stage definition without a r
       waveDefense:{
         targetId:"ship-core",baseHealth:40,
         sectors:[{id:"core",targetId:"ship-core"}],
-        spawnPoints:[{id:"front",lane:"front"}],
+        spawnPoints:[{id:"front",lane:"front",anchorId:"ship-spawn",offset:{x:1,y:2,z:3}}],
         waves:[{units:[{type:"sphere-drone",count:2,spawnLane:"front",targetSector:"core"}],spawnInterval:0}]
       }
     },
     originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
-    spawnWaveEnemy(type,meta){return "stage-wave-"+(++next);}
+    spawnWaveEnemy(type,meta){assert.deepEqual(meta.spawnPosition,{x:31,y:10,z:8});assert.deepEqual(meta.targetPosition,{x:12,y:4,z:2});return "stage-wave-"+(++next);}
   });
   assert.equal(session.getWaveDefenseSnapshot().state,"ready");
   assert.equal(session.startWaveDefense(),true);
