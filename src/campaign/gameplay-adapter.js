@@ -164,7 +164,7 @@
         var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
         rig.physicsRoot.metadata = { campaignActorId: PLAYER_TARGET_ID, campaignStageId: options.stageId || null, campaignKind: 'campaign-player' };
         rig.loadout = null;
-        rig.pilotVisual = { group: group, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0 };
+        rig.pilotVisual = { group: group, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0, landingTime: null };
         group.setEnabled(false);
         rig.visible = false;
         return rig;
@@ -1380,13 +1380,21 @@
         visual.time += dt;
         var airbornePose = rig.ejectionState === 'launched' || rig.ejectionState === 'airborne';
         var landingPose = rig.ejectionState === 'landed';
-        var blend = airbornePose ? 1 : 0;
-        var flutter = Math.sin(visual.time * 13) * 0.045 * blend;
-        visual.group.rotation.z = airbornePose ? -Math.max(-0.22, Math.min(0.22, rig.velocityY * 0.018)) : 0;
-        visual.armL.rotation.z = (airbornePose ? -0.92 : landingPose ? -0.48 : 0) + flutter;
-        visual.armR.rotation.z = (airbornePose ? 0.92 : landingPose ? 0.48 : 0) - flutter;
-        visual.legL.rotation.z = (airbornePose ? 0.52 : landingPose ? -0.32 : 0) + flutter * 0.5;
-        visual.legR.rotation.z = (airbornePose ? -0.52 : landingPose ? -0.32 : 0) - flutter * 0.5;
+        if (airbornePose) visual.landingTime = null;
+        if (landingPose && visual.landingTime === null) visual.landingTime = 0;
+        if (landingPose) visual.landingTime += dt;
+        var flutter = Math.sin(visual.time * 13) * 0.045 * (airbornePose ? 1 : 0);
+        var recovery = landingPose ? Math.max(0, Math.min(1, (visual.landingTime - 0.18) / 0.72)) : 1;
+        recovery = recovery * recovery * (3 - 2 * recovery);
+        var impactBlend = landingPose ? 1 - recovery : 0;
+        var landingArm = -0.62 * impactBlend;
+        var landingLeg = -0.72 * impactBlend;
+        var landingTilt = 0.10 * impactBlend;
+        visual.group.rotation.z = airbornePose ? -Math.max(-0.22, Math.min(0.22, rig.velocityY * 0.018)) : landingTilt;
+        visual.armL.rotation.z = (airbornePose ? -0.92 : landingArm) + flutter;
+        visual.armR.rotation.z = (airbornePose ? 0.92 : -landingArm) - flutter;
+        visual.legL.rotation.z = (airbornePose ? 0.52 : landingLeg) + flutter * 0.5;
+        visual.legR.rotation.z = (airbornePose ? -0.52 : landingLeg) - flutter * 0.5;
         visual.jet.setEnabled(airbornePose);
         visual.jet.scaling.y = airbornePose ? 0.85 + Math.abs(Math.sin(visual.time * 22)) * 0.45 : 0.01;
       }
