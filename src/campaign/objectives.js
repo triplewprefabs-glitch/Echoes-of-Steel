@@ -40,13 +40,26 @@
       });
       return matched;
     }
+    function advanceSurvival(deltaTime) {
+      var delta = Number(deltaTime);
+      if (!Number.isFinite(delta) || delta <= 0) return 0;
+      var advanced = 0;
+      states.forEach(function (item) {
+        if (item.type !== 'survive' || item.complete) return;
+        var previous = item.progress;
+        item.progress = Math.min(item.target, previous + delta);
+        item.complete = item.progress >= item.target;
+        if (item.progress !== previous) advanced++;
+      });
+      return advanced;
+    }
     function restore(snapshot) {
       if (!snapshot || !Array.isArray(snapshot.objectives)) return false;
       var incoming = new Map(snapshot.objectives.map(function (item) { return [item.id, item]; }));
       states.forEach(function (item) {
         var saved = incoming.get(item.id);
         if (!saved || saved.type !== item.type || saved.targetId !== item.targetId ||
-            !Number.isInteger(saved.progress) || saved.progress < 0 || saved.progress > item.target) return;
+            !Number.isFinite(saved.progress) || saved.progress < 0 || saved.progress > item.target) return;
         item.progress = saved.progress;
         item.complete = item.progress >= item.target;
       });
@@ -59,7 +72,7 @@
       });
       return Object.freeze({ complete: list.every(function (item) { return item.complete; }), objectives: list });
     }
-    return Object.freeze({ report: report, reportMatching: reportMatching, restore: restore, getSnapshot: snapshot,
+    return Object.freeze({ report: report, reportMatching: reportMatching, advanceSurvival: advanceSurvival, restore: restore, getSnapshot: snapshot,
       isComplete: function () { return states.every(function (item) { return item.complete; }); } });
   }
 
