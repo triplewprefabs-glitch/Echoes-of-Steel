@@ -72,6 +72,8 @@
         spawnMechVisual: options.spawnMechVisual,
         animateRig: options.animateRig,
         onProjectileHit: options.onProjectileHit,
+        onPlayerDamaged: options.onPlayerDamaged,
+        onPlayerDefeated: options.onPlayerDefeated,
         autoStart: options.autoStart
       });
       gameplay.setEnabled(options.enabled !== false);
