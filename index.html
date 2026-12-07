@@ -583,6 +583,7 @@
   <script src="./src/campaign/gameplay-adapter.js"></script>
   <script src="./src/campaign/enemy-behavior.js"></script>
   <script src="./src/campaign/wave-defense.js"></script>
+  <script src="./src/campaign/objectives.js"></script>
   <script src="./src/campaign/session.js"></script>
   <script src="./src/campaign/director.js"></script>
   <!-- Campaign player control is isolated from the training-mode controller. -->
@@ -887,6 +888,8 @@
                 stageId: stage.id,
                 update: activeSession.update,
                 isExitReached: activeSession.isExitReached,
+                reportObjectiveProgress: activeSession.reportObjectiveProgress,
+                getObjectiveSnapshot: activeSession.getObjectiveSnapshot,
                 setEnabled: activeSession.setEnabled,
                 saveForNextStage: activeSession.saveForNextStage,
                 completeStage: activeSession.completeStage,
