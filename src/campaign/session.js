@@ -34,6 +34,7 @@
     var waveDefense = null;
     var loadedStage = null;
     var disposed = false;
+    var exitReached = false;
 
     try {
       actorFactory = root.MWCampaignVisualAdapter.create({
@@ -115,8 +116,28 @@
       if (disposed) return false;
       gameplay.update(dt);
       if (waveDefense) waveDefense.update(dt);
+      if (!exitReached) {
+        var activeRig = gameplay.controller && gameplay.controller.activeRig;
+        var actor = activeRig || gameplay.pilot;
+        var position = actor && actor.physicsRoot && actor.physicsRoot.position;
+        if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
+          var dx = position.x - loadedStage.exit.x;
+          var dy = position.y - (loadedStage.exit.y + 0.48);
+          var dz = position.z - loadedStage.exit.z;
+          var withinExit = Math.abs(dx) <= 1.6 && Math.abs(dy) <= 1.5 && Math.abs(dz) <= 1.1;
+          var defenseComplete = !waveDefense || waveDefense.getSnapshot().state === 'victory';
+          var pilotAlive = !gameplay.pilot || (gameplay.pilot.hp > 0 && !(gameplay.pilot.pilotVisual && gameplay.pilot.pilotVisual.dead));
+          if (withinExit && defenseComplete && pilotAlive) {
+            exitReached = true;
+            if (typeof options.onExitReached === 'function') options.onExitReached({
+              stageId: stage.id, position: { x: position.x, y: position.y, z: position.z }
+            });
+          }
+        }
+      }
       return true;
     }
+    function isExitReached() { return exitReached; }
     function applyAreaDamage(blast) {
       if (disposed) throw new Error('Campaign session is disposed');
       return runtime.applyAreaDamage(blast);
@@ -169,6 +190,7 @@
       meshes: loadedStage.meshes,
       controller: gameplay.controller,
       update: update,
+      isExitReached: isExitReached,
       setEnabled: setEnabled,
       applyAreaDamage: applyAreaDamage,
       damageDebris: damageDebris,
