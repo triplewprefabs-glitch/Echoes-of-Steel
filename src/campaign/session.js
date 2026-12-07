@@ -181,6 +181,14 @@
       if (disposed || !objectives) return false;
       return objectives.report(id, amount);
     }
+    function clearCheckpoint() {
+      if (disposed) return false;
+      checkpoint = null;
+      if (storage && typeof storage.removeItem === 'function') {
+        try { storage.removeItem(checkpointStorageKey); } catch (_) {}
+      }
+      return true;
+    }
     function getCheckpointSnapshot() {
       return checkpoint ? JSON.parse(JSON.stringify(checkpoint)) : null;
     }
@@ -248,6 +256,7 @@
       reportObjectiveProgress: reportObjectiveProgress,
       getObjectiveSnapshot: getObjectiveSnapshot,
       getCheckpointSnapshot: getCheckpointSnapshot,
+      clearCheckpoint: clearCheckpoint,
       respawnAtCheckpoint: respawnAtCheckpoint,
       setEnabled: setEnabled,
       applyAreaDamage: applyAreaDamage,
