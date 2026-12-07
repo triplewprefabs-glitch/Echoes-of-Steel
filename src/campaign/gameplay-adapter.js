@@ -784,10 +784,12 @@
 
     function actorPosition(actor) {
       if (!actor) return null;
-      var node = actor.physicsRoot || actor.root || actor;
-      var position = node.position;
-      if ((!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) &&
-          typeof node.getAbsolutePosition === 'function') position = node.getAbsolutePosition();
+      var node = actor.physicsRoot || actor.campaignPhysicsRoot || actor.root || actor;
+      // Interaction ranges are measured in world space. A visual actor may be
+      // nested below translated/rotated scene nodes, so local position is not
+      // sufficient when Babylon can provide its absolute position.
+      var position = node && typeof node.getAbsolutePosition === 'function'
+        ? node.getAbsolutePosition() : (node && node.position);
       if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return null;
       return { x: position.x, y: position.y, z: Number(position.z) || 0 };
     }
