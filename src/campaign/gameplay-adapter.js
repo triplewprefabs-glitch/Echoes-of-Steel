@@ -298,10 +298,23 @@
       var health = Math.max(0, before - damage);
       rig.hp = health;
       record.descriptor.hp = health;
-      record.descriptor.maxHp = Number.isFinite(rig.maxHp) ? rig.maxHp : record.descriptor.maxHp;
-      if (typeof options.onActorDamaged === 'function') {
-        options.onActorDamaged({ actorId: actorId, actor: rig, damage: before - health, health: health, source: source || null });
-      }
+      var maxHp = Number(rig.maxHp) > 0 ? Number(rig.maxHp) : Number(record.descriptor.maxHp) || before;
+      rig.maxHp = maxHp;
+      record.descriptor.maxHp = maxHp;
+      var healthPercent = maxHp > 0 ? health / maxHp : 0;
+      var damageStage = health <= 0 ? 'destroyed' :
+        healthPercent <= 0.15 ? 'critical' :
+        healthPercent <= 0.30 ? 'severe' :
+        healthPercent <= 0.50 ? 'heavy' :
+        healthPercent <= 0.75 ? 'damaged' : 'intact';
+      var damageEvent = {
+        actorId: actorId, actor: rig, damage: before - health, health: health,
+        maxHp: maxHp, healthPercent: healthPercent, stage: damageStage, source: source || null
+      };
+      var visualCallbacks = rig.campaignDamageCallbacks ||
+        (rig.visualHandle && rig.visualHandle.campaignDamageCallbacks) || {};
+      if (typeof visualCallbacks.onDamage === 'function') visualCallbacks.onDamage(damageEvent);
+      if (typeof options.onActorDamaged === 'function') options.onActorDamaged(damageEvent);
       var destroyed = health <= 0;
       if (destroyed) {
         rig.destroyed = true;
@@ -312,8 +325,9 @@
         if (rig.root && typeof rig.root.setEnabled === 'function') rig.root.setEnabled(false);
         rig.visible = false;
         if (controller && controller.mode === 'mech' && controller.activeRig === rig) controller.exitMech();
+        if (typeof visualCallbacks.onDeath === 'function') visualCallbacks.onDeath(damageEvent);
         if (typeof options.onActorDestroyed === 'function') {
-          options.onActorDestroyed({ actorId: actorId, actor: rig, source: source || null });
+          options.onActorDestroyed(damageEvent);
         }
       }
       return { handled: true, ignored: false, actorId: actorId, applied: before - health, health: health, destroyed: destroyed };
