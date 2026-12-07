@@ -1275,6 +1275,23 @@ test("pilot death locks controls and plays a short collapse animation", async ()
   gameplay.dispose();
 });
 
+test("destroying the original occupied mech kills the pilot without ejecting", async () => {
+  const ctx = await load();
+  const { gameplay } = setup(ctx, {});
+  assert.equal(gameplay.controller.mode, "mech");
+  const result = gameplay.damagePlayer(gameplay.controller.activeRig.hp, "enemy-projectile");
+  assert.equal(result.defeated, true);
+  assert.equal(gameplay.controller.mode, "pilot");
+  assert.equal(gameplay.pilot.hp, 0);
+  assert.equal(gameplay.pilot.isAirborne, false);
+  assert.equal(gameplay.pilot.ejectionState, "none");
+  assert.equal(gameplay.pilot.pilotVisual.deathTime, 0);
+  assert.equal(result.deathAnimationDuration, 0.85);
+  gameplay.update(0.2);
+  assert.ok(gameplay.pilot.pilotVisual.group.rotation.z < -0.1);
+  gameplay.dispose();
+});
+
 test("destroying a mech with its pilot inside kills the pilot without a successful ejection", async () => {
   const ctx = await load();
   const { gameplay } = setup(ctx);
