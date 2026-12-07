@@ -114,6 +114,20 @@
       return snapshot();
     }
 
+    function restartCurrent() {
+      if (disposed) throw new Error('Campaign director is disposed');
+      if (!session || !activeStageId) throw new Error('No campaign stage is active');
+      var stageId = activeStageId, old = session;
+      session = null;
+      if (typeof old.clearCheckpoint === 'function') old.clearCheckpoint();
+      old.dispose();
+      var next = createStageSession(stageId, { restart: true });
+      session = next;
+      activeStageId = stageId;
+      if (typeof options.onStageStarted === 'function') options.onStageStarted(registry.get(stageId), snapshot());
+      return snapshot();
+    }
+
     function exit() {
       if (!session) return snapshot();
       var old = session;
@@ -142,6 +156,7 @@
       continueCampaign: continueCampaign,
       update: update,
       completeCurrent: completeCurrent,
+      restartCurrent: restartCurrent,
       exit: exit,
       reset: reset,
       dispose: dispose,
