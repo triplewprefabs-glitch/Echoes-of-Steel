@@ -987,3 +987,37 @@ test("ground enemy refuses unreachable or collapsing elevators for a different-l
     gameplay.dispose();
   }
 });
+
+
+test("campaign enemy part meshes are registered as individual projectile hit targets", async () => {
+  const ctx = await load();
+  const partMesh = new FakeMesh("enemy-right-arm");
+  partMesh.position.set(2.4, 1.2, 0);
+  const partEvents = [];
+  const { gameplay, actors } = setup(ctx, null, (records) => {
+    records.enemy1.instance.campaignParts = {
+      rightArm: { mesh: partMesh, hp: 12, maxHp: 12 }
+    };
+    records.enemy1.instance.campaignDamageCallbacks = {
+      onPartDamage(event) { partEvents.push(["damage", event.partId, event.health]); },
+      onPartDestroyed(event) { partEvents.push(["destroyed", event.partId]); }
+    };
+  });
+  gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 6, attackRange: 1, attackCooldown: 0.5, damage: 10, chaseSpeed: 2
+  });
+  assert.equal(partMesh.metadata.campaignActorId, "enemy1");
+  assert.equal(partMesh.metadata.campaignKind, "enemy");
+  assert.equal(partMesh.metadata.campaignPartId, "rightArm");
+  assert.equal(partMesh.checkCollisions, true);
+  const first = gameplay.damageEnemyPart("enemy1", "rightArm", 5, "campaign-player");
+  assert.equal(first.health, 7);
+  assert.equal(first.destroyed, false);
+  const last = gameplay.damageEnemyPart("enemy1", "rightArm", 7, "campaign-player", { x: 2, y: 1, z: 0 });
+  assert.equal(last.destroyed, true);
+  assert.equal(partMesh.parent, null);
+  assert.equal(partMesh.checkCollisions, true);
+  assert.deepEqual(partEvents, [["damage", "rightArm", 7], ["damage", "rightArm", 0], ["destroyed", "rightArm"]]);
+  assert.equal(gameplay.getDetachedParts().length, 1);
+  gameplay.dispose();
+});
