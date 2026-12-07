@@ -78,14 +78,14 @@ test("pilot rescues a nearby rescue target once using the existing interaction k
   const ctx=await load();
   const rescueEvents=[];
   const {gameplay,actors}=setup(ctx,null,records=>{
-    records.survivor={descriptor:{id:"survivor-01",kind:"rescue-target"},kind:"rescue-target",instance:{
+    records["survivor-01"]={descriptor:{id:"survivor-01",kind:"rescue-target"},kind:"rescue-target",instance:{
       root:new FakeNode("survivor-visual"),campaignActorId:"survivor-01",campaignKind:"rescue-target",
       rescuable:true,rescued:false
     }};
     const parent = new FakeNode("survivor-parent");
     parent.position.set(4,0,0);
-    records.survivor.instance.root.parent = parent;
-    records.survivor.instance.root.position.set(-4,1,0);
+    records["survivor-01"].instance.root.parent = parent;
+    records["survivor-01"].instance.root.position.set(-4,1,0);
   },{onRescue:event=>rescueEvents.push(event.actorId)});
   gameplay.controller.exitMech({ eject: false });
   gameplay.pilot.physicsRoot.position.set(0,1,0);
@@ -94,16 +94,16 @@ test("pilot rescues a nearby rescue target once using the existing interaction k
   gameplay.setEnabled(true);
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
-  assert.equal(actors.survivor.instance.rescued,true);
-  assert.equal(actors.survivor.descriptor.rescued,true);
-  assert.equal(actors.survivor.instance.rescuable,false);
-  assert.equal(actors.survivor.instance.root.enabled,false);
+  assert.equal(actors["survivor-01"].instance.rescued,true);
+  assert.equal(actors["survivor-01"].descriptor.rescued,true);
+  assert.equal(actors["survivor-01"].instance.rescuable,false);
+  assert.equal(actors["survivor-01"].instance.root.enabled,false);
   assert.deepEqual(rescueEvents,["survivor-01"]);
   ctx.dispatch("keyup",{code:"KeyE"});
   gameplay.update(.016);
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
-  assert.equal(actors.survivor.instance.rescued,true,"repeated interaction cannot rescue the same actor twice");
+  assert.equal(actors["survivor-01"].instance.rescued,true,"repeated interaction cannot rescue the same actor twice");
   assert.deepEqual(rescueEvents,["survivor-01"],"the rescue callback is emitted exactly once");
   assert.equal(gameplay.controller.mode,"pilot","rescuing a person does not enter a mech");
   gameplay.dispose();
@@ -112,18 +112,18 @@ test("pilot activates the nearest checkpoint once through the interaction key",a
   const ctx=await load();
   const activations=[];
   const {gameplay,actors}=setup(ctx,null,records=>{
-    records.checkpoint={descriptor:{id:"checkpoint-01",kind:"checkpoint"},kind:"checkpoint",instance:{
+    records["checkpoint-01"]={descriptor:{id:"checkpoint-01",kind:"checkpoint"},kind:"checkpoint",instance:{
       root:new FakeNode("checkpoint-visual"),campaignActorId:"checkpoint-01",campaignKind:"checkpoint",activated:false
     }};
-    records.checkpoint.instance.root.position.set(0,1,0);
+    records["checkpoint-01"].instance.root.position.set(0,1,0);
   },{onCheckpointActivated:event=>activations.push(event.actorId)});
   gameplay.controller.exitMech({ eject: false });
   gameplay.pilot.physicsRoot.position.set(0,1,0);
   gameplay.setEnabled(true);
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
-  assert.equal(actors.checkpoint.instance.activated,true);
-  assert.equal(actors.checkpoint.descriptor.activated,true);
+  assert.equal(actors["checkpoint-01"].instance.activated,true);
+  assert.equal(actors["checkpoint-01"].descriptor.activated,true);
   assert.deepEqual(activations,["checkpoint-01"]);
   ctx.dispatch("keyup",{code:"KeyE"});
   gameplay.update(.016);
@@ -1422,19 +1422,19 @@ test("pilot collects a nearby hidden reward pickup once with the existing intera
   const ctx=await load();
   const pickups=[];
   const {gameplay,actors}=setup(ctx,null,records=>{
-    records.hidden={descriptor:{id:"hidden-part-01",kind:"pickup",rewardId:"hidden-part"},kind:"pickup",instance:{
+    records["hidden-part-01"]={descriptor:{id:"hidden-part-01",kind:"pickup",rewardId:"hidden-part"},kind:"pickup",instance:{
       root:new FakeNode("hidden-pickup"),campaignActorId:"hidden-part-01",campaignKind:"pickup",collected:false
     }};
-    records.hidden.instance.root.position.set(0,1,0);
+    records["hidden-part-01"].instance.root.position.set(0,1,0);
   },{onPickup:event=>pickups.push(event.rewardId)});
   gameplay.controller.exitMech({ eject: false });
   gameplay.pilot.physicsRoot.position.set(0,1,0);
   gameplay.setEnabled(true);
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
-  assert.equal(actors.hidden.instance.collected,true);
-  assert.equal(actors.hidden.descriptor.collected,true);
-  assert.equal(actors.hidden.instance.root.enabled,false);
+  assert.equal(actors["hidden-part-01"].instance.collected,true);
+  assert.equal(actors["hidden-part-01"].descriptor.collected,true);
+  assert.equal(actors["hidden-part-01"].instance.root.enabled,false);
   assert.deepEqual(pickups,["hidden-part"]);
   ctx.dispatch("keyup",{code:"KeyE"});
   gameplay.update(.016);
