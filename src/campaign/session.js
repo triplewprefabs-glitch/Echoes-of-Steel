@@ -31,7 +31,8 @@
     var actorFactory = null;
     var runtime = null;
     var gameplay = null;
-    var waveDefense = null;\n    var shipDamageAdapter = null;
+    var waveDefense = null;
+    var shipDamageAdapter = null;
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
@@ -213,7 +214,8 @@
         if (defenseConfig.autoStart === true) waveDefense.start();
       }
     } catch (error) {
-      try { if (waveDefense) waveDefense.dispose(); } catch (_) {}\n      try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (_) {}
+      try { if (waveDefense) waveDefense.dispose(); } catch (_) {}
+      try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (_) {}
       try { if (shipDamageVisuals) shipDamageVisuals.dispose(); } catch (_) {}
       try { if (gameplay && typeof gameplay.dispose === 'function') gameplay.dispose(); } catch (_) {}
       try { if (runtime && typeof runtime.dispose === 'function') runtime.dispose(); } catch (_) {}
@@ -326,7 +328,8 @@
       if (disposed) return;
       disposed = true;
       var cleanupError = null;
-      try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }\n      try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
+      try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }
+      try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { if (shipDamageVisuals) shipDamageVisuals.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { gameplay.dispose(); } catch (error) { cleanupError = error; }
       try { runtime.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
@@ -355,7 +358,7 @@
       reportWaveEnemyDefeated: reportWaveEnemyDefeated,
       waveEnemyReachedBase: waveEnemyReachedBase,
       getWaveDefenseSnapshot: getWaveDefenseSnapshot,
-      getShipDamageSnapshot: getShipDamageSnapshot,\n      getShipDamageSnapshot: getShipDamageSnapshot,
+      getShipDamageSnapshot: getShipDamageSnapshot,
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
       dispose: dispose,
