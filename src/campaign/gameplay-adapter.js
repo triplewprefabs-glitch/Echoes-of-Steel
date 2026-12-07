@@ -681,7 +681,27 @@
         },
         attackTarget: function (targetActorId, config) {
           return fireEnemyWeapon(enemyActorId, targetActorId, config || {});
+        },
+        isWeaponAvailable: function (side) {
+          return isEnemyWeaponAvailable(enemyActorId, side);
         }
+      });
+    }
+
+    function isEnemyWeaponAvailable(enemyActorId, side) {
+      var record = actorFactory.getActor(enemyActorId);
+      if (!record || record.kind !== 'enemy' || !record.instance ||
+          (side !== 'left' && side !== 'right')) return false;
+      var enemy = record.instance;
+      var definition = record.enemyDefinition || enemy.campaignEnemyDefinition || {};
+      if (!definition.weapons || !definition.weapons[side]) return false;
+      var maxHp = Number(enemy.maxHp) || Number(definition.stats && definition.stats.maxHp);
+      if (maxHp > 0 && Number(enemy.hp) / maxHp <= 0.15) return false;
+      var parts = enemy.campaignParts || enemy.parts || {};
+      return !Object.keys(parts).some(function (partId) {
+        var part = parts[partId];
+        return part && typeof part === 'object' && part.weaponSide === side &&
+          (part.destroyed === true || Number(part.hp) <= 0);
       });
     }
 
@@ -737,6 +757,9 @@
       var profile = definition.weapons && definition.weapons[side];
       if (!profile) {
         return { handled: false, ignored: true, reason: 'enemy-weapon-profile-unavailable' };
+      }
+      if (!isEnemyWeaponAvailable(enemyActorId, side)) {
+        return { handled: false, ignored: true, reason: 'enemy-weapon-disabled' };
       }
       var muzzle = resolveEnemyMuzzlePosition(record, side);
       if (!muzzle) {
