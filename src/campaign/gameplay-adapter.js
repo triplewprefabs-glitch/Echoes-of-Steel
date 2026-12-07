@@ -164,7 +164,7 @@
         var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
         rig.physicsRoot.metadata = { campaignActorId: PLAYER_TARGET_ID, campaignStageId: options.stageId || null, campaignKind: 'campaign-player' };
         rig.loadout = null;
-        rig.pilotVisual = { group: group, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0, landingTime: null };
+        rig.pilotVisual = { group: group, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0, landingTime: null, gaitTime: 0, jumpWasAirborne: false, jumpLandingTime: null };
         group.setEnabled(false);
         rig.visible = false;
         return rig;
@@ -1383,18 +1383,42 @@
         if (airbornePose) visual.landingTime = null;
         if (landingPose && visual.landingTime === null) visual.landingTime = 0;
         if (landingPose) visual.landingTime += dt;
-        var flutter = Math.sin(visual.time * 13) * 0.045 * (airbornePose ? 1 : 0);
         var recovery = landingPose ? Math.max(0, Math.min(1, (visual.landingTime - 0.18) / 0.72)) : 1;
         recovery = recovery * recovery * (3 - 2 * recovery);
         var impactBlend = landingPose ? 1 - recovery : 0;
-        var landingArm = -0.62 * impactBlend;
-        var landingLeg = -0.72 * impactBlend;
-        var landingTilt = 0.10 * impactBlend;
-        visual.group.rotation.z = airbornePose ? -Math.max(-0.22, Math.min(0.22, rig.velocityY * 0.018)) : landingTilt;
-        visual.armL.rotation.z = (airbornePose ? -0.92 : landingArm) + flutter;
-        visual.armR.rotation.z = (airbornePose ? 0.92 : -landingArm) - flutter;
-        visual.legL.rotation.z = (airbornePose ? 0.52 : landingLeg) + flutter * 0.5;
-        visual.legR.rotation.z = (airbornePose ? -0.52 : landingLeg) - flutter * 0.5;
+        if (landingPose && visual.landingTime >= 0.9 && rig.grounded) {
+          rig.ejectionState = 'none';
+          landingPose = false;
+          impactBlend = 0;
+        }
+        var normalJump = !rig.grounded && rig.velocityY > 0 && rig.ejectionState === 'none';
+        if (normalJump) {
+          visual.jumpWasAirborne = true;
+          visual.jumpLandingTime = null;
+        } else if (rig.grounded && visual.jumpWasAirborne) {
+          visual.jumpWasAirborne = false;
+          visual.jumpLandingTime = 0;
+        }
+        if (visual.jumpLandingTime !== null) {
+          visual.jumpLandingTime += dt;
+          if (visual.jumpLandingTime >= 0.24) visual.jumpLandingTime = null;
+        }
+        var jumpImpact = visual.jumpLandingTime === null ? 0 : Math.max(0, 1 - visual.jumpLandingTime / 0.24);
+        var moving = rig.grounded && Math.abs(input.x) > 0.05 && !landingPose;
+        var gaitRate = Math.abs(input.x) > 0.75 ? 13 : 8;
+        if (moving) visual.gaitTime += dt * gaitRate;
+        var gait = moving ? Math.sin(visual.gaitTime) * (gaitRate > 10 ? 0.88 : 0.56) : 0;
+        var flutter = Math.sin(visual.time * 13) * 0.045 * (airbornePose ? 1 : 0);
+        var landingArm = -0.62 * impactBlend - 0.34 * jumpImpact;
+        var landingLeg = -0.72 * impactBlend - 0.46 * jumpImpact;
+        var landingTilt = 0.10 * impactBlend + 0.06 * jumpImpact;
+        var jumpArm = normalJump ? -0.30 : 0;
+        var jumpLeg = normalJump ? 0.30 : 0;
+        visual.group.rotation.z = airbornePose ? -Math.max(-0.22, Math.min(0.22, rig.velocityY * 0.018)) : landingTilt + (moving ? Math.sin(visual.gaitTime * 2) * 0.018 : 0);
+        visual.armL.rotation.z = airbornePose ? -0.92 + flutter : landingPose ? landingArm : normalJump ? jumpArm : gait * 0.48;
+        visual.armR.rotation.z = airbornePose ? 0.92 - flutter : landingPose ? -landingArm : normalJump ? -jumpArm : -gait * 0.48;
+        visual.legL.rotation.z = airbornePose ? 0.52 + flutter * 0.5 : landingPose ? landingLeg : normalJump ? jumpLeg : gait;
+        visual.legR.rotation.z = airbornePose ? -0.52 - flutter * 0.5 : landingPose ? landingLeg : normalJump ? -jumpLeg : -gait;
         visual.jet.setEnabled(airbornePose);
         visual.jet.scaling.y = airbornePose ? 0.85 + Math.abs(Math.sin(visual.time * 22)) * 0.45 : 0.01;
       }
