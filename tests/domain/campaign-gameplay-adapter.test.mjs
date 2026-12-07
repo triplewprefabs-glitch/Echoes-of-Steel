@@ -141,6 +141,7 @@ test("campaign interaction enters an abandoned mech, exits to pilot, and can res
   assert.deepEqual(actors.wreck.descriptor.loadout,abandonedRig.loadout);
   ctx.dispatch("keyup",{code:"KeyE"});
   gameplay.update(.016);
+  gameplay.pilot.physicsRoot.position.copyFrom(abandonedRig.root.getAbsolutePosition());
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
   assert.equal(gameplay.controller.getSnapshot().source,"abandoned");
