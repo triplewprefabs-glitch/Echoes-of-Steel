@@ -90,3 +90,18 @@ test("director emits a stage completion summary before starting the next stage",
   assert.equal(events[1].result.completedCount, 2);
   director.dispose();
 });
+
+test("director completes a stage automatically after its session reports the exit reached", async () => {
+  const ctx = await load(), registry = ctx.MWCampaignStageRegistry.create();
+  registry.register(stage("campaign-01", 1)); registry.register(stage("campaign-02", 2));
+  const progression = ctx.MWCampaignProgression.create({ stageIds: registry.ids(), storage: memoryStorage() });
+  let reached = false;
+  const director = ctx.MWCampaignDirector.create({ registry, progression, createSession(map) {
+    return { update() { if (map.id === "campaign-01") reached = true; }, isExitReached() { return reached; }, dispose() {}, saveForNextStage() {} };
+  }});
+  director.start();
+  director.update(0.016);
+  assert.equal(director.getSnapshot().progress.completed[0], "campaign-01");
+  assert.equal(director.activeStageId, "campaign-02");
+  director.dispose();
+});
