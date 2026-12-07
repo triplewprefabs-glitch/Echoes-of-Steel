@@ -74,6 +74,14 @@
         spawnMechVisual: options.spawnMechVisual,
         animateRig: options.animateRig,
         onProjectileHit: options.onProjectileHit,
+        onActorDestroyed: function (event) {
+          if (objectives && event) objectives.reportMatching('destroy', event.actorId);
+          if (typeof options.onActorDestroyed === 'function') options.onActorDestroyed(event);
+        },
+        onEnemyDestroyed: function (event) {
+          if (objectives && event) objectives.reportMatching('eliminate', event.actorId);
+          if (typeof options.onEnemyDestroyed === 'function') options.onEnemyDestroyed(event);
+        },
         onPlayerDamaged: options.onPlayerDamaged,
         onPlayerDefeated: options.onPlayerDefeated,
         autoStart: options.autoStart
