@@ -133,13 +133,27 @@ test("abandoned mechs receive independent damage and become unavailable when des
   const record=actors.wreck;
   gameplay.controller.enterMech("wreck");
   assert.equal(record.instance.hp,100);
-  const first=gameplay.damageActor("wreck",35,"enemy-projectile");
-  assert.equal(first.applied,35);
-  assert.equal(first.health,65);
-  assert.equal(record.descriptor.hp,65);
-  const last=gameplay.damageActor("wreck",65,"enemy-projectile");
+  const visualEvents=[];
+  record.instance.campaignDamageCallbacks={
+    onDamage(event){visualEvents.push({stage:event.stage,percent:event.healthPercent});},
+    onDeath(event){visualEvents.push({stage:event.stage,percent:event.healthPercent});}
+  };
+  const first=gameplay.damageActor("wreck",25,"enemy-projectile");
+  assert.equal(first.applied,25);
+  assert.equal(first.health,75);
+  assert.equal(first.stage,"damaged");
+  assert.equal(record.descriptor.hp,75);
+  const second=gameplay.damageActor("wreck",25,"enemy-projectile");
+  assert.equal(second.stage,"heavy");
+  const third=gameplay.damageActor("wreck",20,"enemy-projectile");
+  assert.equal(third.stage,"severe");
+  const fourth=gameplay.damageActor("wreck",10,"enemy-projectile");
+  assert.equal(fourth.stage,"critical");
+  const last=gameplay.damageActor("wreck",20,"enemy-projectile");
   assert.equal(last.destroyed,true);
   assert.equal(last.health,0);
+  assert.equal(last.stage,"destroyed");
+  assert.deepEqual(visualEvents.map(event=>event.stage),["damaged","heavy","severe","critical","destroyed"]);
   assert.equal(record.descriptor.destroyed,true);
   assert.equal(record.descriptor.pilotable,false);
   assert.equal(record.instance.physicsRoot.isEnabled(),false);
