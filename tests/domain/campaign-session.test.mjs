@@ -49,17 +49,24 @@ test("campaign session updates and exposes the optional wave defense lifecycle",
   const ctx=await load(),calls=setup(ctx);
   let next=0;
   const session=ctx.MWCampaignSession.create({
-    BABYLON:{},scene:{},stage:{id:"defense-ship"},
+    BABYLON:{},scene:{},stage:{
+      id:"defense-ship",
+      objectives:[{id:"defend-ship",type:"defend",description:"Protect the allied ship",targetId:"allied-ship-core"}]
+    },
     originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
-    waveDefense:{baseHealth:50,waves:[{count:1,spawnInterval:0}]},
+    waveDefense:{baseHealth:50,targetId:"allied-ship-core",waves:[{count:1,spawnInterval:0}]},
     spawnWaveEnemy(type,meta){calls.push("wave-spawn:"+type+":"+meta.wave);return "wave-enemy-"+(++next);}
   });
+  assert.equal(session.getObjectiveSnapshot().objectives[0].progress,0);
   assert.equal(session.getWaveDefenseSnapshot().state,"ready");
   assert.equal(session.startWaveDefense(),true);
   session.update(.016);
   assert.equal(session.getWaveDefenseSnapshot().alive,1);
+  assert.equal(session.getObjectiveSnapshot().objectives[0].progress,0);
   assert.equal(session.reportWaveEnemyDefeated("wave-enemy-1"),true);
   assert.equal(session.getWaveDefenseSnapshot().state,"victory");
+  assert.equal(session.getObjectiveSnapshot().objectives[0].progress,1);
+  assert.equal(session.getObjectiveSnapshot().objectives[0].complete,true);
   assert.equal(session.reportWaveEnemyDefeated("wave-enemy-1"),false);
   session.dispose();
   assert.equal(session.getWaveDefenseSnapshot().state,"disposed");
