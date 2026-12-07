@@ -3703,6 +3703,7 @@
         });
         built.group.parent = wrapper;
         if (bodyKind !== 'pilot') built.group.scaling.setAll(2.0);
+        wrapper._campaignMechRefs = built.refs;
         return wrapper;
       }
 
@@ -3999,10 +4000,164 @@
               pilotable: descriptor.pilotable === true,
               mechDefinitionId: descriptor.mechDefinitionId
             };
+            var damageMeshes = wrapper.getChildMeshes ? wrapper.getChildMeshes(true) : [];
+            var originalMaterials = [];
+            var smokePuffs = [];
+            var sparks = [];
+            var debris = [];
+            var damageObserver = null;
+            var smokeClock = 0;
+            var damageSeverity = 0;
+            var armsDetached = false;
+            var dead = false;
+            function darkenMech(factor) {
+              damageMeshes.forEach(function (mesh) {
+                if (!mesh || !mesh.material || typeof mesh.material.clone !== 'function') return;
+                var saved = originalMaterials.find(function (entry) { return entry.mesh === mesh; });
+                if (!saved) {
+                  saved = { mesh: mesh, material: mesh.material, clone: mesh.material.clone('campaign-mech-damage-' + descriptor.id) };
+                  originalMaterials.push(saved);
+                  mesh.material = saved.clone;
+                }
+                var base = saved.material.diffuseColor;
+                if (base && saved.clone.diffuseColor && typeof base.scale === 'function') {
+                  saved.clone.diffuseColor = base.scale(factor);
+                }
+                if (saved.clone.emissiveColor && typeof saved.clone.emissiveColor.scale === 'function') {
+                  saved.clone.emissiveColor = saved.clone.emissiveColor.scale(factor);
+                }
+              });
+            }
+            function spawnPuff(isFire) {
+              if (!B.MeshBuilder || typeof B.MeshBuilder.CreateSphere !== 'function') return;
+              var puff = B.MeshBuilder.CreateSphere('campaign-mech-damage-puff-' + descriptor.id, { diameter: isFire ? 0.34 : 0.24, segments: 5 }, scene);
+              var center = wrapper.getAbsolutePosition ? wrapper.getAbsolutePosition() : wrapper.position;
+              puff.position.set(center.x + (Math.random() - 0.5) * 0.48,
+                center.y + 0.65 + Math.random() * 0.38, center.z + (Math.random() - 0.5) * 0.38);
+              var material = new B.StandardMaterial('campaign-mech-puff-material-' + descriptor.id + '-' + smokePuffs.length, scene);
+              material.diffuseColor = isFire ? new B.Color3(0.95, 0.22, 0.025) :
+                (damageSeverity >= 0.7 ? new B.Color3(0.035, 0.035, 0.04) :
+                  damageSeverity >= 0.5 ? new B.Color3(0.16, 0.16, 0.17) : new B.Color3(0.48, 0.5, 0.52));
+              material.emissiveColor = isFire ? new B.Color3(0.95, 0.12, 0.015) : new B.Color3(0.035, 0.035, 0.035);
+              material.alpha = 0.78;
+              puff.material = material;
+              puff.isPickable = false;
+              puff.checkCollisions = false;
+              smokePuffs.push({ mesh: puff, material: material, age: 0, life: isFire ? 0.7 : 1.15,
+                vx: (Math.random() - 0.5) * 0.22, vy: isFire ? 1.1 : 0.48, vz: (Math.random() - 0.5) * 0.22 });
+              while (smokePuffs.length > 24) {
+                var oldest = smokePuffs.shift();
+                if (oldest.mesh) oldest.mesh.dispose();
+                if (oldest.material) oldest.material.dispose();
+              }
+            }
+            function detachArms() {
+              if (armsDetached) return;
+              armsDetached = true;
+              var refs = wrapper._campaignMechRefs || {};
+              [refs.armR, refs.armL].forEach(function (arm) {
+                if (!arm || !arm.position) return;
+                var world = arm.getAbsolutePosition ? arm.getAbsolutePosition().clone() : arm.position.clone();
+                arm.parent = null;
+                arm.position.copyFrom(world);
+                debris.push({ node: arm, vx: (Math.random() - 0.5) * 1.8, vy: 1.8 + Math.random() * 0.8,
+                  vz: (Math.random() - 0.5) * 1.2, spin: (Math.random() - 0.5) * 5 });
+              });
+            }
+            function explodeMech() {
+              if (dead) return;
+              dead = true;
+              damageMeshes.slice(0, 18).forEach(function (mesh, index) {
+                if (!mesh || typeof mesh.clone !== 'function') return;
+                var fragment = mesh.clone('campaign-mech-debris-' + descriptor.id + '-' + index, null, true);
+                if (!fragment) return;
+                var p = mesh.getAbsolutePosition ? mesh.getAbsolutePosition() : mesh.position;
+                fragment.parent = null;
+                fragment.position.set(p.x, p.y, p.z);
+                fragment.isVisible = true;
+                fragment.isPickable = false;
+                fragment.checkCollisions = true;
+                debris.push({ node: fragment, vx: (Math.random() - 0.5) * 5,
+                  vy: 2 + Math.random() * 4, vz: (Math.random() - 0.5) * 3, spin: (Math.random() - 0.5) * 9 });
+              });
+              wrapper.setEnabled(false);
+              for (var i = 0; i < 12; i++) spawnPuff(true);
+              damageSeverity = 1;
+            }
+            function applyDamageVisual(event) {
+              var percent = Math.max(0, Math.min(1, Number(event.healthPercent)));
+              damageSeverity = 1 - percent;
+              var darken = percent <= 0.15 ? 0.28 : percent <= 0.30 ? 0.4 :
+                percent <= 0.50 ? 0.55 : percent <= 0.75 ? 0.72 : 1;
+              darkenMech(darken);
+              var markCount = percent <= 0.30 ? 4 : percent <= 0.50 ? 3 : percent <= 0.75 ? 2 : 1;
+              for (var m = 0; m < markCount; m++) {
+                if (!B.MeshBuilder || typeof B.MeshBuilder.CreateSphere !== 'function') break;
+                var mark = B.MeshBuilder.CreateSphere('campaign-mech-bullet-mark', { diameter: 0.075, segments: 4 }, scene);
+                mark.parent = wrapper;
+                mark.position.set((Math.random() - 0.5) * 0.62, 0.45 + Math.random() * 0.7, 0.31);
+                mark.scaling.set(1.2, 0.55, 0.22);
+                var markMaterial = new B.StandardMaterial('campaign-mech-bullet-mark-material', scene);
+                markMaterial.diffuseColor = new B.Color3(0.035, 0.035, 0.04);
+                markMaterial.emissiveColor = new B.Color3(0.01, 0.01, 0.01);
+                mark.material = markMaterial;
+                mark.isPickable = false;
+              }
+              if (percent <= 0.15) detachArms();
+            }
+            if (scene.onBeforeRenderObservable && typeof scene.onBeforeRenderObservable.add === 'function') {
+              damageObserver = scene.onBeforeRenderObservable.add(function () {
+                var dt = scene.getEngine && scene.getEngine().getDeltaTime
+                  ? Math.min(0.05, scene.getEngine().getDeltaTime() / 1000) : 1 / 60;
+                smokeClock += dt;
+                var interval = damageSeverity >= 0.85 ? 0.12 : damageSeverity >= 0.7 ? 0.2 :
+                  damageSeverity >= 0.5 ? 0.38 : damageSeverity > 0 ? 0.72 : 999;
+                if (!dead && smokeClock >= interval) { smokeClock = 0; spawnPuff(false); }
+                smokePuffs.forEach(function (puff) {
+                  puff.age += dt;
+                  puff.mesh.position.x += puff.vx * dt;
+                  puff.mesh.position.y += puff.vy * dt;
+                  puff.mesh.position.z += puff.vz * dt;
+                  puff.mesh.scaling.setAll(0.7 + puff.age * 1.3);
+                  puff.mesh.visibility = Math.max(0, 1 - puff.age / puff.life);
+                });
+                for (var p = smokePuffs.length - 1; p >= 0; p--) {
+                  if (smokePuffs[p].age < smokePuffs[p].life) continue;
+                  smokePuffs[p].mesh.dispose(); smokePuffs[p].material.dispose(); smokePuffs.splice(p, 1);
+                }
+                debris.forEach(function (piece) {
+                  piece.vy -= 9.8 * dt;
+                  piece.node.position.x += piece.vx * dt;
+                  piece.node.position.y += piece.vy * dt;
+                  piece.node.position.z += piece.vz * dt;
+                  if (piece.node.rotation) piece.node.rotation.y += piece.spin * dt;
+                });
+              });
+            }
+            var campaignDamageCallbacks = {
+              onDamage: applyDamageVisual,
+              onDeath: explodeMech
+            };
             return {
               root: wrapper,
               position: wrapper.position,
-              dispose: function () { disposeNodeTree(wrapper); }
+              campaignDamageCallbacks: campaignDamageCallbacks,
+              dispose: function () {
+                if (damageObserver && scene.onBeforeRenderObservable &&
+                    typeof scene.onBeforeRenderObservable.remove === 'function') scene.onBeforeRenderObservable.remove(damageObserver);
+                smokePuffs.forEach(function (puff) {
+                  if (puff.mesh) puff.mesh.dispose();
+                  if (puff.material) puff.material.dispose();
+                });
+                debris.forEach(function (piece) {
+                  if (piece.node && typeof piece.node.dispose === 'function') piece.node.dispose();
+                });
+                originalMaterials.forEach(function (entry) {
+                  if (entry.mesh && !entry.mesh.isDisposed()) entry.mesh.material = entry.material;
+                  if (entry.clone && typeof entry.clone.dispose === 'function') entry.clone.dispose();
+                });
+                disposeNodeTree(wrapper);
+              }
             };
           } catch (error) {
             disposeNodeTree(wrapper);
