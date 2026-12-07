@@ -188,6 +188,7 @@
       if (!sector || typeof sector !== 'object') throw new TypeError(label + ' must be an object');
       requireText(sector.id, label + '.id');
       requireText(sector.targetId, label + '.targetId');
+      if (sector.offset != null) validateTransform(sector.offset, label + '.offset');
       if (sectorIds.has(sector.id)) throw new TypeError('duplicate wave defense sector id: ' + sector.id);
       sectorIds.add(sector.id);
     });
@@ -199,6 +200,7 @@
       requireText(point.id, label + '.id');
       requireText(point.lane, label + '.lane');
       requireText(point.anchorId, label + '.anchorId');
+      if (point.offset != null) validateTransform(point.offset, label + '.offset');
       if (spawnPointIds.has(point.id) || spawnLanes.has(point.lane)) {
         throw new TypeError('wave defense spawn point ids and lanes must be unique');
       }
