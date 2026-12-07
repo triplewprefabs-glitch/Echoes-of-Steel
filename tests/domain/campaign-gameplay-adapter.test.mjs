@@ -1144,6 +1144,8 @@ test("voluntary mech exit ejects the pilot upward from the mech roof and starts 
   assert.notEqual(flightPose.armL.rotation.z, 0, "arms move into a flight pose");
   assert.notEqual(flightPose.legL.rotation.z, 0, "legs move into a flight pose");
   gameplay.pilot.ejectionState = "landed";
+  gameplay.pilot.isAirborne = false;
+  gameplay.pilot.velocityY = 0;
   gameplay.update(0.05);
   assert.equal(flightPose.jet.isEnabled(), false, "the ejection jet turns off after landing");
   assert.equal(flightPose.armL.rotation.z, -0.48, "arms transition into the landing recovery pose");
