@@ -257,6 +257,11 @@
         }
       }
     });
+    (stage.actors || []).forEach(function (actor) {
+      if (actor.kind === 'checkpoint' && actor.activated === true && !actor.id) {
+        throw new TypeError('activated checkpoint requires an id');
+      }
+    });
     return true;
   }
 
