@@ -35,6 +35,7 @@
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
+    var objectives = root.MWCampaignObjectives ? root.MWCampaignObjectives.create(stage.objectives || []) : null;
 
     try {
       actorFactory = root.MWCampaignVisualAdapter.create({
@@ -126,8 +127,9 @@
           var dz = position.z - loadedStage.exit.z;
           var withinExit = Math.abs(dx) <= 1.6 && Math.abs(dy) <= 1.5 && Math.abs(dz) <= 1.1;
           var defenseComplete = !waveDefense || waveDefense.getSnapshot().state === 'victory';
+          var objectivesComplete = !objectives || objectives.isComplete();
           var pilotAlive = !gameplay.pilot || (gameplay.pilot.hp > 0 && !(gameplay.pilot.pilotVisual && gameplay.pilot.pilotVisual.dead));
-          if (withinExit && defenseComplete && pilotAlive) {
+          if (withinExit && defenseComplete && objectivesComplete && pilotAlive) {
             exitReached = true;
             if (typeof options.onExitReached === 'function') options.onExitReached({
               stageId: stage.id, position: { x: position.x, y: position.y, z: position.z }
@@ -138,6 +140,13 @@
       return true;
     }
     function isExitReached() { return exitReached; }
+    function reportObjectiveProgress(id, amount) {
+      if (disposed || !objectives) return false;
+      return objectives.report(id, amount);
+    }
+    function getObjectiveSnapshot() {
+      return objectives ? objectives.getSnapshot() : { complete: true, objectives: [] };
+    }
     function applyAreaDamage(blast) {
       if (disposed) throw new Error('Campaign session is disposed');
       return runtime.applyAreaDamage(blast);
@@ -191,6 +200,8 @@
       controller: gameplay.controller,
       update: update,
       isExitReached: isExitReached,
+      reportObjectiveProgress: reportObjectiveProgress,
+      getObjectiveSnapshot: getObjectiveSnapshot,
       setEnabled: setEnabled,
       applyAreaDamage: applyAreaDamage,
       damageDebris: damageDebris,
