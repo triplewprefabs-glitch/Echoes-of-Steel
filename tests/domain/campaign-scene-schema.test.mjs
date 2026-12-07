@@ -244,3 +244,46 @@ test("campaign scene schema accepts rescue targets and requires rescue objective
   stage.objectives[0].targetId = "abandoned-mech-01";
   assert.throws(() => schema.validateStage(stage), /must reference a rescue-target actor/);
 });
+
+
+test("campaign scene schema validates destroy, eliminate and defend objective targets", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry.push({
+    id: "blast-door", kind: "structure",
+    position: { x: 10, y: 2, z: 0 },
+    size: { width: 2, height: 3, depth: 2 },
+    collidable: true, destructible: { maxHealth: 100 }
+  });
+  stage.geometry.push({
+    id: "segmented-gate", kind: "structure",
+    position: { x: 16, y: 2, z: 0 },
+    size: { width: 4, height: 3, depth: 2 },
+    collidable: true,
+    segments: [{
+      id: "left-panel", offset: { x: -1, y: 0, z: 0 },
+      size: { width: 2, height: 3, depth: 2 },
+      destructible: { maxHealth: 60 }
+    }]
+  });
+  stage.actors.push({
+    id: "enemy-01", kind: "enemy", position: { x: 30, y: 1, z: 0 },
+    enemyDefinitionId: "enemy-raider"
+  });
+  stage.objectives = [
+    { id: "destroy-door", type: "destroy", targetId: "blast-door", description: "Destruir a porta" },
+    { id: "destroy-panel", type: "destroy", targetId: "segmented-gate--left-panel", description: "Destruir o painel" },
+    { id: "eliminate-raider", type: "eliminate", targetId: "enemy-01", description: "Eliminar o invasor" },
+    { id: "defend-floor", type: "defend", targetId: "floor-main", description: "Defender a base" }
+  ];
+  assert.equal(schema.validateStage(stage), true);
+
+  stage.objectives[0].targetId = "floor-main";
+  assert.throws(() => schema.validateStage(stage), /destroy objective targetId must reference destructible geometry/);
+  stage.objectives[0].targetId = "blast-door";
+  stage.objectives[2].targetId = "abandoned-mech-01";
+  assert.throws(() => schema.validateStage(stage), /eliminate objective targetId must reference an enemy actor/);
+  stage.objectives[2].targetId = "enemy-01";
+  stage.objectives[3].targetId = "missing-base";
+  assert.throws(() => schema.validateStage(stage), /defend objective targetId must reference a collidable geometry or an actor/);
+});
