@@ -1158,6 +1158,28 @@ test("voluntary mech exit ejects the pilot upward from the mech roof and starts 
   gameplay.dispose();
 });
 
+test("on-foot pilot uses an articulated gait while walking and running", async () => {
+  const ctx = await load();
+  const { gameplay } = setup(ctx, {});
+  gameplay.controller.exitMech();
+  const pilot = gameplay.pilot;
+  pilot.ejectionState = "none";
+  pilot.isAirborne = false;
+  pilot.grounded = true;
+  pilot.velocityY = 0;
+  pilot.pilotVisual.landingTime = null;
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown", { code: "ArrowRight", preventDefault() {} });
+  gameplay.update(0.1);
+  const walkingLeg = pilot.pilotVisual.legL.rotation.z;
+  assert.notEqual(walkingLeg, 0, "walking animates the pilot legs");
+  assert.notEqual(pilot.pilotVisual.armL.rotation.z, 0, "walking counter-swings the arms");
+  gameplay.update(0.1);
+  assert.ok(Math.abs(pilot.pilotVisual.legL.rotation.z) <= 0.88, "running gait stays within articulated range");
+  assert.equal(pilot.pilotVisual.jet.isEnabled(), false, "ordinary movement does not activate the ejection jet");
+  gameplay.dispose();
+});
+
 test("destroying a mech with its pilot inside kills the pilot without a successful ejection", async () => {
   const ctx = await load();
   const { gameplay } = setup(ctx);
