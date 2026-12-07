@@ -638,17 +638,24 @@
       rig.hp = health;
       if (controller && controller.mode === 'mech') controller.saveForNextStage();
       var defeated = health <= 0;
+      var deathActor = rig;
       if (defeated) {
         playerDefeated = true;
-        if (rig === pilot && rig.pilotVisual) {
-          rig.pilotVisual.deathTime = 0;
-          rig.pilotVisual.deathDirection = rig.facing || 1;
-          rig.pilotVisual.dead = false;
-          rig.velocityY = 0;
-          rig.ejectionVelocityX = 0;
-          rig.isAirborne = false;
-          rig.grounded = false;
-          rig.ejectionState = 'none';
+        if (rig !== pilot && controller && controller.mode === 'mech') {
+          // A destroyed occupied mech is not an ejection: transfer control without launch, then kill the pilot.
+          controller.exitMech({ eject: false, reason: 'mech-destruction' });
+          pilot.hp = 0;
+          deathActor = pilot;
+        }
+        if (deathActor === pilot && pilot.pilotVisual) {
+          pilot.pilotVisual.deathTime = 0;
+          pilot.pilotVisual.deathDirection = pilot.facing || 1;
+          pilot.pilotVisual.dead = false;
+          pilot.velocityY = 0;
+          pilot.ejectionVelocityX = 0;
+          pilot.isAirborne = false;
+          pilot.grounded = false;
+          pilot.ejectionState = 'none';
         }
       }
       if (rig === pilot && rig.pilotVisual && !defeated) {
@@ -666,7 +673,8 @@
         targetId: PLAYER_TARGET_ID, actor: rig, damage: before - health, health: health,
         maxHp: maxHp, healthPercent: healthPercent, stage: damageStage,
         defeated: defeated, source: source || null,
-        deathAnimationDuration: defeated && rig === pilot ? rig.pilotVisual.deathDuration : 0
+        deathAnimationDuration: defeated && deathActor === pilot && pilot.pilotVisual ? pilot.pilotVisual.deathDuration : 0,
+        deathActor: defeated ? deathActor : null
       };
       var visualCallbacks = rig.campaignDamageCallbacks ||
         (rig.visualHandle && rig.visualHandle.campaignDamageCallbacks) || {};
