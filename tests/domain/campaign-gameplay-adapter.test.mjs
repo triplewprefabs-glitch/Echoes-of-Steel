@@ -1246,6 +1246,35 @@ test("on-foot pilot visibly reacts to nonfatal damage and recovers", async () =>
   gameplay.dispose();
 });
 
+test("pilot death locks controls and plays a short collapse animation", async () => {
+  const ctx = await load();
+  const { gameplay } = setup(ctx, {});
+  gameplay.controller.exitMech();
+  const pilot = gameplay.pilot;
+  pilot.ejectionState = "none";
+  pilot.isAirborne = false;
+  pilot.grounded = true;
+  pilot.velocityY = 0;
+  pilot.gravity = 0;
+  gameplay.setEnabled(true);
+  const start = pilot.physicsRoot.position.clone();
+  const result = gameplay.damagePlayer(100, "enemy-projectile");
+  assert.equal(result.defeated, true);
+  assert.equal(pilot.pilotVisual.deathTime, 0);
+  assert.equal(pilot.pilotVisual.dead, false);
+  ctx.dispatch("keydown", { code: "ArrowRight", preventDefault() {} });
+  gameplay.update(0.25);
+  assert.equal(pilot.physicsRoot.position.x, start.x, "the defeated pilot cannot keep moving");
+  assert.ok(pilot.pilotVisual.group.rotation.z < -0.1, "the pilot begins collapsing");
+  assert.ok(pilot.pilotVisual.deathTime > 0);
+  gameplay.update(0.7);
+  assert.equal(pilot.pilotVisual.dead, true, "the death pose settles after the animation");
+  assert.equal(pilot.pilotVisual.deathTime, pilot.pilotVisual.deathDuration);
+  assert.equal(pilot.pilotVisual.jet.isEnabled(), false);
+  assert.equal(gameplay.damagePlayer(1, "late-hit").ignored, true);
+  gameplay.dispose();
+});
+
 test("destroying a mech with its pilot inside kills the pilot without a successful ejection", async () => {
   const ctx = await load();
   const { gameplay } = setup(ctx);
