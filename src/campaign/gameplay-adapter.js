@@ -129,6 +129,7 @@
 
     function createPilot() {
       var group = new B.TransformNode('campaign-pilot-visual', scene);
+      group.rotation = group.rotation || { x: 0, y: 0, z: 0 };
       var body = B.MeshBuilder.CreateBox('campaign-pilot-body', { width: 0.34, height: 0.52, depth: 0.24 }, scene);
       body.parent = group;
       body.position.y = 0.48;
@@ -139,10 +140,31 @@
       mat.diffuseColor = new B.Color3(0.65, 0.72, 0.82);
       body.material = mat;
       head.material = mat;
+      function makeLimb(name, width, height, depth, x, y) {
+        var pivot = new B.TransformNode('campaign-pilot-' + name + '-pivot', scene);
+        pivot.parent = group;
+        pivot.position.set(x, y, 0);
+        pivot.rotation = pivot.rotation || { x: 0, y: 0, z: 0 };
+        var mesh = B.MeshBuilder.CreateBox('campaign-pilot-' + name, { width: width, height: height, depth: depth }, scene);
+        mesh.parent = pivot;
+        mesh.position.y = -height * 0.5;
+        mesh.material = mat;
+        return pivot;
+      }
+      var armL = makeLimb('arm-left', 0.13, 0.38, 0.14, -0.25, 0.68);
+      var armR = makeLimb('arm-right', 0.13, 0.38, 0.14, 0.25, 0.68);
+      var legL = makeLimb('leg-left', 0.15, 0.36, 0.16, -0.10, 0.24);
+      var legR = makeLimb('leg-right', 0.15, 0.36, 0.16, 0.10, 0.24);
+      var jet = B.MeshBuilder.CreateBox('campaign-pilot-ejection-jet', { width: 0.12, height: 0.34, depth: 0.12 }, scene);
+      jet.parent = group;
+      jet.position.set(0, 0.12, 0);
+      jet.material = mat;
+      jet.setEnabled(false);
       try {
         var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
         rig.physicsRoot.metadata = { campaignActorId: PLAYER_TARGET_ID, campaignStageId: options.stageId || null, campaignKind: 'campaign-player' };
         rig.loadout = null;
+        rig.pilotVisual = { group: group, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0 };
         group.setEnabled(false);
         rig.visible = false;
         return rig;
@@ -1352,6 +1374,21 @@
         if (rig.ejectionState === 'launched') rig.ejectionState = 'landed';
       } else if (!rig.grounded && rig.isAirborne) {
         rig.ejectionState = 'airborne';
+      }
+      if (rig === pilot && rig.pilotVisual) {
+        var visual = rig.pilotVisual;
+        visual.time += dt;
+        var airbornePose = rig.ejectionState === 'launched' || rig.ejectionState === 'airborne';
+        var landingPose = rig.ejectionState === 'landed' && rig.grounded;
+        var blend = airbornePose ? 1 : 0;
+        var flutter = Math.sin(visual.time * 13) * 0.045 * blend;
+        visual.group.rotation.z = airbornePose ? -Math.max(-0.22, Math.min(0.22, rig.velocityY * 0.018)) : 0;
+        visual.armL.rotation.z = (airbornePose ? -0.92 : landingPose ? -0.48 : 0) + flutter;
+        visual.armR.rotation.z = (airbornePose ? 0.92 : landingPose ? 0.48 : 0) - flutter;
+        visual.legL.rotation.z = (airbornePose ? 0.52 : landingPose ? -0.32 : 0) + flutter * 0.5;
+        visual.legR.rotation.z = (airbornePose ? -0.52 : landingPose ? -0.32 : 0) - flutter * 0.5;
+        visual.jet.setEnabled(airbornePose);
+        visual.jet.scaling.y = airbornePose ? 0.85 + Math.abs(Math.sin(visual.time * 22)) * 0.45 : 0.01;
       }
       rig.cooldowns.right = Math.max(0, rig.cooldowns.right - dt);
       rig.cooldowns.left = Math.max(0, rig.cooldowns.left - dt);
