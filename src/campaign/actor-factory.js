@@ -52,6 +52,7 @@
         instance.rescued = descriptor.rescued === true;
         instance.rescuable = descriptor.rescuable !== false;
       }
+      if (descriptor.kind === 'checkpoint') instance.activated = descriptor.activated === true;
       instance.claim = descriptor.kind === 'neutral-mech' ? function () { return claim(descriptor.id); } : undefined;
       return {
         id: descriptor.id, instance: instance,
