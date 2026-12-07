@@ -682,7 +682,7 @@
       if (typeof options.onPlayerDamaged === 'function') options.onPlayerDamaged(event);
       if (defeated && typeof visualCallbacks.onDeath === 'function') visualCallbacks.onDeath(event);
       if (defeated && typeof options.onPlayerDefeated === 'function') options.onPlayerDefeated(event);
-      return { handled: true, ignored: false, targetId: PLAYER_TARGET_ID, applied: before - health, health: health, defeated: defeated };
+      return { handled: true, ignored: false, targetId: PLAYER_TARGET_ID, applied: before - health, health: health, defeated: defeated, deathAnimationDuration: event.deathAnimationDuration, deathActor: event.deathActor };
     }
 
     function actorPosition(actor) {
