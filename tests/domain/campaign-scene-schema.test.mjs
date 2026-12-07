@@ -306,9 +306,9 @@ test("campaign scene schema validates declarative ship defense sectors, spawn la
       { id: "hangar", targetId: "ship-hangar" }
     ],
     spawnPoints: [
-      { id: "upper", lane: "upper" },
-      { id: "left", lane: "left" },
-      { id: "right", lane: "right" }
+      { id: "upper", lane: "upper", anchorId: "ship-core" },
+      { id: "left", lane: "left", anchorId: "ship-core" },
+      { id: "right", lane: "right", anchorId: "ship-core" }
     ],
     waves: [{
       spawnInterval: 1.2,
@@ -345,7 +345,7 @@ test("campaign scene schema requires ship defense core to match its defend objec
   stage.waveDefense = {
     targetId: "floor-main", baseHealth: 200,
     sectors: [{ id: "core", targetId: "ship-core" }],
-    spawnPoints: [{ id: "front", lane: "front" }],
+    spawnPoints: [{ id: "front", lane: "front", anchorId: "ship-core" }],
     waves: [{ units: [{ type: "sphere-drone", count: 1, spawnLane: "front", targetSector: "core" }] }]
   };
   assert.throws(() => schema.validateStage(stage), /must match a defend objective/);
