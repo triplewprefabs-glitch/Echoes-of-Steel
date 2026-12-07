@@ -68,7 +68,8 @@ function setup(ctx, campaignRuntime, configureActors, callbacks) {
     originalMech:{mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"}},
     resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:(campaignRuntime && campaignRuntime.projectiles) || {right:{speed:12,damage:8,cooldown:.2}}}),
     campaignRuntime,
-    onRescue: callbacks && callbacks.onRescue
+    onRescue: callbacks && callbacks.onRescue,
+    onCheckpointActivated: callbacks && callbacks.onCheckpointActivated
   });
   return {gameplay,scene,state,actors};
 }
@@ -100,6 +101,30 @@ test("pilot rescues a nearby rescue target once using the existing interaction k
   assert.equal(actors.survivor.instance.rescued,true,"repeated interaction cannot rescue the same actor twice");
   assert.deepEqual(rescueEvents,["survivor-01"],"the rescue callback is emitted exactly once");
   assert.equal(gameplay.controller.mode,"pilot","rescuing a person does not enter a mech");
+  gameplay.dispose();
+});
+test("pilot activates the nearest checkpoint once through the interaction key",async()=>{
+  const ctx=await load();
+  const activations=[];
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    records.checkpoint={descriptor:{id:"checkpoint-01",kind:"checkpoint"},kind:"checkpoint",instance:{
+      root:new FakeNode("checkpoint-visual"),campaignActorId:"checkpoint-01",campaignKind:"checkpoint",activated:false
+    }};
+    records.checkpoint.instance.root.position.set(0,1,0);
+  },{onCheckpointActivated:event=>activations.push(event.actorId)});
+  gameplay.pilot.physicsRoot.position.set(0,1,0);
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(actors.checkpoint.instance.activated,true);
+  assert.equal(actors.checkpoint.descriptor.activated,true);
+  assert.deepEqual(activations,["checkpoint-01"]);
+  ctx.dispatch("keyup",{code:"KeyE"});
+  gameplay.update(.016);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.deepEqual(activations,["checkpoint-01"]);
+  assert.equal(gameplay.controller.mode,"pilot");
   gameplay.dispose();
 });
 test("campaign pilot can respawn at a checkpoint with full health after defeat",async()=>{
