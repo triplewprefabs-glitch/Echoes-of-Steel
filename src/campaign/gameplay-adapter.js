@@ -301,6 +301,7 @@
       var maxHp = Number(rig.maxHp) > 0 ? Number(rig.maxHp) : Number(record.descriptor.maxHp) || before;
       rig.maxHp = maxHp;
       record.descriptor.maxHp = maxHp;
+      // Damage bands are inclusive so a mech changes state exactly at 75/50/30/15 percent HP.
       var healthPercent = maxHp > 0 ? health / maxHp : 0;
       var damageStage = health <= 0 ? 'destroyed' :
         healthPercent <= 0.15 ? 'critical' :
