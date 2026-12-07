@@ -31,7 +31,7 @@
     var actorFactory = null;
     var runtime = null;
     var gameplay = null;
-    var waveDefense = null;
+    var waveDefense = null;\n    var shipDamageAdapter = null;
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
@@ -195,7 +195,7 @@
         if (defenseConfig.autoStart === true) waveDefense.start();
       }
     } catch (error) {
-      try { if (waveDefense) waveDefense.dispose(); } catch (_) {}
+      try { if (waveDefense) waveDefense.dispose(); } catch (_) {}\n      try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (_) {}
       try { if (gameplay && typeof gameplay.dispose === 'function') gameplay.dispose(); } catch (_) {}
       try { if (runtime && typeof runtime.dispose === 'function') runtime.dispose(); } catch (_) {}
       try { if (actorFactory && typeof actorFactory.dispose === 'function') actorFactory.dispose(); } catch (_) {}
@@ -303,7 +303,7 @@
       if (disposed) return;
       disposed = true;
       var cleanupError = null;
-      try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }
+      try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }\n      try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { gameplay.dispose(); } catch (error) { cleanupError = error; }
       try { runtime.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { actorFactory.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
@@ -330,7 +330,7 @@
       startWaveDefense: startWaveDefense,
       reportWaveEnemyDefeated: reportWaveEnemyDefeated,
       waveEnemyReachedBase: waveEnemyReachedBase,
-      getWaveDefenseSnapshot: getWaveDefenseSnapshot,
+      getWaveDefenseSnapshot: getWaveDefenseSnapshot,\n      getShipDamageSnapshot: getShipDamageSnapshot,
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
       dispose: dispose,
