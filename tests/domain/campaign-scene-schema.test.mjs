@@ -231,3 +231,16 @@ test("campaign scene schema validates structural support references and rejects 
   stage.geometry[2].supportedBy = ["support-pillar", "support-pillar"];
   assert.throws(() => schema.validateStage(stage), /duplicate ids/);
 });
+
+
+test("campaign scene schema accepts rescue targets and requires rescue objectives to reference them", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.actors.push({ id: "survivor-01", kind: "rescue-target", position: { x: 12, y: 1, z: 0 } });
+  stage.objectives = [{ id: "rescue-survivor", type: "rescue", targetId: "survivor-01", description: "Resgatar o sobrevivente" }];
+  assert.equal(schema.validateStage(stage), true);
+  stage.objectives[0].targetId = "missing-survivor";
+  assert.throws(() => schema.validateStage(stage), /must reference a rescue-target actor/);
+  stage.objectives[0].targetId = "abandoned-mech-01";
+  assert.throws(() => schema.validateStage(stage), /must reference a rescue-target actor/);
+});
