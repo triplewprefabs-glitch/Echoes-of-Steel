@@ -51,8 +51,11 @@
     }
 
     function spawnBloodEffect(actor, halfHeight) {
-      if (!actor || !actor.physicsRoot || !actor.physicsRoot.position) return false;
-      var position = actor.physicsRoot.position;
+      if (!actor) return false;
+      var node = actor.physicsRoot || actor.campaignPhysicsRoot || actor.root;
+      var position = node && node.position;
+      if ((!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) && node && typeof node.getAbsolutePosition === 'function') position = node.getAbsolutePosition();
+      if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y)) return false;
       var floorY = Math.max(0, Number(position.y) - (Number(halfHeight) || 0.48));
       var material = new B.StandardMaterial('campaign-blood-material-' + bloodEffects.length, scene);
       material.diffuseColor = new B.Color3(0.42, 0.008, 0.018);
@@ -1828,6 +1831,7 @@
       damageEnemy: damageEnemy,
       damageEnemyPart: damageEnemyPart,
       getDetachedParts: function () { return detachedParts.slice(); },
+      getBloodEffects: function () { return bloodEffects.map(function (effect) { return { puddle: effect.puddle, droplets: effect.droplets.map(function (drop) { return drop.mesh; }) }; }); },
       getProjectiles: function () { return projectiles.slice(); },
       damagePlayer: damagePlayer,
       findNearestAbandonedMech: findNearestAbandonedMech,
