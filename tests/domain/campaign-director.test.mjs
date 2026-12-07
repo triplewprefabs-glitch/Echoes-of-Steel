@@ -105,3 +105,23 @@ test("director completes a stage automatically after its session reports the exi
   assert.equal(director.activeStageId, "campaign-02");
   director.dispose();
 });
+
+
+test("director restarts the active stage without resetting campaign progression and clears checkpoint",async()=>{
+  const ctx=await load(),registry=ctx.MWCampaignStageRegistry.create();
+  registry.register(stage("campaign-01",1)); registry.register(stage("campaign-02",2));
+  const progression=ctx.MWCampaignProgression.create({stageIds:registry.ids(),storage:memoryStorage()});
+  const calls=[];
+  let serial=0;
+  const director=ctx.MWCampaignDirector.create({registry,progression,createSession(){
+    const id=++serial;
+    return {update(){},dispose(){calls.push("dispose:"+id);},clearCheckpoint(){calls.push("clear:"+id);}};
+  }});
+  director.start();
+  const before=director.getSnapshot().progress;
+  assert.equal(director.restartCurrent().activeStageId,"campaign-01");
+  assert.deepEqual(director.getSnapshot().progress.completed,before.completed);
+  assert.equal(serial,2);
+  assert.deepEqual(calls,["clear:1","dispose:1"]);
+  director.dispose();
+});
