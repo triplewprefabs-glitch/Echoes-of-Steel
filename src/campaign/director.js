@@ -76,6 +76,9 @@
     function update(dt) {
       if (disposed || !session) return false;
       session.update(dt);
+      if (typeof session.isExitReached === 'function' && session.isExitReached()) {
+        completeCurrent();
+      }
       return true;
     }
 
