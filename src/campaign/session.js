@@ -95,6 +95,12 @@
           if (objectives && event) objectives.reportMatching('eliminate', event.actorId);
           if (typeof options.onEnemyDestroyed === 'function') options.onEnemyDestroyed(event);
         },
+        onPickup: function (event) {
+          if (!event || typeof event.rewardId !== 'string' || !event.rewardId.trim()) return;
+          if (typeof options.onPickup === 'function') options.onPickup({
+            stageId: stage.id, actorId: event.actorId, rewardId: event.rewardId
+          });
+        },
         onRescue: function (event) {
           if (objectives && event) objectives.reportMatching('rescue', event.actorId);
           if (typeof options.onRescue === 'function') options.onRescue(event);
