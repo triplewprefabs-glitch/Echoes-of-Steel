@@ -119,3 +119,34 @@ test("campaign session reports exact destroyed structure and segment objective i
   session.dispose();
 });
 
+
+
+test("campaign session starts wave defense from the stage definition without a runtime override",async()=>{
+  const ctx=await load();
+  setup(ctx);
+  let next=0;
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},
+    stage:{
+      id:"ship-defense-declarative",
+      objectives:[{id:"defend-core",type:"defend",description:"Protect the ship",targetId:"ship-core"}],
+      waveDefense:{
+        targetId:"ship-core",baseHealth:40,
+        sectors:[{id:"core",targetId:"ship-core"}],
+        spawnPoints:[{id:"front",lane:"front"}],
+        waves:[{units:[{type:"sphere-drone",count:2,spawnLane:"front",targetSector:"core"}],spawnInterval:0}]
+      }
+    },
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
+    spawnWaveEnemy(type,meta){return "stage-wave-"+(++next);}
+  });
+  assert.equal(session.getWaveDefenseSnapshot().state,"ready");
+  assert.equal(session.startWaveDefense(),true);
+  session.update(.016);
+  assert.equal(session.getWaveDefenseSnapshot().alive,2);
+  assert.equal(session.reportWaveEnemyDefeated("stage-wave-1"),true);
+  assert.equal(session.reportWaveEnemyDefeated("stage-wave-2"),true);
+  assert.equal(session.getWaveDefenseSnapshot().state,"victory");
+  assert.equal(session.getObjectiveSnapshot().objectives[0].complete,true);
+  session.dispose();
+});
