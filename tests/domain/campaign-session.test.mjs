@@ -72,6 +72,29 @@ test("campaign session updates and exposes the optional wave defense lifecycle",
   assert.equal(session.getWaveDefenseSnapshot().state,"disposed");
 });
 
+test("campaign session does not complete allied ship defense objective after base defeat",async()=>{
+  const ctx=await load();
+  setup(ctx);
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},
+    stage:{
+      id:"defense-ship-defeat",
+      objectives:[{id:"defend-ship",type:"defend",description:"Protect the allied ship",targetId:"allied-ship-core"}]
+    },
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
+    waveDefense:{baseHealth:10,targetId:"allied-ship-core",waves:[{count:1,spawnInterval:0}]},
+    spawnWaveEnemy(){return "breacher-1";}
+  });
+  session.startWaveDefense();
+  session.update(.016);
+  const result=session.waveEnemyReachedBase("breacher-1",10);
+  assert.equal(result.health,0);
+  assert.equal(session.getWaveDefenseSnapshot().state,"defeat");
+  assert.equal(session.getObjectiveSnapshot().objectives[0].progress,0);
+  assert.equal(session.getObjectiveSnapshot().objectives[0].complete,false);
+  session.dispose();
+});
+
 test("campaign session reports exact destroyed structure and segment objective ids",async()=>{
   const ctx=await load();
   setup(ctx);
