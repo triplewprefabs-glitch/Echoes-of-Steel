@@ -107,11 +107,12 @@
       rig.sourceActorId = actorId;
       return transition('mech', rig, { action: 'enter', actorId: actorId });
     }
-    function exitMech() {
+    function exitMech(meta) {
       if (mode !== 'mech' || !active) throw new Error('Player is not piloting a campaign mech');
       var previous = active;
       var saved = persistRig(previous);
-      var result = transition('pilot', null, { action: 'exit', savedMech: saved });
+      meta = Object.assign({ eject: true, reason: 'voluntary' }, meta || {});
+      var result = transition('pilot', null, Object.assign({ action: 'exit', savedMech: saved }, meta));
       if (typeof adapters.onMechExited === 'function') adapters.onMechExited(previous, saved);
       return result;
     }
