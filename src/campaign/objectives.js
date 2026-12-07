@@ -40,6 +40,18 @@
       });
       return matched;
     }
+    function restore(snapshot) {
+      if (!snapshot || !Array.isArray(snapshot.objectives)) return false;
+      var incoming = new Map(snapshot.objectives.map(function (item) { return [item.id, item]; }));
+      states.forEach(function (item) {
+        var saved = incoming.get(item.id);
+        if (!saved || saved.type !== item.type || saved.targetId !== item.targetId ||
+            !Number.isInteger(saved.progress) || saved.progress < 0 || saved.progress > item.target) return;
+        item.progress = saved.progress;
+        item.complete = item.progress >= item.target;
+      });
+      return true;
+    }
     function snapshot() {
       var list = states.map(function (item) {
         return Object.freeze({ id: item.id, type: item.type, description: item.description,
@@ -47,7 +59,7 @@
       });
       return Object.freeze({ complete: list.every(function (item) { return item.complete; }), objectives: list });
     }
-    return Object.freeze({ report: report, reportMatching: reportMatching, getSnapshot: snapshot,
+    return Object.freeze({ report: report, reportMatching: reportMatching, restore: restore, getSnapshot: snapshot,
       isComplete: function () { return states.every(function (item) { return item.complete; }); } });
   }
 
