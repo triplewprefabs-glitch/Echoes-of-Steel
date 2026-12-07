@@ -36,6 +36,7 @@
     var disposed = false;
     var exitReached = false;
     var objectives = root.MWCampaignObjectives ? root.MWCampaignObjectives.create(stage.objectives || []) : null;
+    var defenseConfig = options.waveDefense || stage.waveDefense || null;
     var checkpointStorageKey = 'metal-warriors.campaign.checkpoint.' + stage.id;
     var checkpoint = null;
     if (storage && typeof storage.getItem === 'function') {
@@ -127,7 +128,7 @@
         autoStart: options.autoStart
       });
       gameplay.setEnabled(options.enabled !== false);
-      if (options.waveDefense) {
+      if (defenseConfig) {
         if (!root.MWCampaignWaveDefense || typeof root.MWCampaignWaveDefense.create !== 'function') {
           throw new Error('Campaign wave defense module is not loaded');
         }
@@ -135,21 +136,21 @@
           throw new TypeError('spawnWaveEnemy adapter is required when wave defense is enabled');
         }
         waveDefense = root.MWCampaignWaveDefense.create({
-          baseHealth: options.waveDefense.baseHealth,
-          waves: options.waveDefense.waves,
+          baseHealth: defenseConfig.baseHealth,
+          waves: defenseConfig.waves,
           spawnEnemy: options.spawnWaveEnemy,
-          callbacks: Object.assign({}, options.waveDefense.callbacks || {}, {
+          callbacks: Object.assign({}, defenseConfig.callbacks || {}, {
             onVictory: function (event) {
-              if (objectives && options.waveDefense.targetId) {
-                objectives.reportMatching('defend', options.waveDefense.targetId);
+              if (objectives && defenseConfig.targetId) {
+                objectives.reportMatching('defend', defenseConfig.targetId);
               }
-              if (typeof options.waveDefense.callbacks?.onVictory === 'function') {
-                options.waveDefense.callbacks.onVictory(event);
+              if (typeof defenseConfig.callbacks?.onVictory === 'function') {
+                defenseConfig.callbacks.onVictory(event);
               }
             }
           })
         });
-        if (options.waveDefense.autoStart === true) waveDefense.start();
+        if (defenseConfig.autoStart === true) waveDefense.start();
       }
     } catch (error) {
       try { if (waveDefense) waveDefense.dispose(); } catch (_) {}
