@@ -4,7 +4,7 @@
   var VERSION = 1;
   var PLANE = 'side-2.5d';
   var GEOMETRY_KINDS = ['platform', 'wall', 'ceiling', 'structure', 'decoration', 'hazard', 'elevator'];
-  var ACTOR_KINDS = ['enemy', 'neutral-mech', 'pickup', 'checkpoint', 'exit'];
+  var ACTOR_KINDS = ['enemy', 'neutral-mech', 'pickup', 'checkpoint', 'exit', 'rescue-target'];
 
   function isFiniteNumber(value) {
     return typeof value === 'number' && Number.isFinite(value);
@@ -162,6 +162,7 @@
     }
     if (item.kind === 'enemy') requireText(item.enemyDefinitionId, label + '.enemyDefinitionId');
     if (item.kind === 'pickup') requireText(item.rewardId, label + '.rewardId');
+    if (item.kind === 'rescue-target' && item.rescuable === false) throw new TypeError(label + ' rescue target cannot be disabled');
   }
 
   function validateStage(stage) {
@@ -246,6 +247,15 @@
       validateActor(item, index);
       if (ids.has(item.id)) throw new TypeError('duplicate scene object id: ' + item.id);
       ids.add(item.id);
+    });
+    var actorsById = new Map(stage.actors.map(function (item) { return [item.id, item]; }));
+    (stage.objectives || []).forEach(function (objective) {
+      if (objective.type === 'rescue') {
+        var target = actorsById.get(objective.targetId);
+        if (!target || target.kind !== 'rescue-target') {
+          throw new TypeError('rescue objective targetId must reference a rescue-target actor: ' + objective.targetId);
+        }
+      }
     });
     return true;
   }
