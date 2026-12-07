@@ -33,6 +33,13 @@
       objective.complete = objective.progress >= objective.target;
       return objective.progress !== previous;
     }
+    function reportMatching(type, targetId, amount) {
+      var matched = 0;
+      states.forEach(function (item) {
+        if (item.type === type && item.targetId === targetId && report(item.id, amount)) matched++;
+      });
+      return matched;
+    }
     function snapshot() {
       var list = states.map(function (item) {
         return Object.freeze({ id: item.id, type: item.type, description: item.description,
@@ -40,7 +47,7 @@
       });
       return Object.freeze({ complete: list.every(function (item) { return item.complete; }), objectives: list });
     }
-    return Object.freeze({ report: report, getSnapshot: snapshot,
+    return Object.freeze({ report: report, reportMatching: reportMatching, getSnapshot: snapshot,
       isComplete: function () { return states.every(function (item) { return item.complete; }); } });
   }
 
