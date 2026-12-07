@@ -125,7 +125,7 @@
         mark.position.z = -size.z - 0.025;
         mark.rotation = mark.rotation || { x: 0, y: 0, z: 0 };
         mark.rotation.z = markIndex % 2 ? 0.42 : -0.36;
-        mark.material = null;
+        mark.material = createEffectMaterial(B, scene, 'campaign-ship-impact-material-' + index + '-' + markIndex, [0.075, 0.055, 0.045], 0.96);
       });
     }
 
@@ -207,7 +207,10 @@
         var size = extents(mesh);
         var effects = stage.effects || [];
         if (effects.indexOf('darkened-hull') >= 0 && stage.id === 'damaged') tintHull(mesh);
-        if (effects.indexOf('impact-marks') >= 0 && stage.id === 'damaged') addImpactMarks(mesh, size, index);
+        if (effects.indexOf('impact-marks') >= 0 && stage.id === 'damaged' && !mesh.metadata?.campaignShipDamageMarks) {
+          addImpactMarks(mesh, size, index);
+          mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageMarks: true });
+        }
         if (effects.indexOf('smoke') >= 0 && stage.id === 'critical') addSmoke(mesh, size, index);
         if (effects.indexOf('fire') >= 0 && stage.id === 'severe') addFire(mesh, size, index);
         if (effects.indexOf('wreckage') >= 0 && stage.id === 'destroyed') addWreckage(mesh, size, index);
@@ -218,11 +221,11 @@
             mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageMarks: true });
           }
         }
-        if (stage.id === 'severe' && !mesh.metadata?.campaignShipDamageSmoke) {
+        if ((stage.id === 'critical' || stage.id === 'severe' || stage.id === 'destroyed') && !mesh.metadata?.campaignShipDamageSmoke) {
           addSmoke(mesh, size, index);
           mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageSmoke: true });
         }
-        if (stage.id === 'destroyed' && !mesh.metadata?.campaignShipDamageFire) {
+        if ((stage.id === 'severe' || stage.id === 'destroyed') && !mesh.metadata?.campaignShipDamageFire) {
           addFire(mesh, size, index);
           mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageFire: true });
         }
