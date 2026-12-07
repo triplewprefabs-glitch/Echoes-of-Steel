@@ -381,6 +381,11 @@
       </div>
       <div id="campaign-objectives-list" style="display:flex;flex-direction:column;gap:7px;"></div>
     </section>
+    <section id="campaign-checkpoint-hud" aria-live="polite" style="display:none;position:fixed;z-index:30;left:14px;top:calc(205px + 42vh);width:min(290px,calc(100vw - 28px));padding:8px 12px;border:1px solid rgba(74,222,128,.4);border-radius:9px;background:rgba(5,20,16,.88);color:#bbf7d0;font:10px monospace;pointer-events:none;">
+      <span style="color:#4ade80;font-weight:900;">◆ CHECKPOINT ATIVADO</span>
+      <span id="campaign-checkpoint-name" style="display:block;margin-top:3px;color:#d1fae5;">Ponto de retorno salvo</span>
+    </section>
+
 
     <div id="diag-error-banner" class="panel diag-banner interactive hidden">
       <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(244,63,94,0.35);padding-bottom:4px;">
@@ -672,6 +677,16 @@
       }
 
 
+      function updateCampaignCheckpointHud() {
+        var panel = document.getElementById('campaign-checkpoint-hud');
+        var label = document.getElementById('campaign-checkpoint-name');
+        var active = campaignDirector && campaignDirector.session;
+        var checkpoint = active && typeof active.getCheckpointSnapshot === 'function' ? active.getCheckpointSnapshot() : null;
+        if (!panel) return;
+        panel.style.display = checkpoint ? 'block' : 'none';
+        if (checkpoint && label) label.textContent = 'Retorno salvo · ' + (checkpoint.actorId || 'Checkpoint');
+      }
+
       var state = {
         stage: 1,
         team: 'ally',
@@ -904,15 +919,42 @@
                     var message = document.createElement('p');
                     message.textContent = 'PILOTO ABATIDO · SINAL VITAL PERDIDO';
                     message.style.cssText = 'margin:12px 0 24px;color:#cbd5e1;font-size:12px;letter-spacing:.12em;';
+                    var objectiveSnapshot = campaignDirector && campaignDirector.session &&
+                      typeof campaignDirector.session.getObjectiveSnapshot === 'function'
+                      ? campaignDirector.session.getObjectiveSnapshot() : null;
+                    if (objectiveSnapshot && objectiveSnapshot.objectives && objectiveSnapshot.objectives.length) {
+                      var progress = document.createElement('p');
+                      var done = objectiveSnapshot.objectives.filter(function (item) { return item.complete; }).length;
+                      progress.textContent = 'OBJETIVOS PRESERVADOS: ' + done + '/' + objectiveSnapshot.objectives.length;
+                      progress.style.cssText = 'margin:-12px 0 22px;color:#93c5fd;font:11px monospace;letter-spacing:.08em;';
+                      panel.appendChild(progress);
+                    }
                     var actions = document.createElement('div');
                     actions.style.cssText = 'display:flex;justify-content:center;gap:10px;flex-wrap:wrap;';
                     var retry = document.createElement('button');
                     retry.className = 'btn btn-primary';
-                    retry.textContent = 'Reiniciar campanha';
+                    retry.textContent = 'Reiniciar fase';
+                    var checkpointSnapshot = campaignDirector && campaignDirector.session &&
+                      typeof campaignDirector.session.getCheckpointSnapshot === 'function'
+                      ? campaignDirector.session.getCheckpointSnapshot() : null;
+                    if (checkpointSnapshot && typeof campaignDirector.session.respawnAtCheckpoint === 'function') {
+                      var resume = document.createElement('button');
+                      resume.className = 'btn btn-primary';
+                      resume.textContent = 'Retornar ao checkpoint';
+                      resume.addEventListener('click', function () {
+                        var result = campaignDirector.session.respawnAtCheckpoint();
+                        if (result && result.respawned) {
+                          screen.remove();
+                          toast('Checkpoint restaurado · objetivos preservados');
+                        }
+                      });
+                      actions.appendChild(resume);
+                    }
                     retry.addEventListener('click', function () {
-                      screen.remove();
-                      window.MWResetCampaign();
-                      window.MWStartCampaign();
+                      if (campaignDirector && typeof campaignDirector.restartCurrent === 'function') {
+                        screen.remove();
+                        campaignDirector.restartCurrent();
+                      }
                     });
                     var exit = document.createElement('button');
                     exit.className = 'btn';
@@ -947,6 +989,9 @@
                 isExitReached: activeSession.isExitReached,
                 reportObjectiveProgress: activeSession.reportObjectiveProgress,
                 getObjectiveSnapshot: activeSession.getObjectiveSnapshot,
+                getCheckpointSnapshot: activeSession.getCheckpointSnapshot,
+                respawnAtCheckpoint: activeSession.respawnAtCheckpoint,
+                clearCheckpoint: activeSession.clearCheckpoint,
                 setEnabled: activeSession.setEnabled,
                 saveForNextStage: activeSession.saveForNextStage,
                 completeStage: activeSession.completeStage,
@@ -7203,6 +7248,7 @@
               updateCameraFollow(dt);
             }
             updateCampaignObjectiveHud();
+            updateCampaignCheckpointHud();
             scene.render();
           });
 
