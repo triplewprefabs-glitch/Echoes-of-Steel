@@ -84,6 +84,7 @@ test("pilot rescues a nearby rescue target once using the existing interaction k
     }};
     records.survivor.instance.root.position.set(0,1,0);
   },{onRescue:event=>rescueEvents.push(event.actorId)});
+  gameplay.controller.exitMech({ eject: false });
   gameplay.pilot.physicsRoot.position.set(0,1,0);
   // The callback is observed through the public gameplay option in the dedicated session adapter;
   // the actor state itself is authoritative here.
@@ -113,6 +114,7 @@ test("pilot activates the nearest checkpoint once through the interaction key",a
     }};
     records.checkpoint.instance.root.position.set(0,1,0);
   },{onCheckpointActivated:event=>activations.push(event.actorId)});
+  gameplay.controller.exitMech({ eject: false });
   gameplay.pilot.physicsRoot.position.set(0,1,0);
   gameplay.setEnabled(true);
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
@@ -1422,6 +1424,7 @@ test("pilot collects a nearby hidden reward pickup once with the existing intera
     }};
     records.hidden.instance.root.position.set(0,1,0);
   },{onPickup:event=>pickups.push(event.rewardId)});
+  gameplay.controller.exitMech({ eject: false });
   gameplay.pilot.physicsRoot.position.set(0,1,0);
   gameplay.setEnabled(true);
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
