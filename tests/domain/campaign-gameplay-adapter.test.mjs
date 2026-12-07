@@ -1138,6 +1138,15 @@ test("voluntary mech exit ejects the pilot upward from the mech roof and starts 
   const beforeY = gameplay.pilot.physicsRoot.position.y;
   gameplay.update(0.1);
   assert.ok(gameplay.pilot.physicsRoot.position.y > beforeY, "the initial upward impulse must be visible on the first frame");
+  const flightPose = gameplay.pilot.pilotVisual;
+  assert.ok(flightPose, "the campaign pilot exposes articulated visual parts");
+  assert.equal(flightPose.jet.isEnabled(), true, "ejection propulsion is visible during flight");
+  assert.notEqual(flightPose.armL.rotation.z, 0, "arms move into a flight pose");
+  assert.notEqual(flightPose.legL.rotation.z, 0, "legs move into a flight pose");
+  gameplay.pilot.ejectionState = "landed";
+  gameplay.update(0.05);
+  assert.equal(flightPose.jet.isEnabled(), false, "the ejection jet turns off after landing");
+  assert.equal(flightPose.armL.rotation.z, -0.48, "arms transition into the landing recovery pose");
   gameplay.dispose();
 });
 
