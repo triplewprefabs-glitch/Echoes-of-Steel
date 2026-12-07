@@ -152,13 +152,14 @@
           };
         }
         var spawnPointsByLane = Object.create(null);
-        defenseConfig.spawnPoints.forEach(function (point) { spawnPointsByLane[point.lane] = point; });
+        (defenseConfig.spawnPoints || []).forEach(function (point) { spawnPointsByLane[point.lane] = point; });
         var sectorsById = Object.create(null);
-        defenseConfig.sectors.forEach(function (sector) { sectorsById[sector.id] = sector; });
+        (defenseConfig.sectors || []).forEach(function (sector) { sectorsById[sector.id] = sector; });
         waveDefense = root.MWCampaignWaveDefense.create({
           baseHealth: defenseConfig.baseHealth,
           waves: defenseConfig.waves,
           spawnEnemy: function (type, meta) {
+            if (!defenseConfig.spawnPoints || !defenseConfig.sectors) return options.spawnWaveEnemy(type, meta);
             var spawnPoint = spawnPointsByLane[meta.spawnLane];
             var targetSector = sectorsById[meta.targetSector];
             if (!spawnPoint) throw new Error('Unknown wave defense spawn lane: ' + meta.spawnLane);
