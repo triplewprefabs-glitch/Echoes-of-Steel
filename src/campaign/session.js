@@ -181,8 +181,8 @@
               if (typeof defenseConfig.callbacks?.onVictory === 'function') {
                 defenseConfig.callbacks.onVictory(event);
               }
-            }
-,            onBaseDamaged: function (event) {
+            },
+            onBaseDamaged: function (event) {
               if (typeof defenseConfig.callbacks?.onBaseDamaged === 'function') defenseConfig.callbacks.onBaseDamaged(event);
               if (typeof options.onBaseDamaged === 'function') options.onBaseDamaged(event);
             },
