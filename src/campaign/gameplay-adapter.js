@@ -1386,7 +1386,13 @@
         deathVisual.jet.setEnabled(false);
         if (deathVisual.material && deathVisual.material.emissiveColor) {
           var deathFlash = Math.max(0, 1 - deathProgress * 1.4) * 0.28;
-          deathVisual.material.emissiveColor.set(deathFlash, deathFlash * 0.18, deathFlash * 0.18);
+          if (typeof deathVisual.material.emissiveColor.set === 'function') {
+            deathVisual.material.emissiveColor.set(deathFlash, deathFlash * 0.18, deathFlash * 0.18);
+          } else {
+            deathVisual.material.emissiveColor.r = deathFlash;
+            deathVisual.material.emissiveColor.g = deathFlash * 0.18;
+            deathVisual.material.emissiveColor.b = deathFlash * 0.18;
+          }
         }
         if (deathProgress >= 1) deathVisual.dead = true;
         return;
@@ -1472,7 +1478,13 @@
         visual.armR.rotation.z = airbornePose ? 0.92 - flutter : landingPose ? -landingArm : normalJump ? -jumpArm : -gait * 0.48 + aimTilt - recoilRight * 0.72 - hitBlend * 0.58;
         if (visual.material && visual.material.emissiveColor) {
           var flash = hitBlend * 0.42;
-          visual.material.emissiveColor.set(flash, flash * 0.72, flash * 0.72);
+          if (typeof visual.material.emissiveColor.set === 'function') {
+            visual.material.emissiveColor.set(flash, flash * 0.72, flash * 0.72);
+          } else {
+            visual.material.emissiveColor.r = flash;
+            visual.material.emissiveColor.g = flash * 0.72;
+            visual.material.emissiveColor.b = flash * 0.72;
+          }
         }
         visual.legL.rotation.z = airbornePose ? 0.52 + flutter * 0.5 : landingPose ? landingLeg : normalJump ? jumpLeg : gait;
         visual.legR.rotation.z = airbornePose ? -0.52 - flutter * 0.5 : landingPose ? landingLeg : normalJump ? -jumpLeg : -gait;
