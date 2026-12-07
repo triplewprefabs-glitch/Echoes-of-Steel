@@ -4007,6 +4007,7 @@
             var debris = [];
             var damageObserver = null;
             var smokeClock = 0;
+            var sparkClock = 0;
             var damageSeverity = 0;
             var armsDetached = false;
             var dead = false;
@@ -4050,6 +4051,20 @@
                 if (oldest.mesh) oldest.mesh.dispose();
                 if (oldest.material) oldest.material.dispose();
               }
+            }
+            function spawnShoulderSpark(side) {
+              if (!B.MeshBuilder || typeof B.MeshBuilder.CreateSphere !== 'function') return;
+              var spark = B.MeshBuilder.CreateSphere('campaign-mech-shoulder-spark-' + descriptor.id, { diameter: 0.055, segments: 4 }, scene);
+              var center = wrapper.getAbsolutePosition ? wrapper.getAbsolutePosition() : wrapper.position;
+              spark.position.set(center.x + 0.08, center.y + 0.55 + Math.random() * 0.22,
+                center.z + (side === 'right' ? 0.48 : -0.48));
+              var material = new B.StandardMaterial('campaign-mech-spark-material-' + descriptor.id + '-' + sparks.length, scene);
+              material.diffuseColor = new B.Color3(1, 0.48, 0.08);
+              material.emissiveColor = new B.Color3(1, 0.24, 0.015);
+              spark.material = material;
+              spark.isPickable = false;
+              sparks.push({ mesh: spark, material: material, age: 0, life: 0.16 + Math.random() * 0.12,
+                vx: (Math.random() - 0.5) * 2.8, vy: 0.4 + Math.random() * 1.8, vz: (Math.random() - 0.5) * 2.8 });
             }
             function detachArms() {
               if (armsDetached) return;
@@ -4110,9 +4125,15 @@
                 var dt = scene.getEngine && scene.getEngine().getDeltaTime
                   ? Math.min(0.05, scene.getEngine().getDeltaTime() / 1000) : 1 / 60;
                 smokeClock += dt;
+                sparkClock += dt;
                 var interval = damageSeverity >= 0.85 ? 0.12 : damageSeverity >= 0.7 ? 0.2 :
                   damageSeverity >= 0.5 ? 0.38 : damageSeverity > 0 ? 0.72 : 999;
                 if (!dead && smokeClock >= interval) { smokeClock = 0; spawnPuff(false); }
+                if (!dead && armsDetached && sparkClock >= 0.075) {
+                  sparkClock = 0;
+                  spawnShoulderSpark('right');
+                  spawnShoulderSpark('left');
+                }
                 smokePuffs.forEach(function (puff) {
                   puff.age += dt;
                   puff.mesh.position.x += puff.vx * dt;
@@ -4132,6 +4153,17 @@
                   piece.node.position.z += piece.vz * dt;
                   if (piece.node.rotation) piece.node.rotation.y += piece.spin * dt;
                 });
+                for (var q = sparks.length - 1; q >= 0; q--) {
+                  var spark = sparks[q];
+                  spark.age += dt;
+                  spark.mesh.position.x += spark.vx * dt;
+                  spark.mesh.position.y += spark.vy * dt;
+                  spark.mesh.position.z += spark.vz * dt;
+                  spark.mesh.visibility = Math.max(0, 1 - spark.age / spark.life);
+                  if (spark.age >= spark.life) {
+                    spark.mesh.dispose(); spark.material.dispose(); sparks.splice(q, 1);
+                  }
+                }
               });
             }
             var campaignDamageCallbacks = {
@@ -4148,6 +4180,10 @@
                 smokePuffs.forEach(function (puff) {
                   if (puff.mesh) puff.mesh.dispose();
                   if (puff.material) puff.material.dispose();
+                });
+                sparks.forEach(function (spark) {
+                  if (spark.mesh) spark.mesh.dispose();
+                  if (spark.material) spark.material.dispose();
                 });
                 debris.forEach(function (piece) {
                   if (piece.node && typeof piece.node.dispose === 'function') piece.node.dispose();
