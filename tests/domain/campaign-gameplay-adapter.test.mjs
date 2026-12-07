@@ -1148,7 +1148,13 @@ test("voluntary mech exit ejects the pilot upward from the mech roof and starts 
   gameplay.pilot.velocityY = 0;
   gameplay.update(0.05);
   assert.equal(flightPose.jet.isEnabled(), false, "the ejection jet turns off after landing");
-  assert.equal(flightPose.armL.rotation.z, -0.48, "arms transition into the landing recovery pose");
+  assert.ok(flightPose.armL.rotation.z < -0.55, "arms brace during impact absorption");
+  assert.ok(flightPose.legL.rotation.z < -0.65, "legs bend to absorb the landing");
+  assert.ok(flightPose.group.rotation.z > 0, "the torso leans into the landing crouch");
+  gameplay.update(1);
+  assert.ok(Math.abs(flightPose.armL.rotation.z) < 0.001, "arms return smoothly to neutral");
+  assert.ok(Math.abs(flightPose.legL.rotation.z) < 0.001, "legs return smoothly to neutral");
+  assert.ok(Math.abs(flightPose.group.rotation.z) < 0.001, "torso returns smoothly to neutral");
   gameplay.dispose();
 });
 
