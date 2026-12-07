@@ -192,16 +192,17 @@
       sectorIds.add(sector.id);
     });
     var spawnPointIds = new Set();
+    var spawnLanes = new Set();
     config.spawnPoints.forEach(function (point, index) {
       var label = 'stage.waveDefense.spawnPoints[' + index + ']';
       if (!point || typeof point !== 'object') throw new TypeError(label + ' must be an object');
       requireText(point.id, label + '.id');
       requireText(point.lane, label + '.lane');
-      if (spawnPointIds.has(point.id) || spawnPointIds.has(point.lane)) {
+      if (spawnPointIds.has(point.id) || spawnLanes.has(point.lane)) {
         throw new TypeError('wave defense spawn point ids and lanes must be unique');
       }
       spawnPointIds.add(point.id);
-      spawnPointIds.add(point.lane);
+      spawnLanes.add(point.lane);
     });
     var enemyTypes = ['flying-biped-mech', 'aerial-mech', 'sphere-drone'];
     config.waves.forEach(function (wave, index) {
@@ -221,7 +222,7 @@
         if (!unit || typeof unit !== 'object') throw new TypeError(unitLabel + ' must be an object');
         if (enemyTypes.indexOf(unit.type) === -1) throw new TypeError(unitLabel + '.type is not a supported ship attacker');
         if (!Number.isInteger(unit.count) || unit.count < 1) throw new TypeError(unitLabel + '.count must be a positive integer');
-        if (unit.spawnLane != null && !spawnPointIds.has(unit.spawnLane)) {
+        if (unit.spawnLane != null && !spawnLanes.has(unit.spawnLane)) {
           throw new TypeError(unitLabel + '.spawnLane must reference a configured spawn point');
         }
         if (unit.targetSector != null && !sectorIds.has(unit.targetSector)) {
