@@ -30,7 +30,7 @@ test("ship damage adapter maps health thresholds to progressive visual states", 
   }
   assert.deepEqual(changes, ["damaged", "critical", "severe", "destroyed"]);
   assert.deepEqual(applied, changes);
-  assert.deepEqual(damage.getSnapshot().effects, ["wreckage", "fire", "smoke"]);
+  assert.deepEqual(JSON.parse(JSON.stringify(damage.getSnapshot().effects)), ["wreckage", "fire", "smoke"]);
   damage.dispose();
   assert.equal(damage.update({ health: 100 }).id, "destroyed");
 });
