@@ -47,7 +47,7 @@ async function load() {
   vm.runInNewContext(await readFile(new URL("../../src/campaign/enemy-behavior.js",import.meta.url),"utf8"),context);
   return context;
 }
-function setup(ctx, campaignRuntime, configureActors) {
+function setup(ctx, campaignRuntime, configureActors, callbacks) {
   const scene={collisionsEnabled:false,pickWithRay:()=>campaignRuntime?({hit:true,distance:0.5}):({hit:false})};
   const state={value:null,begin(){return this.value||this.set({mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"},source:"original"});},
     get(){return this.value&&JSON.parse(JSON.stringify(this.value));},set(v){this.value={version:2,...v};return this.get();}};
@@ -67,20 +67,21 @@ function setup(ctx, campaignRuntime, configureActors) {
   const gameplay=ctx.MWCampaignGameplay.create({BABYLON:B,scene,actorFactory,mechState:state,
     originalMech:{mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"}},
     resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:(campaignRuntime && campaignRuntime.projectiles) || {right:{speed:12,damage:8,cooldown:.2}}}),
-    campaignRuntime
+    campaignRuntime,
+    onRescue: callbacks && callbacks.onRescue
   });
   return {gameplay,scene,state,actors};
 }
 test("pilot rescues a nearby rescue target once using the existing interaction key",async()=>{
   const ctx=await load();
-  let rescueEvents=0;
+  const rescueEvents=[];
   const {gameplay,actors}=setup(ctx,null,records=>{
     records.survivor={descriptor:{id:"survivor-01",kind:"rescue-target"},kind:"rescue-target",instance:{
       root:new FakeNode("survivor-visual"),campaignActorId:"survivor-01",campaignKind:"rescue-target",
       rescuable:true,rescued:false
     }};
     records.survivor.instance.root.position.set(0,1,0);
-  });
+  },{onRescue:event=>rescueEvents.push(event.actorId)});
   gameplay.pilot.physicsRoot.position.set(0,1,0);
   // The callback is observed through the public gameplay option in the dedicated session adapter;
   // the actor state itself is authoritative here.
@@ -91,11 +92,13 @@ test("pilot rescues a nearby rescue target once using the existing interaction k
   assert.equal(actors.survivor.descriptor.rescued,true);
   assert.equal(actors.survivor.instance.rescuable,false);
   assert.equal(actors.survivor.instance.root.enabled,false);
+  assert.deepEqual(rescueEvents,["survivor-01"]);
   ctx.dispatch("keyup",{code:"KeyE"});
   gameplay.update(.016);
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
   assert.equal(actors.survivor.instance.rescued,true,"repeated interaction cannot rescue the same actor twice");
+  assert.deepEqual(rescueEvents,["survivor-01"],"the rescue callback is emitted exactly once");
   assert.equal(gameplay.controller.mode,"pilot","rescuing a person does not enter a mech");
   gameplay.dispose();
 });
