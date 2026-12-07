@@ -882,6 +882,7 @@
                   typeof adapters.spawnWaveEnemy === 'function' ? adapters.waveDefense : null,
                 spawnWaveEnemy: adapters.spawnWaveEnemy
               });
+              campaignActiveSetEnabled = activeSession.setEnabled;
               return {
                 stageId: stage.id,
                 update: activeSession.update,
@@ -914,6 +915,12 @@
             campaignVictoryPending = { stageId: stage.id, result: result };
             var previous = document.getElementById('campaign-victory-screen');
             if (previous) previous.remove();
+            if (!document.getElementById('campaign-victory-animation-style')) {
+              var animationStyle = document.createElement('style');
+              animationStyle.id = 'campaign-victory-animation-style';
+              animationStyle.textContent = '@keyframes mwVictoryFade{from{opacity:0}to{opacity:1}}@keyframes mwVictoryRise{from{opacity:0;transform:translateY(22px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}';
+              document.head.appendChild(animationStyle);
+            }
             var screen = document.createElement('div');
             screen.id = 'campaign-victory-screen';
             screen.style.cssText = 'position:fixed;inset:0;z-index:1001;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(2,8,18,.9);backdrop-filter:blur(9px);animation:mwVictoryFade .55s ease both;';
