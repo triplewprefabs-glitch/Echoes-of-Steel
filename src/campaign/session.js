@@ -182,6 +182,14 @@
                 defenseConfig.callbacks.onVictory(event);
               }
             }
+,            onBaseDamaged: function (event) {
+              if (typeof defenseConfig.callbacks?.onBaseDamaged === 'function') defenseConfig.callbacks.onBaseDamaged(event);
+              if (typeof options.onBaseDamaged === 'function') options.onBaseDamaged(event);
+            },
+            onDefeat: function (event) {
+              if (typeof defenseConfig.callbacks?.onDefeat === 'function') defenseConfig.callbacks.onDefeat(event);
+              if (typeof options.onDefenseDefeat === 'function') options.onDefenseDefeat(event);
+            }
           })
         });
         if (defenseConfig.autoStart === true) waveDefense.start();
