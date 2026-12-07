@@ -735,8 +735,32 @@
 
     var enemyPhysicsRoots = [];
 
+    function registerEnemyPartColliders(actor) {
+      if (!actor) return 0;
+      var parts = actor.campaignParts || actor.parts || {};
+      var registered = 0;
+      Object.keys(parts).forEach(function (partId) {
+        var part = parts[partId];
+        if (!part || typeof part !== 'object') return;
+        var mesh = part.mesh || part.root || part.node;
+        if (!mesh || !mesh.position || typeof mesh.position.x !== 'number') return;
+        mesh.metadata = Object.assign({}, mesh.metadata || {}, {
+          campaignActorId: actor.campaignActorId,
+          campaignStageId: actor.campaignStageId || options.stageId || null,
+          campaignKind: 'enemy',
+          campaignPartId: partId
+        });
+        mesh.checkCollisions = true;
+        mesh.isPickable = true;
+        registered += 1;
+      });
+      return registered;
+    }
+
     function ensureEnemyPhysics(actor) {
-      if (!actor || actor.physicsRoot || actor.campaignPhysicsRoot) return actor && (actor.physicsRoot || actor.campaignPhysicsRoot) || null;
+      if (!actor) return null;
+      registerEnemyPartColliders(actor);
+      if (actor.physicsRoot || actor.campaignPhysicsRoot) return actor.physicsRoot || actor.campaignPhysicsRoot;
       var visualRoot = actor.root;
       if (!visualRoot || !visualRoot.position || typeof visualRoot.dispose !== 'function') return null;
       var definition = actor.campaignEnemyDefinition || {};
