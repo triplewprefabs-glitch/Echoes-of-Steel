@@ -902,6 +902,13 @@
                 spawnMechVisual: adapters.spawnMechVisual,
                 animateRig: adapters.animateRig,
                 onProjectileHit: adapters.onProjectileHit,
+                onPickup: function (event) {
+                  if (!event || event.stageId !== stage.id) return;
+                  if (typeof window.MWCollectHiddenCampaignReward === 'function') {
+                    try { window.MWCollectHiddenCampaignReward(stage.id, { rewardId: event.rewardId }); }
+                    catch (error) { toast('Não foi possível coletar a peça: ' + error.message); }
+                  }
+                },
                 onPlayerDefeated: function (event) {
                   if (typeof adapters.onPlayerDefeated === 'function') adapters.onPlayerDefeated(event);
                   var delay = Math.max(0, Number(event && event.deathAnimationDuration) || 0) * 1000;
