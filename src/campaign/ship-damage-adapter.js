@@ -206,28 +206,24 @@
       meshes.forEach(function (mesh, index) {
         var size = extents(mesh);
         var effects = stage.effects || [];
-        if (effects.indexOf('darkened-hull') >= 0 && stage.id === 'damaged') tintHull(mesh);
-        if (effects.indexOf('impact-marks') >= 0 && stage.id === 'damaged' && !mesh.metadata?.campaignShipDamageMarks) {
+        if (effects.indexOf('darkened-hull') >= 0 && !materials.some(function (entry) { return entry.mesh === mesh; })) {
+          tintHull(mesh);
+        }
+        if (effects.indexOf('impact-marks') >= 0 && !mesh.metadata?.campaignShipDamageMarks) {
           addImpactMarks(mesh, size, index);
           mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageMarks: true });
         }
-        if (effects.indexOf('smoke') >= 0 && stage.id === 'critical') addSmoke(mesh, size, index);
-        if (effects.indexOf('fire') >= 0 && stage.id === 'severe') addFire(mesh, size, index);
-        if (effects.indexOf('wreckage') >= 0 && stage.id === 'destroyed') addWreckage(mesh, size, index);
-        if (stage.id === 'critical' || stage.id === 'severe' || stage.id === 'destroyed') {
-          if (effects.indexOf('darkened-hull') >= 0 && !materials.some(function (entry) { return entry.mesh === mesh; })) tintHull(mesh);
-          if (effects.indexOf('impact-marks') >= 0 && stage.id !== 'damaged' && !mesh.metadata?.campaignShipDamageMarks) {
-            addImpactMarks(mesh, size, index);
-            mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageMarks: true });
-          }
-        }
-        if ((stage.id === 'critical' || stage.id === 'severe' || stage.id === 'destroyed') && !mesh.metadata?.campaignShipDamageSmoke) {
+        if (effects.indexOf('smoke') >= 0 && !mesh.metadata?.campaignShipDamageSmoke) {
           addSmoke(mesh, size, index);
           mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageSmoke: true });
         }
-        if ((stage.id === 'severe' || stage.id === 'destroyed') && !mesh.metadata?.campaignShipDamageFire) {
+        if (effects.indexOf('fire') >= 0 && !mesh.metadata?.campaignShipDamageFire) {
           addFire(mesh, size, index);
           mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageFire: true });
+        }
+        if (effects.indexOf('wreckage') >= 0 && !mesh.metadata?.campaignShipDamageWreckage) {
+          addWreckage(mesh, size, index);
+          mesh.metadata = Object.assign({}, mesh.metadata || {}, { campaignShipDamageWreckage: true });
         }
       });
     }
