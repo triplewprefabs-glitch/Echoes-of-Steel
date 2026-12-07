@@ -57,3 +57,57 @@ test("ship damage adapter rejects invalid maximum health and damage events", asy
   const damage = adapter.create({ maxHealth: 10 });
   assert.throws(() => damage.update({ health: NaN }), /finite health/);
 });
+
+test("ship damage visual adapter attaches marks, smoke, fire and wreckage to configured hull meshes", async () => {
+  const context = { Object, Array, Error, TypeError, Number, Math, Date };
+  context.window = context;
+  vm.runInNewContext(
+    await readFile(new URL("../../src/campaign/ship-damage-adapter.js", import.meta.url), "utf8"),
+    context
+  );
+  const created = [];
+  function color(r, g, b) {
+    return { r, g, b, scale(factor) { return color(this.r * factor, this.g * factor, this.b * factor); } };
+  }
+  function material(name) {
+    return {
+      name, diffuseColor: color(0.8, 0.8, 0.8), emissiveColor: color(0.1, 0.1, 0.1),
+      clone(nextName) { return material(nextName); },
+      dispose() { this.disposed = true; }
+    };
+  }
+  function mesh(name) {
+    return {
+      name, position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z: 0 },
+      scaling: { x: 1, y: 1, z: 1 }, metadata: { sceneObjectId: "ship-core" },
+      material: material(name + "-material"),
+      getBoundingInfo() { return { boundingBox: { extendSize: { x: 4, y: 2, z: 1 } } }; },
+      dispose() { this.disposed = true; }
+    };
+  }
+  const B = {
+    MeshBuilder: {
+      CreateBox(name) { const item = mesh(name); created.push(item); return item; },
+      CreateSphere(name) { const item = mesh(name); created.push(item); return item; },
+      CreateCylinder(name) { const item = mesh(name); created.push(item); return item; }
+    },
+    StandardMaterial: function (name) { return material(name); },
+    Color3: function (r, g, b) { return color(r, g, b); }
+  };
+  const hull = mesh("allied-ship-core");
+  const originalMaterial = hull.material;
+  const visuals = context.MWCampaignShipDamageAdapter.createVisuals({ BABYLON: B, scene: {}, meshes: [hull] });
+  visuals.applyStage({ id: "damaged", effects: ["impact-marks", "darkened-hull"] });
+  assert.equal(created.length, 4);
+  assert.notEqual(hull.material, originalMaterial);
+  visuals.applyStage({ id: "critical", effects: ["impact-marks", "darkened-hull", "smoke"] });
+  assert.equal(created.length, 7);
+  visuals.applyStage({ id: "severe", effects: ["impact-marks", "darkened-hull", "smoke", "fire"] });
+  assert.equal(created.length, 9);
+  visuals.applyStage({ id: "destroyed", effects: ["wreckage", "fire", "smoke"] });
+  assert.equal(created.length, 12);
+  visuals.update(0.016);
+  visuals.dispose();
+  assert.equal(hull.material, originalMaterial);
+  assert.ok(created.every(item => item.disposed));
+});
