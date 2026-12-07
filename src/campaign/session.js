@@ -65,7 +65,12 @@
         actorFactory: function (descriptor, context) {
           return actorFactory.create(descriptor, context);
         },
-        onStructureDestroyed: options.onStructureDestroyed,
+        onStructureDestroyed: function (event) {
+          if (objectives && event && typeof event.id === 'string') {
+            objectives.reportMatching('destroy', event.id);
+          }
+          if (typeof options.onStructureDestroyed === 'function') options.onStructureDestroyed(event);
+        },
         onStructureImpact: options.onStructureImpact,
         onImpact: options.onImpact,
         parent: options.parent
