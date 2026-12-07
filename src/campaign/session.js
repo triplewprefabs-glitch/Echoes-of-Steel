@@ -133,7 +133,16 @@
           baseHealth: options.waveDefense.baseHealth,
           waves: options.waveDefense.waves,
           spawnEnemy: options.spawnWaveEnemy,
-          callbacks: options.waveDefense.callbacks || {}
+          callbacks: Object.assign({}, options.waveDefense.callbacks || {}, {
+            onVictory: function (event) {
+              if (objectives && options.waveDefense.targetId) {
+                objectives.reportMatching('defend', options.waveDefense.targetId);
+              }
+              if (typeof options.waveDefense.callbacks?.onVictory === 'function') {
+                options.waveDefense.callbacks.onVictory(event);
+              }
+            }
+          })
         });
         if (options.waveDefense.autoStart === true) waveDefense.start();
       }
@@ -159,6 +168,7 @@
     function update(dt) {
       if (disposed) return false;
       gameplay.update(dt);
+      if (objectives && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
       if (waveDefense) waveDefense.update(dt);
       if (!exitReached) {
         var activeRig = gameplay.controller && gameplay.controller.activeRig;
