@@ -165,6 +165,75 @@
     if (item.kind === 'rescue-target' && item.rescuable === false) throw new TypeError(label + ' rescue target cannot be disabled');
   }
 
+  function validateWaveDefense(config) {
+    if (!config || typeof config !== 'object' || Array.isArray(config)) {
+      throw new TypeError('stage.waveDefense must be an object');
+    }
+    if (!isFiniteNumber(config.baseHealth) || config.baseHealth <= 0) {
+      throw new TypeError('stage.waveDefense.baseHealth must be positive');
+    }
+    requireText(config.targetId, 'stage.waveDefense.targetId');
+    if (!Array.isArray(config.sectors) || config.sectors.length === 0) {
+      throw new TypeError('stage.waveDefense.sectors must be a non-empty array');
+    }
+    if (!Array.isArray(config.spawnPoints) || config.spawnPoints.length === 0) {
+      throw new TypeError('stage.waveDefense.spawnPoints must be a non-empty array');
+    }
+    if (!Array.isArray(config.waves) || config.waves.length === 0) {
+      throw new TypeError('stage.waveDefense.waves must be a non-empty array');
+    }
+    var sectorIds = new Set();
+    config.sectors.forEach(function (sector, index) {
+      var label = 'stage.waveDefense.sectors[' + index + ']';
+      if (!sector || typeof sector !== 'object') throw new TypeError(label + ' must be an object');
+      requireText(sector.id, label + '.id');
+      requireText(sector.targetId, label + '.targetId');
+      if (sectorIds.has(sector.id)) throw new TypeError('duplicate wave defense sector id: ' + sector.id);
+      sectorIds.add(sector.id);
+    });
+    var spawnPointIds = new Set();
+    config.spawnPoints.forEach(function (point, index) {
+      var label = 'stage.waveDefense.spawnPoints[' + index + ']';
+      if (!point || typeof point !== 'object') throw new TypeError(label + ' must be an object');
+      requireText(point.id, label + '.id');
+      requireText(point.lane, label + '.lane');
+      if (spawnPointIds.has(point.id) || spawnPointIds.has(point.lane)) {
+        throw new TypeError('wave defense spawn point ids and lanes must be unique');
+      }
+      spawnPointIds.add(point.id);
+      spawnPointIds.add(point.lane);
+    });
+    var enemyTypes = ['flying-biped-mech', 'aerial-mech', 'sphere-drone'];
+    config.waves.forEach(function (wave, index) {
+      var label = 'stage.waveDefense.waves[' + index + ']';
+      if (!wave || typeof wave !== 'object') throw new TypeError(label + ' must be an object');
+      if (!Array.isArray(wave.units) || wave.units.length === 0) {
+        throw new TypeError(label + '.units must be a non-empty array');
+      }
+      if (wave.spawnInterval != null && (!isFiniteNumber(wave.spawnInterval) || wave.spawnInterval < 0)) {
+        throw new TypeError(label + '.spawnInterval must be non-negative');
+      }
+      if (wave.intermission != null && (!isFiniteNumber(wave.intermission) || wave.intermission < 0)) {
+        throw new TypeError(label + '.intermission must be non-negative');
+      }
+      wave.units.forEach(function (unit, unitIndex) {
+        var unitLabel = label + '.units[' + unitIndex + ']';
+        if (!unit || typeof unit !== 'object') throw new TypeError(unitLabel + ' must be an object');
+        if (enemyTypes.indexOf(unit.type) === -1) throw new TypeError(unitLabel + '.type is not a supported ship attacker');
+        if (!Number.isInteger(unit.count) || unit.count < 1) throw new TypeError(unitLabel + '.count must be a positive integer');
+        if (unit.spawnLane != null && !spawnPointIds.has(unit.spawnLane)) {
+          throw new TypeError(unitLabel + '.spawnLane must reference a configured spawn point');
+        }
+        if (unit.targetSector != null && !sectorIds.has(unit.targetSector)) {
+          throw new TypeError(unitLabel + '.targetSector must reference a configured defense sector');
+        }
+        if (unit.spawnAltitude != null && (!isFiniteNumber(unit.spawnAltitude) || unit.spawnAltitude < 0)) {
+          throw new TypeError(unitLabel + '.spawnAltitude must be a non-negative finite number');
+        }
+      });
+    });
+  }
+
   function validateStage(stage) {
     if (!stage || typeof stage !== 'object') throw new TypeError('stage must be an object');
     if (stage.version !== VERSION) throw new TypeError('unsupported campaign scene version');
@@ -274,6 +343,26 @@
         throw new TypeError('defend objective targetId must reference a collidable geometry or an actor: ' + objective.targetId);
       }
     });
+    if (stage.waveDefense != null) {
+      validateWaveDefense(stage.waveDefense);
+      var coreActor = actorsById.get(stage.waveDefense.targetId);
+      var coreGeometry = geometryById.get(stage.waveDefense.targetId);
+      if (!((coreGeometry && coreGeometry.collidable) || coreActor)) {
+        throw new TypeError('stage.waveDefense.targetId must reference collidable geometry or an actor');
+      }
+      if (!(stage.objectives || []).some(function (objective) {
+        return objective.type === 'defend' && objective.targetId === stage.waveDefense.targetId;
+      })) {
+        throw new TypeError('stage.waveDefense.targetId must match a defend objective');
+      }
+      stage.waveDefense.sectors.forEach(function (sector) {
+        var sectorActor = actorsById.get(sector.targetId);
+        var sectorGeometry = geometryById.get(sector.targetId);
+        if (!((sectorGeometry && sectorGeometry.collidable) || sectorActor)) {
+          throw new TypeError('wave defense sector targetId must reference collidable geometry or an actor: ' + sector.targetId);
+        }
+      });
+    }
     (stage.actors || []).forEach(function (actor) {
       if (actor.kind === 'checkpoint' && actor.activated === true && !actor.id) {
         throw new TypeError('activated checkpoint requires an id');
