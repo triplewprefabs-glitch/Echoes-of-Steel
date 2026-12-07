@@ -138,6 +138,9 @@
       head.position.y = 0.88;
       var mat = new B.StandardMaterial('campaign-pilot-material', scene);
       mat.diffuseColor = new B.Color3(0.65, 0.72, 0.82);
+      mat.emissiveColor = new B.Color3(0, 0, 0);
+      body.rotation = body.rotation || { x: 0, y: 0, z: 0 };
+      head.rotation = head.rotation || { x: 0, y: 0, z: 0 };
       body.material = mat;
       head.material = mat;
       function makeLimb(name, width, height, depth, x, y) {
@@ -164,7 +167,7 @@
         var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
         rig.physicsRoot.metadata = { campaignActorId: PLAYER_TARGET_ID, campaignStageId: options.stageId || null, campaignKind: 'campaign-player' };
         rig.loadout = null;
-        rig.pilotVisual = { group: group, body: body, material: mat, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0, landingTime: null, gaitTime: 0, jumpWasAirborne: false, jumpLandingTime: null, facingAngle: 0, recoilRight: 0, recoilLeft: 0, hitTime: 0, hitDirection: 1 };
+        rig.pilotVisual = { group: group, body: body, head: head, material: mat, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0, landingTime: null, gaitTime: 0, jumpWasAirborne: false, jumpLandingTime: null, facingAngle: 0, recoilRight: 0, recoilLeft: 0, hitTime: 0, hitDirection: 1, deathTime: null, deathDuration: 0.85, deathDirection: 1, dead: false };
         group.setEnabled(false);
         rig.visible = false;
         return rig;
@@ -635,7 +638,19 @@
       rig.hp = health;
       if (controller && controller.mode === 'mech') controller.saveForNextStage();
       var defeated = health <= 0;
-      if (defeated) playerDefeated = true;
+      if (defeated) {
+        playerDefeated = true;
+        if (rig === pilot && rig.pilotVisual) {
+          rig.pilotVisual.deathTime = 0;
+          rig.pilotVisual.deathDirection = rig.facing || 1;
+          rig.pilotVisual.dead = false;
+          rig.velocityY = 0;
+          rig.ejectionVelocityX = 0;
+          rig.isAirborne = false;
+          rig.grounded = false;
+          rig.ejectionState = 'none';
+        }
+      }
       if (rig === pilot && rig.pilotVisual && !defeated) {
         rig.pilotVisual.hitTime = 0.26;
         rig.pilotVisual.hitDirection = rig.facing || 1;
@@ -650,7 +665,8 @@
       var event = {
         targetId: PLAYER_TARGET_ID, actor: rig, damage: before - health, health: health,
         maxHp: maxHp, healthPercent: healthPercent, stage: damageStage,
-        defeated: defeated, source: source || null
+        defeated: defeated, source: source || null,
+        deathAnimationDuration: defeated && rig === pilot ? rig.pilotVisual.deathDuration : 0
       };
       var visualCallbacks = rig.campaignDamageCallbacks ||
         (rig.visualHandle && rig.visualHandle.campaignDamageCallbacks) || {};
@@ -1354,6 +1370,27 @@
 
     function stepRig(rig, dt) {
       if (!rig || !rig.physicsRoot || !rig.physicsRoot.isEnabled()) return;
+      if (rig === pilot && rig.pilotVisual && rig.pilotVisual.deathTime !== null) {
+        var deathVisual = rig.pilotVisual;
+        deathVisual.deathTime = Math.min(deathVisual.deathDuration, deathVisual.deathTime + dt);
+        var deathProgress = Math.max(0, Math.min(1, deathVisual.deathTime / deathVisual.deathDuration));
+        var deathEase = deathProgress * deathProgress * (3 - 2 * deathProgress);
+        var deathSide = deathVisual.deathDirection || 1;
+        deathVisual.group.rotation.z = -deathSide * 1.05 * deathEase;
+        deathVisual.body.rotation.z = -deathSide * 0.22 * deathEase;
+        deathVisual.head.rotation.z = deathSide * 0.18 * deathEase;
+        deathVisual.armL.rotation.z = -0.18 - 0.72 * deathEase;
+        deathVisual.armR.rotation.z = 0.18 + 0.72 * deathEase;
+        deathVisual.legL.rotation.z = 0.22 + 0.58 * deathEase;
+        deathVisual.legR.rotation.z = -0.22 + 0.42 * deathEase;
+        deathVisual.jet.setEnabled(false);
+        if (deathVisual.material && deathVisual.material.emissiveColor) {
+          var deathFlash = Math.max(0, 1 - deathProgress * 1.4) * 0.28;
+          deathVisual.material.emissiveColor.set(deathFlash, deathFlash * 0.18, deathFlash * 0.18);
+        }
+        if (deathProgress >= 1) deathVisual.dead = true;
+        return;
+      }
       var input = rig.pendingInput || emptyInput();
       var pos = rig.physicsRoot.position;
       if (input.x) rig.facing = input.x > 0 ? 1 : -1;
@@ -1642,8 +1679,8 @@
         ? options.campaignRuntime.update(dt) : [];
       carryRiderOnMovingSurfaces(elevatorDeltas);
       carryEnemiesOnMovingSurfaces(elevatorDeltas);
-      var input = readInput();
-      if (input.interact && !lastInput.interact) interact();
+      var input = playerDefeated ? emptyInput() : readInput();
+      if (!playerDefeated && input.interact && !lastInput.interact) interact();
       lastInput = input;
       controller.applyInput(input);
       if (activeRig && options.campaignRuntime && typeof options.campaignRuntime.pushDebris === 'function' &&
