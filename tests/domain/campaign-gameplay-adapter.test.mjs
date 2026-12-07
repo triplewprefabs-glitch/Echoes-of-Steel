@@ -81,6 +81,19 @@ test("campaign gameplay creates a separate player rig and moves it from campaign
   assert.equal(gameplay.controller.activeRig.hp,100);
   gameplay.dispose();
 });
+test("a mech at critical health cannot fire either arm weapon",async()=>{
+  const ctx=await load(),{gameplay}=setup(ctx);
+  const rig=gameplay.activeRig;
+  rig.hp=15;
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyJ",preventDefault(){}});
+  ctx.dispatch("keydown",{code:"KeyK",preventDefault(){}});
+  gameplay.update(0.1);
+  assert.equal(gameplay.getProjectiles().length,0);
+  assert.equal(rig.cooldowns.right,0);
+  assert.equal(rig.cooldowns.left,0);
+  gameplay.dispose();
+});
 test("campaign interaction enters an abandoned mech, exits to pilot, and can restore original",async()=>{
   const ctx=await load(),{gameplay,actors}=setup(ctx);
   gameplay.setEnabled(true);
