@@ -363,6 +363,7 @@
         return;
       }
       var nearestRescue = null, rescueDistance = 1.65;
+      var nearestCheckpoint = null, checkpointDistance = 1.65;
       var nearestMech = null, mechDistance = 1.65;
       var records = actorFactory.getActors();
       records.forEach(function (actor) {
@@ -374,6 +375,9 @@
         if (actor.campaignKind === 'rescue-target' && actor.rescuable !== false && actor.rescued !== true && d < rescueDistance) {
           rescueDistance = d;
           nearestRescue = actor;
+        } else if (actor.campaignKind === 'checkpoint' && actor.activated !== true && d < checkpointDistance) {
+          checkpointDistance = d;
+          nearestCheckpoint = actor;
         } else if (actor.campaignKind === 'neutral-mech' && actor.pilotable === true && d < mechDistance) {
           mechDistance = d;
           nearestMech = actor.campaignActorId;
@@ -390,6 +394,20 @@
         });
         if (typeof options.onRescue === 'function') {
           options.onRescue({ actorId: rescueId, actor: nearestRescue, distance: rescueDistance });
+        }
+        return;
+      }
+      if (nearestCheckpoint) {
+        nearestCheckpoint.activated = true;
+        var checkpointRecord = actorFactory.getActor(nearestCheckpoint.campaignActorId);
+        if (checkpointRecord && checkpointRecord.descriptor) checkpointRecord.descriptor.activated = true;
+        var checkpointPosition = nearestCheckpoint.physicsRoot && nearestCheckpoint.physicsRoot.position
+          ? nearestCheckpoint.physicsRoot.position : nearestCheckpoint.root.position;
+        if (typeof options.onCheckpointActivated === 'function') {
+          options.onCheckpointActivated({
+            actorId: nearestCheckpoint.campaignActorId,
+            position: { x: checkpointPosition.x, y: checkpointPosition.y, z: Number(checkpointPosition.z) || 0 }
+          });
         }
         return;
       }
@@ -1855,6 +1873,31 @@
       getBloodEffects: function () { return bloodEffects.map(function (effect) { return { puddle: effect.puddle, droplets: effect.droplets.map(function (drop) { return drop.mesh; }) }; }); },
       getProjectiles: function () { return projectiles.slice(); },
       damagePlayer: damagePlayer,
+      respawnAt: function (position) {
+        if (!position || !Number.isFinite(position.x) || !Number.isFinite(position.y) || !Number.isFinite(position.z)) {
+          throw new TypeError('Campaign respawn position must contain finite XYZ coordinates');
+        }
+        if (controller.mode === 'mech') controller.exitMech({ eject: false, reason: 'checkpoint-respawn' });
+        pilot.physicsRoot.position.set(position.x, position.y + (pilot.physicsRoot.ellipsoid ? pilot.physicsRoot.ellipsoid.y : 0.48), position.z);
+        pilot.physicsRoot.setEnabled(true);
+        pilot.root.setEnabled(true);
+        pilot.visible = true;
+        pilot.hp = pilot.maxHp;
+        pilot.velocityY = 0;
+        pilot.ejectionVelocityX = 0;
+        pilot.isAirborne = false;
+        pilot.grounded = false;
+        pilot.ejectionState = 'none';
+        pilot.pilotVisual.dead = false;
+        pilot.pilotVisual.deathTime = null;
+        pilot.pilotVisual.hitTime = 0;
+        playerDefeated = false;
+        activeRig = pilot;
+        if (options.camera && typeof options.camera.setTarget === 'function') {
+          options.camera.setTarget(new B.Vector3(position.x, position.y + 0.5, position.z));
+        }
+        return { respawned: true, position: { x: position.x, y: position.y, z: position.z }, health: pilot.hp };
+      },
       findNearestAbandonedMech: findNearestAbandonedMech,
       findNearestEnemyTarget: findNearestEnemyTarget,
       playerTargetId: PLAYER_TARGET_ID,
