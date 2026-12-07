@@ -1112,6 +1112,8 @@
 
     function fire(rig, side) {
       var profile = profileFor(rig, side);
+      var maxHp = Number(rig && rig.maxHp);
+      if (maxHp > 0 && Number(rig.hp) / maxHp <= 0.15) return;
       if (!profile || rig.cooldowns[side] > 0) return;
       rig.cooldowns[side] = Math.max(0.01, profile.cooldown);
       var origin = rig.physicsRoot.position.clone();
@@ -1552,6 +1554,7 @@
       damageEnemy: damageEnemy,
       damageEnemyPart: damageEnemyPart,
       getDetachedParts: function () { return detachedParts.slice(); },
+      getProjectiles: function () { return projectiles.slice(); },
       damagePlayer: damagePlayer,
       findNearestAbandonedMech: findNearestAbandonedMech,
       findNearestEnemyTarget: findNearestEnemyTarget,
