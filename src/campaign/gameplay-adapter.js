@@ -27,6 +27,7 @@
     var enemyBehaviors = [];
     var activeRig = null;
     var originalRig = null;
+    var lastCompletedInteractionPosition = null;
     var enabled = false;
     var disposed = false;
     var controller = null;
@@ -369,6 +370,15 @@
       var records = actorFactory.getActors();
       var pilotPosition = actorPosition(pilot);
       if (!pilotPosition) return;
+      if (lastCompletedInteractionPosition) {
+        var movedSinceInteraction = Math.hypot(
+          pilotPosition.x - lastCompletedInteractionPosition.x,
+          pilotPosition.y - lastCompletedInteractionPosition.y,
+          pilotPosition.z - lastCompletedInteractionPosition.z
+        );
+        if (movedSinceInteraction <= 1.65) return;
+        lastCompletedInteractionPosition = null;
+      }
       records.forEach(function (actor) {
         if (!actor) return;
         var p = actorPosition(actor);
@@ -390,6 +400,7 @@
       });
       if (nearestRescue) {
         var rescueId = nearestRescue.campaignActorId;
+        lastCompletedInteractionPosition = { x: pilotPosition.x, y: pilotPosition.y, z: pilotPosition.z };
         nearestRescue.rescued = true;
         nearestRescue.rescuable = false;
         var rescueRecord = actorFactory.getActor(rescueId);
@@ -403,6 +414,7 @@
         return;
       }
       if (nearestCheckpoint) {
+        lastCompletedInteractionPosition = { x: pilotPosition.x, y: pilotPosition.y, z: pilotPosition.z };
         nearestCheckpoint.activated = true;
         var checkpointRecord = actorFactory.getActor(nearestCheckpoint.campaignActorId);
         if (checkpointRecord && checkpointRecord.descriptor) checkpointRecord.descriptor.activated = true;
@@ -417,6 +429,7 @@
         return;
       }
       if (nearestPickup) {
+        lastCompletedInteractionPosition = { x: pilotPosition.x, y: pilotPosition.y, z: pilotPosition.z };
         nearestPickup.collected = true;
         var pickupRecord = actorFactory.getActor(nearestPickup.campaignActorId);
         if (pickupRecord && pickupRecord.descriptor) pickupRecord.descriptor.collected = true;
