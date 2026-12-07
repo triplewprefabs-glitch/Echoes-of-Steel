@@ -362,17 +362,38 @@
         controller.exitMech();
         return;
       }
-      var nearest = null, best = 1.65;
+      var nearestRescue = null, rescueDistance = 1.65;
+      var nearestMech = null, mechDistance = 1.65;
       var records = actorFactory.getActors();
       records.forEach(function (actor) {
-        if (!actor || actor.campaignKind !== 'neutral-mech' || actor.pilotable !== true) return;
-        var rootMesh = actor.root;
-        if (!rootMesh || !rootMesh.getAbsolutePosition) return;
+        if (!actor) return;
+        var rootMesh = actor.root || actor.physicsRoot || actor.campaignPhysicsRoot;
+        if (!rootMesh || typeof rootMesh.getAbsolutePosition !== 'function') return;
         var p = rootMesh.getAbsolutePosition();
         var d = Math.hypot(p.x - pilot.position.x, p.y - pilot.position.y, p.z - pilot.position.z);
-        if (d < best) { best = d; nearest = actor.campaignActorId; }
+        if (actor.campaignKind === 'rescue-target' && actor.rescuable !== false && actor.rescued !== true && d < rescueDistance) {
+          rescueDistance = d;
+          nearestRescue = actor;
+        } else if (actor.campaignKind === 'neutral-mech' && actor.pilotable === true && d < mechDistance) {
+          mechDistance = d;
+          nearestMech = actor.campaignActorId;
+        }
       });
-      if (nearest) controller.enterMech(nearest);
+      if (nearestRescue) {
+        var rescueId = nearestRescue.campaignActorId;
+        nearestRescue.rescued = true;
+        nearestRescue.rescuable = false;
+        var rescueRecord = actorFactory.getActor(rescueId);
+        if (rescueRecord && rescueRecord.descriptor) rescueRecord.descriptor.rescued = true;
+        [nearestRescue.physicsRoot, nearestRescue.campaignPhysicsRoot, nearestRescue.root].forEach(function (node) {
+          if (node && typeof node.setEnabled === 'function') node.setEnabled(false);
+        });
+        if (typeof options.onRescue === 'function') {
+          options.onRescue({ actorId: rescueId, actor: nearestRescue, distance: rescueDistance });
+        }
+        return;
+      }
+      if (nearestMech) controller.enterMech(nearestMech);
       else controller.switchToOriginal();
     }
 
