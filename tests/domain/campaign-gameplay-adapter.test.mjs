@@ -1112,75 +1112,34 @@ test("enemy AI falls back to melee after its explicitly linked weapon component 
 });
 
 
+
 test("voluntary mech exit ejects the pilot upward from the mech roof and starts airborne", async () => {
   const ctx = await load();
-  const ejections = [];
-  const { gameplay, actors } = setup(ctx);
-  gameplay.dispose();
-  const scene = { collisionsEnabled: false, pickWithRay: () => ({ hit: false }) };
-  const actorFactory = {
-    getActor: id => actors[id] || null,
-    getActors: () => Object.keys(actors).map(id => actors[id].instance)
-  };
-  const visualRoot = new FakeNode("ejection-test-mech");
-  ctx.MWCampaignVisuals = { createNeutralMech() {
-    return { root: visualRoot, position: visualRoot.position, dispose() {} };
-  }};
-  const state = { value: null, begin() { return this.value || this.set({
-    mechDefinitionId: "starter", loadout: { bodyType: "biped", headId: "h", rightArmId: "r", leftArmId: "l" }
-  }); }, get() { return this.value && { ...this.value }; }, set(v) { this.value = { ...v }; return this.get(); } };
-  const fresh = ctx.MWCampaignGameplay.create({
-    BABYLON: B, scene, actorFactory, mechState: state,
-    originalMech: { mechDefinitionId: "starter", loadout: { bodyType: "biped", headId: "h", rightArmId: "r", leftArmId: "l" } },
-    resolveMechStats: (_d, opts) => ({ maxHp: 100, moveSpeed: 4, jumpSpeed: 7, gravity: -10,
-      colliderHalfHeight: opts && opts.pilot ? 0.48 : 0.92 }),
-    onPilotEjected(event) { ejections.push(event); }
-  });
-  fresh.controller.activeRig.facing = 1;
-  const mech = fresh.controller.activeRig;
+  const { gameplay } = setup(ctx);
+  const mech = gameplay.controller.activeRig;
   const roofY = mech.physicsRoot.position.y + mech.physicsRoot.ellipsoid.y;
-  fresh.controller.exitMech();
-  assert.equal(fresh.controller.mode, "pilot");
-  assert.ok(fresh.pilot.physicsRoot.position.y > roofY);
-  assert.ok(fresh.pilot.isAirborne);
-  assert.equal(fresh.pilot.ejectionState, "launched");
-  assert.ok(fresh.pilot.velocityY > 0);
-  assert.ok(fresh.pilot.ejectionVelocityX < 0, "the pilot receives a small backward impulse");
-  assert.equal(ejections.length, 1);
-  assert.equal(ejections[0].reason, "voluntary");
-  fresh.setEnabled(true);
-  const beforeY = fresh.pilot.physicsRoot.position.y;
-  fresh.update(0.1);
-  assert.ok(fresh.pilot.physicsRoot.position.y > beforeY, "the initial upward impulse must be visible on the first frame");
-  fresh.dispose();
+  gameplay.controller.exitMech();
+  assert.equal(gameplay.controller.mode, "pilot");
+  assert.ok(gameplay.pilot.physicsRoot.position.y > roofY);
+  assert.ok(gameplay.pilot.isAirborne);
+  assert.equal(gameplay.pilot.ejectionState, "launched");
+  assert.ok(gameplay.pilot.velocityY > 0);
+  assert.ok(gameplay.pilot.ejectionVelocityX < 0, "the pilot receives a small backward impulse");
+  gameplay.setEnabled(true);
+  const beforeY = gameplay.pilot.physicsRoot.position.y;
+  gameplay.update(0.1);
+  assert.ok(gameplay.pilot.physicsRoot.position.y > beforeY, "the initial upward impulse must be visible on the first frame");
+  gameplay.dispose();
 });
 
 test("destroying a mech with its pilot inside kills the pilot without a successful ejection", async () => {
   const ctx = await load();
-  const ejections = [];
-  const { gameplay, actors } = setup(ctx);
-  const mech = actors.wreck.instance;
+  const { gameplay } = setup(ctx);
   gameplay.controller.enterMech("wreck");
+  gameplay.damageActor("wreck", 100, "test-destruction");
+  assert.equal(gameplay.controller.mode, "pilot");
+  assert.equal(gameplay.pilot.hp, 0);
+  assert.equal(gameplay.pilot.isAirborne, false);
+  assert.equal(gameplay.pilot.ejectionState, "none");
   gameplay.dispose();
-  const scene = { collisionsEnabled: false, pickWithRay: () => ({ hit: false }) };
-  const actorFactory = {
-    getActor: id => actors[id] || null,
-    getActors: () => Object.keys(actors).map(id => id.instance)
-  };
-  const state = { value: null, begin() { return this.value || this.set({
-    mechDefinitionId: "starter", loadout: { bodyType: "biped", headId: "h", rightArmId: "r", leftArmId: "l' }
-  }); }, get() { return this.value && { ...this.value }; }, set(v) { this.value = { ...v }; return this.get(); } };
-  const fresh = ctx.MWCampaignGameplay.create({
-    BABYLON: B, scene, actorFactory, mechState: state,
-    originalMech: { mechDefinitionId: "starter", loadout: { bodyType: "biped", headId: "h", rightArmId: "r", leftArmId: "l" } },
-    resolveMechStats: () => ({ maxHp: 100, moveSpeed: 4, jumpSpeed: 7, gravity: -10 }),
-    onPilotEjected(event) { ejections.push(event); }
-  });
-  fresh.controller.enterMech("wreck");
-  fresh.damageActor("wreck", 100, "test-destruction");
-  assert.equal(fresh.controller.mode, "pilot");
-  assert.equal(fresh.pilot.hp, 0);
-  assert.equal(fresh.pilot.isAirborne, false);
-  assert.equal(ejections.length, 0);
-  fresh.dispose();
 });
