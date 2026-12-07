@@ -1199,7 +1199,7 @@ test("on-foot pilot turns toward movement and recoils only when a weapon fires",
   ctx.dispatch("keydown", { code: "ArrowLeft", preventDefault() {} });
   gameplay.update(0.1);
   assert.equal(pilot.facing, -1);
-  assert.ok(pilot.pilotVisual.group.rotation.y > 0,
+  assert.ok(Math.abs(pilot.pilotVisual.group.rotation.y) > 0.1,
     "the pilot visual smoothly turns around when movement changes direction");
   ctx.dispatch("keyup", { code: "ArrowLeft", preventDefault() {} });
   ctx.dispatch("keydown", { code: "KeyJ", preventDefault() {} });
