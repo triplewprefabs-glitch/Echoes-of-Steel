@@ -249,12 +249,29 @@
       ids.add(item.id);
     });
     var actorsById = new Map(stage.actors.map(function (item) { return [item.id, item]; }));
+    var geometryById = new Map(stage.geometry.map(function (item) { return [item.id, item]; }));
+    var destructibleGeometryIds = new Set();
+    stage.geometry.forEach(function (item) {
+      if (item.destructible) destructibleGeometryIds.add(item.id);
+      (item.segments || []).forEach(function (segment) {
+        destructibleGeometryIds.add(item.id + '--' + segment.id);
+      });
+    });
     (stage.objectives || []).forEach(function (objective) {
-      if (objective.type === 'rescue') {
-        var target = actorsById.get(objective.targetId);
-        if (!target || target.kind !== 'rescue-target') {
-          throw new TypeError('rescue objective targetId must reference a rescue-target actor: ' + objective.targetId);
-        }
+      var targetActor = actorsById.get(objective.targetId);
+      var targetGeometry = geometryById.get(objective.targetId);
+      if (objective.type === 'rescue' && (!targetActor || targetActor.kind !== 'rescue-target')) {
+        throw new TypeError('rescue objective targetId must reference a rescue-target actor: ' + objective.targetId);
+      }
+      if (objective.type === 'eliminate' && (!targetActor || targetActor.kind !== 'enemy')) {
+        throw new TypeError('eliminate objective targetId must reference an enemy actor: ' + objective.targetId);
+      }
+      if (objective.type === 'destroy' && !destructibleGeometryIds.has(objective.targetId)) {
+        throw new TypeError('destroy objective targetId must reference destructible geometry or a destructible segment: ' + objective.targetId);
+      }
+      if (objective.type === 'defend' &&
+          !((targetGeometry && targetGeometry.collidable) || targetActor)) {
+        throw new TypeError('defend objective targetId must reference a collidable geometry or an actor: ' + objective.targetId);
       }
     });
     (stage.actors || []).forEach(function (actor) {
