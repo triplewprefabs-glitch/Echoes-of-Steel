@@ -111,6 +111,9 @@
         gravity: Number(stats.gravity) || -15.5,
         projectileProfiles: stats.projectiles || {},
         velocityY: 0,
+        ejectionVelocityX: 0,
+        isAirborne: false,
+        ejectionState: 'none',
         grounded: false,
         previousJump: false,
         facing: 1,
@@ -329,7 +332,7 @@
         rig.visible = false;
         if (pilotWasInsideDestroyedMech) {
           // Destruction is not a successful ejection: restore the pilot rig, then kill the pilot.
-          controller.exitMech();
+          controller.exitMech({ eject: false, reason: 'mech-destruction' });
           damagePlayer(Math.max(1, Number(pilot.hp) || 1), 'mech-destruction:' + actorId);
         }
         if (typeof visualCallbacks.onDeath === 'function') visualCallbacks.onDeath(damageEvent);
@@ -1306,9 +1309,19 @@
       rig.previousJump = input.jump;
       rig.velocityY += rig.gravity * dt;
       var beforeY = pos.y;
-      rig.physicsRoot.moveWithCollisions(new B.Vector3(input.x * rig.moveSpeed * dt, rig.velocityY * dt, 0));
+      var impulseX = Number(rig.ejectionVelocityX) || 0;
+      rig.physicsRoot.moveWithCollisions(new B.Vector3(input.x * rig.moveSpeed * dt + impulseX * dt, rig.velocityY * dt, 0));
+      rig.ejectionVelocityX = impulseX * Math.exp(-4 * dt);
+      if (Math.abs(rig.ejectionVelocityX) < 0.05) rig.ejectionVelocityX = 0;
       if (pos.y <= beforeY && rig.velocityY < 0 && grounded(rig)) rig.velocityY = 0;
       rig.grounded = grounded(rig);
+      if (rig.grounded && rig.velocityY <= 0) {
+        rig.velocityY = 0;
+        rig.isAirborne = false;
+        if (rig.ejectionState === 'launched') rig.ejectionState = 'landed';
+      } else if (!rig.grounded && rig.isAirborne) {
+        rig.ejectionState = 'airborne';
+      }
       rig.cooldowns.right = Math.max(0, rig.cooldowns.right - dt);
       rig.cooldowns.left = Math.max(0, rig.cooldowns.left - dt);
       if (input.fireRight) fire(rig, 'right');
