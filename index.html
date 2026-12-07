@@ -610,6 +610,8 @@
       var campaignStageRegistry = window.MWCampaignStageRegistry.create();
       var campaignDirector = null;
       var campaignTrainingSnapshot = null;
+      var campaignActiveSetEnabled = null;
+      var campaignVictoryPending = null;
 
 
       var state = {
@@ -883,6 +885,7 @@
               return {
                 stageId: stage.id,
                 update: activeSession.update,
+                setEnabled: activeSession.setEnabled,
                 saveForNextStage: activeSession.saveForNextStage,
                 completeStage: activeSession.completeStage,
                 startWaveDefense: activeSession.startWaveDefense,
@@ -904,7 +907,59 @@
             if (modeLabel) modeLabel.textContent = 'CAMPANHA · 2.5D';
             var hudStage = document.getElementById('hud-stage');
             if (hudStage) hudStage.textContent = String(stage.referenceImage);
+            if (campaignVictoryPending && typeof campaignActiveSetEnabled === 'function') campaignActiveSetEnabled(false);
             toast('Campanha: ' + stage.title);
+          },
+          onStageCompleted: function (stage, snapshot, result) {
+            campaignVictoryPending = { stageId: stage.id, result: result };
+            var previous = document.getElementById('campaign-victory-screen');
+            if (previous) previous.remove();
+            var screen = document.createElement('div');
+            screen.id = 'campaign-victory-screen';
+            screen.style.cssText = 'position:fixed;inset:0;z-index:1001;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(2,8,18,.9);backdrop-filter:blur(9px);animation:mwVictoryFade .55s ease both;';
+            var panel = document.createElement('div');
+            panel.style.cssText = 'width:min(480px,100%);padding:30px 26px;border:1px solid rgba(52,211,153,.55);border-radius:16px;background:linear-gradient(155deg,#102a27,#0b1220);box-shadow:0 24px 80px rgba(0,0,0,.7);text-align:center;color:#f8fafc;font-family:system-ui,sans-serif;animation:mwVictoryRise .7s cubic-bezier(.2,.8,.2,1) both;';
+            var title = document.createElement('div');
+            title.textContent = result.campaignComplete ? 'CAMPANHA CONCLUÍDA' : 'MISSÃO CONCLUÍDA';
+            title.style.cssText = 'font-size:clamp(24px,5vw,34px);font-weight:900;letter-spacing:.1em;color:#6ee7b7;text-shadow:0 0 24px rgba(52,211,153,.35);';
+            var subtitle = document.createElement('p');
+            subtitle.textContent = stage.title;
+            subtitle.style.cssText = 'margin:12px 0 20px;color:#cbd5e1;font-size:14px;';
+            var summary = document.createElement('div');
+            summary.style.cssText = 'display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 24px;';
+            function metric(label, value) {
+              var item = document.createElement('div');
+              item.style.cssText = 'padding:12px;border:1px solid rgba(148,163,184,.2);border-radius:10px;background:rgba(15,23,42,.65);';
+              var number = document.createElement('strong');
+              number.textContent = String(value);
+              number.style.cssText = 'display:block;font-size:22px;color:#a7f3d0;';
+              var caption = document.createElement('span');
+              caption.textContent = label;
+              caption.style.cssText = 'font-size:10px;letter-spacing:.1em;color:#94a3b8;text-transform:uppercase;';
+              item.appendChild(number); item.appendChild(caption); summary.appendChild(item);
+            }
+            metric('Fases concluídas', result.completedCount);
+            metric('Total da campanha', result.totalStages);
+            var note = document.createElement('p');
+            note.textContent = result.campaignComplete ? 'Todas as missões oficiais foram concluídas.' : 'Progresso salvo. Sua próxima missão está pronta.';
+            note.style.cssText = 'margin:0 0 22px;color:#cbd5e1;font-size:12px;';
+            var actions = document.createElement('div');
+            actions.style.cssText = 'display:flex;justify-content:center;gap:10px;flex-wrap:wrap;';
+            var proceed = document.createElement('button');
+            proceed.className = 'btn btn-success';
+            proceed.textContent = result.campaignComplete ? 'Voltar ao hangar' : 'Continuar';
+            proceed.addEventListener('click', function () {
+              screen.remove();
+              campaignVictoryPending = null;
+              if (result.campaignComplete) {
+                window.MWExitCampaign();
+                return;
+              }
+              if (typeof campaignActiveSetEnabled === 'function') campaignActiveSetEnabled(true);
+            });
+            actions.appendChild(proceed);
+            panel.appendChild(title); panel.appendChild(subtitle); panel.appendChild(summary); panel.appendChild(note); panel.appendChild(actions);
+            screen.appendChild(panel); document.body.appendChild(screen);
           },
           onCampaignCompleted: function () {
             toast('Campanha concluída!');
