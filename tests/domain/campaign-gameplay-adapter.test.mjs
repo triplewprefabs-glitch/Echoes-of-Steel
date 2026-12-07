@@ -1291,6 +1291,7 @@ test("destroying the original occupied mech kills the pilot without ejecting", a
   assert.equal(gameplay.pilot.ejectionState, "none");
   assert.equal(gameplay.pilot.pilotVisual.deathTime, 0);
   assert.equal(result.deathAnimationDuration, 0.85);
+  gameplay.setEnabled(true);
   gameplay.update(0.2);
   assert.ok(Math.abs(gameplay.pilot.pilotVisual.group.rotation.z) > 0.1,
     "the pilot visibly collapses in the direction determined by its facing");
