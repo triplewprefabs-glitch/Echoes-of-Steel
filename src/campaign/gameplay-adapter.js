@@ -164,7 +164,7 @@
         var rig = makeRig({ id: 'campaign-pilot', position: stageSpawn }, group, true);
         rig.physicsRoot.metadata = { campaignActorId: PLAYER_TARGET_ID, campaignStageId: options.stageId || null, campaignKind: 'campaign-player' };
         rig.loadout = null;
-        rig.pilotVisual = { group: group, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0, landingTime: null, gaitTime: 0, jumpWasAirborne: false, jumpLandingTime: null, facingAngle: 0, recoilRight: 0, recoilLeft: 0 };
+        rig.pilotVisual = { group: group, body: body, material: mat, armL: armL, armR: armR, legL: legL, legR: legR, jet: jet, time: 0, landingTime: null, gaitTime: 0, jumpWasAirborne: false, jumpLandingTime: null, facingAngle: 0, recoilRight: 0, recoilLeft: 0, hitTime: 0, hitDirection: 1 };
         group.setEnabled(false);
         rig.visible = false;
         return rig;
@@ -636,6 +636,10 @@
       if (controller && controller.mode === 'mech') controller.saveForNextStage();
       var defeated = health <= 0;
       if (defeated) playerDefeated = true;
+      if (rig === pilot && rig.pilotVisual && !defeated) {
+        rig.pilotVisual.hitTime = 0.26;
+        rig.pilotVisual.hitDirection = rig.facing || 1;
+      }
       var maxHp = Number(rig.maxHp) > 0 ? Number(rig.maxHp) : before;
       var healthPercent = maxHp > 0 ? health / maxHp : 0;
       var damageStage = defeated ? 'destroyed' :
@@ -1413,6 +1417,8 @@
         var landingArm = -0.62 * impactBlend - 0.34 * jumpImpact;
         var landingLeg = -0.72 * impactBlend - 0.46 * jumpImpact;
         var landingTilt = 0.10 * impactBlend + 0.06 * jumpImpact;
+        visual.hitTime = Math.max(0, visual.hitTime - dt);
+        var hitBlend = visual.hitTime > 0 ? Math.sin((visual.hitTime / 0.26) * Math.PI) : 0;
         visual.recoilRight = Math.max(0, visual.recoilRight - dt);
         visual.recoilLeft = Math.max(0, visual.recoilLeft - dt);
         var recoilRight = visual.recoilRight > 0 ? visual.recoilRight / 0.14 : 0;
@@ -1424,9 +1430,13 @@
         var aimTilt = Math.max(-0.32, Math.min(0.32, (Number(rig.aim.y) || 0) * 0.32));
         var jumpArm = normalJump ? -0.30 : 0;
         var jumpLeg = normalJump ? 0.30 : 0;
-        visual.group.rotation.z = airbornePose ? -Math.max(-0.22, Math.min(0.22, rig.velocityY * 0.018)) : landingTilt + (moving ? Math.sin(visual.gaitTime * 2) * 0.018 : 0);
-        visual.armL.rotation.z = airbornePose ? -0.92 + flutter : landingPose ? landingArm : normalJump ? jumpArm : gait * 0.48 + aimTilt - recoilLeft * 0.72;
-        visual.armR.rotation.z = airbornePose ? 0.92 - flutter : landingPose ? -landingArm : normalJump ? -jumpArm : -gait * 0.48 + aimTilt - recoilRight * 0.72;
+        visual.group.rotation.z = airbornePose ? -Math.max(-0.22, Math.min(0.22, rig.velocityY * 0.018)) : landingTilt + (moving ? Math.sin(visual.gaitTime * 2) * 0.018 : 0) - hitBlend * 0.20 * visual.hitDirection;
+        visual.armL.rotation.z = airbornePose ? -0.92 + flutter : landingPose ? landingArm : normalJump ? jumpArm : gait * 0.48 + aimTilt - recoilLeft * 0.72 + hitBlend * 0.58;
+        visual.armR.rotation.z = airbornePose ? 0.92 - flutter : landingPose ? -landingArm : normalJump ? -jumpArm : -gait * 0.48 + aimTilt - recoilRight * 0.72 - hitBlend * 0.58;
+        if (visual.material && visual.material.emissiveColor) {
+          var flash = hitBlend * 0.42;
+          visual.material.emissiveColor.set(flash, flash * 0.72, flash * 0.72);
+        }
         visual.legL.rotation.z = airbornePose ? 0.52 + flutter * 0.5 : landingPose ? landingLeg : normalJump ? jumpLeg : gait;
         visual.legR.rotation.z = airbornePose ? -0.52 - flutter * 0.5 : landingPose ? landingLeg : normalJump ? -jumpLeg : -gait;
         visual.jet.setEnabled(airbornePose);
