@@ -69,6 +69,7 @@ function setup(ctx, campaignRuntime, configureActors, callbacks) {
     resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:(campaignRuntime && campaignRuntime.projectiles) || {right:{speed:12,damage:8,cooldown:.2}}}),
     campaignRuntime,
     onRescue: callbacks && callbacks.onRescue,
+    onPickup: callbacks && callbacks.onPickup,
     onCheckpointActivated: callbacks && callbacks.onCheckpointActivated
   });
   return {gameplay,scene,state,actors};
@@ -1408,5 +1409,31 @@ test("human enemy death creates blood but non-human enemies do not", async () =>
   assert.equal(result.destroyed, true);
   assert.equal(gameplay.getBloodEffects().length, 1);
   assert.ok(gameplay.getBloodEffects()[0].droplets.length > 0);
+  gameplay.dispose();
+});
+
+
+test("pilot collects a nearby hidden reward pickup once with the existing interaction key",async()=>{
+  const ctx=await load();
+  const pickups=[];
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    records.hidden={descriptor:{id:"hidden-part-01",kind:"pickup",rewardId:"hidden-part"},kind:"pickup",instance:{
+      root:new FakeNode("hidden-pickup"),campaignActorId:"hidden-part-01",campaignKind:"pickup",collected:false
+    }};
+    records.hidden.instance.root.position.set(0,1,0);
+  },{onPickup:event=>pickups.push(event.rewardId)});
+  gameplay.pilot.physicsRoot.position.set(0,1,0);
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(actors.hidden.instance.collected,true);
+  assert.equal(actors.hidden.descriptor.collected,true);
+  assert.equal(actors.hidden.instance.root.enabled,false);
+  assert.deepEqual(pickups,["hidden-part"]);
+  ctx.dispatch("keyup",{code:"KeyE"});
+  gameplay.update(.016);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.deepEqual(pickups,["hidden-part"]);
   gameplay.dispose();
 });
