@@ -23,6 +23,7 @@
     var keys = Object.create(null);
     var projectiles = [];
     var detachedParts = [];
+    var bloodEffects = [];
     var enemyBehaviors = [];
     var activeRig = null;
     var originalRig = null;
@@ -49,6 +50,38 @@
       return { x: 0, y: 0, jump: false, fireRight: false, fireLeft: false, interact: false };
     }
 
+    function spawnBloodEffect(actor, halfHeight) {
+      if (!actor || !actor.physicsRoot || !actor.physicsRoot.position) return false;
+      var position = actor.physicsRoot.position;
+      var floorY = Math.max(0, Number(position.y) - (Number(halfHeight) || 0.48));
+      var material = new B.StandardMaterial('campaign-blood-material-' + bloodEffects.length, scene);
+      material.diffuseColor = new B.Color3(0.42, 0.008, 0.018);
+      material.emissiveColor = new B.Color3(0.12, 0, 0.004);
+      var puddle = B.MeshBuilder.CreateSphere('campaign-blood-pool', { diameter: 1, segments: 12 }, scene);
+      puddle.position.set(position.x, floorY + 0.012, Number(position.z) || 0);
+      puddle.scaling.set(0.72, 0.018, 0.48);
+      puddle.material = material; puddle.isPickable = false;
+      var effect = { puddle: puddle, material: material, droplets: [], floorY: floorY };
+      for (var i = 0; i < 9; i += 1) {
+        var drop = B.MeshBuilder.CreateSphere('campaign-blood-spray', { diameter: 1, segments: 6 }, scene);
+        var angle = (Math.PI * 2 * i / 9) + Math.random() * 0.35;
+        var speed = 1.2 + Math.random() * 2.1;
+        var size = 0.035 + Math.random() * 0.035;
+        drop.position.set(position.x, position.y + 0.25 + Math.random() * 0.35, (Number(position.z) || 0) + (Math.random() - 0.5) * 0.18);
+        drop.scaling.set(size, size * 1.25, size); drop.material = material; drop.isPickable = false;
+        effect.droplets.push({ mesh: drop, vx: Math.cos(angle) * speed, vy: 1.4 + Math.random() * 2.2, vz: Math.sin(angle) * speed * 0.22, life: 0.42 + Math.random() * 0.22 });
+      }
+      bloodEffects.push(effect); return true;
+    }
+    function updateBloodEffects(dt) {
+      bloodEffects.forEach(function (effect) {
+        for (var j = effect.droplets.length - 1; j >= 0; j -= 1) {
+          var drop = effect.droplets[j]; drop.life -= dt; drop.vy -= 9.8 * dt;
+          drop.mesh.position.x += drop.vx * dt; drop.mesh.position.y += drop.vy * dt; drop.mesh.position.z += drop.vz * dt;
+          if (drop.mesh.position.y <= effect.floorY + 0.025 || drop.life <= 0) { drop.mesh.dispose(); effect.droplets.splice(j, 1); }
+        }
+      });
+    }
     function createCollider(name, position, halfWidth, halfHeight, halfDepth) {
       var mesh = B.MeshBuilder.CreateBox(name, {
         width: halfWidth * 2, height: halfHeight * 2, depth: halfDepth * 2
@@ -449,6 +482,10 @@
       if (typeof options.onEnemyDamaged === 'function') options.onEnemyDamaged(event);
       var destroyed = health <= 0;
       if (destroyed) {
+        if (definition.human === true) {
+          var humanPhysics = enemy.physicsRoot || enemy.campaignPhysicsRoot;
+          spawnBloodEffect(enemy, humanPhysics && humanPhysics.ellipsoid ? humanPhysics.ellipsoid.y : 0.78);
+        }
         enemy.destroyed = true;
         record.descriptor.destroyed = true;
         if (enemy.physicsRoot && typeof enemy.physicsRoot.setEnabled === 'function') enemy.physicsRoot.setEnabled(false);
@@ -648,6 +685,7 @@
           deathActor = pilot;
         }
         if (deathActor === pilot && pilot.pilotVisual) {
+          spawnBloodEffect(pilot, pilot.physicsRoot.ellipsoid ? pilot.physicsRoot.ellipsoid.y : 0.48);
           pilot.pilotVisual.deathTime = 0;
           pilot.pilotVisual.deathDirection = pilot.facing || 1;
           pilot.pilotVisual.dead = false;
@@ -1719,6 +1757,7 @@
       updateProjectiles(dt);
       collideDebrisWithEnemies();
       updateDetachedParts(dt);
+      updateBloodEffects(dt);
       enemyBehaviors.forEach(function (behavior) { behavior.update(dt); });
       if (activeRig && options.camera && typeof options.camera.setTarget === 'function') {
         var target = new B.Vector3(activeRig.physicsRoot.position.x, activeRig.physicsRoot.position.y + 0.5, 0);
@@ -1753,6 +1792,12 @@
             !(typeof part.mesh.isDisposed === 'function' && part.mesh.isDisposed())) part.mesh.dispose();
       });
       detachedParts.length = 0;
+      bloodEffects.forEach(function (effect) {
+        effect.droplets.forEach(function (drop) { if (drop.mesh && !drop.mesh.isDisposed()) drop.mesh.dispose(); });
+        if (effect.puddle && !effect.puddle.isDisposed()) effect.puddle.dispose();
+        if (effect.material && typeof effect.material.dispose === 'function') effect.material.dispose();
+      });
+      bloodEffects.length = 0;
       enemyBehaviors.forEach(function (behavior) { behavior.dispose(); });
       enemyBehaviors.length = 0;
       enemyPhysicsRoots.forEach(function (physicsRoot) {
