@@ -683,6 +683,18 @@
       };
     }
 
+    function isEnemyWeaponAvailable(enemyActorId, side) {
+      var record = actorFactory.getActor(enemyActorId);
+      if (!record || record.kind !== 'enemy' || !record.instance || (side !== 'left' && side !== 'right')) return false;
+      var definition = record.enemyDefinition || record.instance.campaignEnemyDefinition || {};
+      if (!definition.weapons || !definition.weapons[side]) return false;
+      var parts = record.instance.campaignParts || record.instance.parts || {};
+      var linkedParts = Object.keys(parts).map(function (id) { return parts[id]; }).filter(function (part) {
+        return part && typeof part === 'object' && part.weaponSide === side;
+      });
+      return !linkedParts.some(function (part) { return part.destroyed === true || Number(part.hp) <= 0; });
+    }
+
     function fireEnemyWeapon(enemyActorId, targetActorId, config) {
       var record = actorFactory.getActor(enemyActorId);
       if (!record || record.kind !== 'enemy' || !record.instance) {
