@@ -48,6 +48,10 @@
       instance.campaignActorId = descriptor.id;
       instance.campaignKind = descriptor.kind;
       instance.pilotable = descriptor.kind === 'neutral-mech' && descriptor.pilotable === true;
+      if (descriptor.kind === 'rescue-target') {
+        instance.rescued = descriptor.rescued === true;
+        instance.rescuable = descriptor.rescuable !== false;
+      }
       instance.claim = descriptor.kind === 'neutral-mech' ? function () { return claim(descriptor.id); } : undefined;
       return {
         id: descriptor.id, instance: instance,
