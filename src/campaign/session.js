@@ -135,10 +135,43 @@
         if (typeof options.spawnWaveEnemy !== 'function') {
           throw new TypeError('spawnWaveEnemy adapter is required when wave defense is enabled');
         }
+        function resolveDefenseAnchor(id, offset) {
+          var mesh = loadedStage.meshes.find(function (candidate) {
+            return candidate && candidate.metadata && candidate.metadata.sceneObjectId === id;
+          });
+          if (!mesh) throw new Error('Wave defense anchor mesh is missing: ' + id);
+          var position = typeof mesh.getAbsolutePosition === 'function' ? mesh.getAbsolutePosition() : mesh.position;
+          if (!position || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(position[key]); })) {
+            throw new TypeError('Wave defense anchor has no finite world position: ' + id);
+          }
+          offset = offset || { x: 0, y: 0, z: 0 };
+          return {
+            x: position.x + offset.x,
+            y: position.y + offset.y,
+            z: position.z + offset.z
+          };
+        }
+        var spawnPointsByLane = Object.create(null);
+        defenseConfig.spawnPoints.forEach(function (point) { spawnPointsByLane[point.lane] = point; });
+        var sectorsById = Object.create(null);
+        defenseConfig.sectors.forEach(function (sector) { sectorsById[sector.id] = sector; });
         waveDefense = root.MWCampaignWaveDefense.create({
           baseHealth: defenseConfig.baseHealth,
           waves: defenseConfig.waves,
-          spawnEnemy: options.spawnWaveEnemy,
+          spawnEnemy: function (type, meta) {
+            var spawnPoint = spawnPointsByLane[meta.spawnLane];
+            var targetSector = sectorsById[meta.targetSector];
+            if (!spawnPoint) throw new Error('Unknown wave defense spawn lane: ' + meta.spawnLane);
+            if (!targetSector) throw new Error('Unknown wave defense target sector: ' + meta.targetSector);
+            var spawnPosition = resolveDefenseAnchor(spawnPoint.anchorId, spawnPoint.offset);
+            var targetPosition = resolveDefenseAnchor(targetSector.targetId, targetSector.offset);
+            return options.spawnWaveEnemy(type, Object.assign({}, meta, {
+              spawnPosition: spawnPosition,
+              targetPosition: targetPosition,
+              spawnAnchorId: spawnPoint.anchorId,
+              targetAnchorId: targetSector.targetId
+            }));
+          },
           callbacks: Object.assign({}, defenseConfig.callbacks || {}, {
             onVictory: function (event) {
               if (objectives && defenseConfig.targetId) {
