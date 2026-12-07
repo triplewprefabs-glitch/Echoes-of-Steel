@@ -116,6 +116,7 @@ test("campaign interaction enters an abandoned mech, exits to pilot, and can res
   gameplay.update(.016);
   assert.equal(gameplay.controller.mode,"pilot");
   // The first exit now launches the pilot above the original mech; approach the wreck before interacting.
+  const abandonedRig=actors.wreck.instance;
   gameplay.pilot.physicsRoot.position.copyFrom(actors.wreck.instance.root.getAbsolutePosition());
   ctx.dispatch("keyup",{code:"KeyE"});
   gameplay.update(.016);
@@ -123,7 +124,6 @@ test("campaign interaction enters an abandoned mech, exits to pilot, and can res
   ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
   gameplay.update(.016);
   assert.equal(gameplay.controller.getSnapshot().source,"abandoned");
-  const abandonedRig=actors.wreck.instance;
   const abandonedPhysics=abandonedRig.physicsRoot;
   abandonedRig.hp=61;
   abandonedPhysics.position.set(8,2.5,0);
