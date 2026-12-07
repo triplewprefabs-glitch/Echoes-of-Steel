@@ -1215,6 +1215,37 @@ test("on-foot pilot turns toward movement and recoils only when a weapon fires",
   gameplay.dispose();
 });
 
+test("on-foot pilot visibly reacts to nonfatal damage and recovers", async () => {
+  const ctx = await load();
+  const { gameplay } = setup(ctx, {});
+  gameplay.controller.exitMech();
+  const pilot = gameplay.pilot;
+  pilot.ejectionState = "none";
+  pilot.isAirborne = false;
+  pilot.grounded = true;
+  pilot.velocityY = 0;
+  pilot.gravity = 0;
+  pilot.pilotVisual.landingTime = null;
+  gameplay.setEnabled(true);
+  const beforeHp = pilot.hp;
+  const hit = gameplay.damagePlayer(12, "enemy-projectile");
+  assert.equal(hit.health, beforeHp - 12);
+  assert.equal(hit.defeated, false);
+  assert.equal(pilot.pilotVisual.hitTime, 0.26);
+  gameplay.update(0.05);
+  assert.ok(Math.abs(pilot.pilotVisual.group.rotation.z) > 0.01,
+    "the pilot recoils briefly from a hit");
+  assert.ok(pilot.pilotVisual.material.emissiveColor.r > 0,
+    "the pilot flashes to communicate damage");
+  gameplay.update(0.3);
+  assert.equal(pilot.pilotVisual.hitTime, 0);
+  assert.equal(pilot.pilotVisual.material.emissiveColor.r, 0,
+    "the damage flash clears after recovery");
+  assert.equal(pilot.hp, beforeHp - 12,
+    "visual recovery does not restore or otherwise alter health");
+  gameplay.dispose();
+});
+
 test("destroying a mech with its pilot inside kills the pilot without a successful ejection", async () => {
   const ctx = await load();
   const { gameplay } = setup(ctx);
