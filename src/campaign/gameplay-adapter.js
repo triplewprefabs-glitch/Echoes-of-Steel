@@ -564,8 +564,23 @@
       if (controller && controller.mode === 'mech') controller.saveForNextStage();
       var defeated = health <= 0;
       if (defeated) playerDefeated = true;
-      var event = { targetId: PLAYER_TARGET_ID, actor: rig, damage: before - health, health: health, maxHp: rig.maxHp, defeated: defeated, source: source || null };
+      var maxHp = Number(rig.maxHp) > 0 ? Number(rig.maxHp) : before;
+      var healthPercent = maxHp > 0 ? health / maxHp : 0;
+      var damageStage = defeated ? 'destroyed' :
+        healthPercent <= 0.15 ? 'critical' :
+        healthPercent <= 0.30 ? 'severe' :
+        healthPercent <= 0.50 ? 'heavy' :
+        healthPercent <= 0.75 ? 'damaged' : 'intact';
+      var event = {
+        targetId: PLAYER_TARGET_ID, actor: rig, damage: before - health, health: health,
+        maxHp: maxHp, healthPercent: healthPercent, stage: damageStage,
+        defeated: defeated, source: source || null
+      };
+      var visualCallbacks = rig.campaignDamageCallbacks ||
+        (rig.visualHandle && rig.visualHandle.campaignDamageCallbacks) || {};
+      if (typeof visualCallbacks.onDamage === 'function') visualCallbacks.onDamage(event);
       if (typeof options.onPlayerDamaged === 'function') options.onPlayerDamaged(event);
+      if (defeated && typeof visualCallbacks.onDeath === 'function') visualCallbacks.onDeath(event);
       if (defeated && typeof options.onPlayerDefeated === 'function') options.onPlayerDefeated(event);
       return { handled: true, ignored: false, targetId: PLAYER_TARGET_ID, applied: before - health, health: health, defeated: defeated };
     }
