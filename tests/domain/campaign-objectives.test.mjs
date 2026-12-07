@@ -32,6 +32,19 @@ test("campaign scene schema validates typed objectives and target requirements",
   ])), /type is invalid/);
 });
 
+test("objective tracker advances only matching target events", async () => {
+  const ctx = await load();
+  const tracker = ctx.MWCampaignObjectives.create([
+    { id: "reactor", type: "destroy", targetId: "reactor-01", description: "Destroy reactor" },
+    { id: "guard", type: "eliminate", targetId: "guard-01", description: "Eliminate guard" }
+  ]);
+  assert.equal(tracker.reportMatching("destroy", "other-reactor"), 0);
+  assert.equal(tracker.reportMatching("eliminate", "reactor-01"), 0);
+  assert.equal(tracker.reportMatching("destroy", "reactor-01"), 1);
+  assert.equal(tracker.reportMatching("eliminate", "guard-01"), 1);
+  assert.equal(tracker.getSnapshot().complete, true);
+});
+
 test("objective tracker reports capped progress and requires every declared objective", async () => {
   const ctx = await load();
   const tracker = ctx.MWCampaignObjectives.create([
