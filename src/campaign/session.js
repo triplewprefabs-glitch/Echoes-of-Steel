@@ -36,6 +36,19 @@
     var disposed = false;
     var exitReached = false;
     var objectives = root.MWCampaignObjectives ? root.MWCampaignObjectives.create(stage.objectives || []) : null;
+    var checkpointStorageKey = 'metal-warriors.campaign.checkpoint.' + stage.id;
+    var checkpoint = null;
+    if (storage && typeof storage.getItem === 'function') {
+      try {
+        var savedCheckpoint = JSON.parse(storage.getItem(checkpointStorageKey) || 'null');
+        if (savedCheckpoint && savedCheckpoint.stageId === stage.id &&
+            typeof savedCheckpoint.actorId === 'string' && savedCheckpoint.position &&
+            ['x', 'y', 'z'].every(function (key) { return Number.isFinite(savedCheckpoint.position[key]); })) {
+          checkpoint = savedCheckpoint;
+          if (objectives && savedCheckpoint.objectives) objectives.restore(savedCheckpoint.objectives);
+        }
+      } catch (_) {}
+    }
 
     try {
       actorFactory = root.MWCampaignVisualAdapter.create({
@@ -85,6 +98,18 @@
         onRescue: function (event) {
           if (objectives && event) objectives.reportMatching('rescue', event.actorId);
           if (typeof options.onRescue === 'function') options.onRescue(event);
+        },
+        onCheckpointActivated: function (event) {
+          if (!event || !event.position || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(event.position[key]); })) return;
+          checkpoint = {
+            stageId: stage.id, actorId: event.actorId,
+            position: { x: event.position.x, y: event.position.y, z: event.position.z },
+            objectives: objectives ? objectives.getSnapshot() : null
+          };
+          if (storage && typeof storage.setItem === 'function') {
+            try { storage.setItem(checkpointStorageKey, JSON.stringify(checkpoint)); } catch (_) {}
+          }
+          if (typeof options.onCheckpointActivated === 'function') options.onCheckpointActivated(checkpoint);
         },
         onPlayerDamaged: options.onPlayerDamaged,
         onPlayerDefeated: options.onPlayerDefeated,
@@ -156,6 +181,14 @@
       if (disposed || !objectives) return false;
       return objectives.report(id, amount);
     }
+    function getCheckpointSnapshot() {
+      return checkpoint ? JSON.parse(JSON.stringify(checkpoint)) : null;
+    }
+    function respawnAtCheckpoint() {
+      if (disposed || !checkpoint || !gameplay || typeof gameplay.respawnAt !== 'function') return false;
+      if (objectives && checkpoint.objectives) objectives.restore(checkpoint.objectives);
+      return gameplay.respawnAt(checkpoint.position);
+    }
     function getObjectiveSnapshot() {
       return objectives ? objectives.getSnapshot() : { complete: true, objectives: [] };
     }
@@ -214,6 +247,8 @@
       isExitReached: isExitReached,
       reportObjectiveProgress: reportObjectiveProgress,
       getObjectiveSnapshot: getObjectiveSnapshot,
+      getCheckpointSnapshot: getCheckpointSnapshot,
+      respawnAtCheckpoint: respawnAtCheckpoint,
       setEnabled: setEnabled,
       applyAreaDamage: applyAreaDamage,
       damageDebris: damageDebris,
