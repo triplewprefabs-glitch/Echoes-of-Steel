@@ -1379,7 +1379,7 @@
         var visual = rig.pilotVisual;
         visual.time += dt;
         var airbornePose = rig.ejectionState === 'launched' || rig.ejectionState === 'airborne';
-        var landingPose = rig.ejectionState === 'landed' && rig.grounded;
+        var landingPose = rig.ejectionState === 'landed';
         var blend = airbornePose ? 1 : 0;
         var flutter = Math.sin(visual.time * 13) * 0.045 * blend;
         visual.group.rotation.z = airbornePose ? -Math.max(-0.22, Math.min(0.22, rig.velocityY * 0.018)) : 0;
