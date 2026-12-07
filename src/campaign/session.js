@@ -33,6 +33,7 @@
     var gameplay = null;
     var waveDefense = null;
     var shipDamageAdapter = null;
+    var shipDamageVisuals = null;
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
