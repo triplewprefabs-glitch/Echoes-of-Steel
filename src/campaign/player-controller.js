@@ -179,7 +179,7 @@
       initialize: initialize, enterMech: enterMech, exitMech: exitMech,
       switchToOriginal: switchToOriginal, applyInput: applyInput, step: step,
       saveForNextStage: saveForNextStage, getSnapshot: getSnapshot,
-      get activeRig() { return active; }, get mode() { return mode; }
+      get activeRig() { return active; }, get parkedRig() { return parkedRig; }, get mode() { return mode; }
     });
   }
   root.MWCampaignPlayerController = Object.freeze({ create: create });
