@@ -145,7 +145,10 @@
             return mesh && mesh.metadata && visualTargetIds.indexOf(mesh.metadata.sceneObjectId) >= 0;
           });
           if (B.MeshBuilder && visualTargets.length) {
-            shipDamageVisuals = root.MWCampaignShipDamageAdapter.createVisuals({ BABYLON: B, scene: scene, meshes: visualTargets });
+            shipDamageVisuals = root.MWCampaignShipDamageAdapter.createVisuals({
+              BABYLON: B, scene: scene, meshes: visualTargets,
+              registerFragment: loadedStage.registerExternalFragment
+            });
           }
         }
         if (!root.MWCampaignWaveDefense || typeof root.MWCampaignWaveDefense.create !== 'function') {
