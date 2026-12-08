@@ -37,6 +37,24 @@
       return get(copy.id);
     }
 
+    function replace(stage) {
+      schema.validateStage(stage);
+      var current = stages.get(stage.id);
+      if (!current) throw new Error('Campaign stage is not registered: ' + stage.id);
+      if (current.referenceImage !== stage.referenceImage) {
+        throw new Error('Campaign stage replacement must preserve its official reference slot');
+      }
+      if (references) {
+        var reference = references.get(stage.referenceImage);
+        if (stage.title !== reference.title) {
+          throw new Error('Campaign stage title must match official reference ' + stage.referenceImage + ': ' + reference.title);
+        }
+      }
+      var copy = JSON.parse(JSON.stringify(stage));
+      stages.set(copy.id, deepFreeze(copy));
+      return get(copy.id);
+    }
+
     function get(id) { return stages.get(id) || null; }
     function list() {
       return Array.from(stages.values()).sort(function (a, b) {
@@ -87,6 +105,7 @@
 
     return Object.freeze({
       register: register,
+      replace: replace,
       get: get,
       list: list,
       ids: ids,
