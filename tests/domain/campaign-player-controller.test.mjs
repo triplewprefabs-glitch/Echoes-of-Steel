@@ -135,6 +135,8 @@ test("campaign mech restoration keeps abandoned identity, complete loadout, HP a
   const restored = second.initialize();
   assert.equal(restored.mode, "pilot");
   assert.equal(restored.isPiloting, false);
+  assert.ok(spawned, "the abandoned mech must be restored as a parked rig while the pilot starts on foot");
+  assert.equal(second.parkedRig, spawned);
   assert.equal(spawned.mechDefinitionId, "heavy-walker");
   assert.deepEqual(JSON.parse(JSON.stringify(spawned.loadout)), {
     bodyType: "heavy", headId: "armor-head", rightArmId: "cannon", leftArmId: "shield"
