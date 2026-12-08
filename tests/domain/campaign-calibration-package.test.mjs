@@ -110,3 +110,47 @@ test("stage registry imports a validated package into its official slot", async 
   assert.equal(registry.importPackage(replacement).geometry[0].id, "revised-measured-floor");
   assert.equal(registry.size, 1);
 });
+
+test("campaign registry persists imported packages and restores them on the next session", async () => {
+  const context = await load();
+  const values = new Map();
+  const storage = {
+    getItem(key) { return values.has(key) ? values.get(key) : null; },
+    setItem(key, value) { values.set(key, String(value)); }
+  };
+  const options = {
+    schema: context.MWCampaignSceneSchema,
+    references: context.MWCampaignReferenceCatalog,
+    calibrationPackages: context.MWCampaignCalibrationPackage,
+    storage
+  };
+  const first = context.MWCampaignStageRegistry.create(options);
+  first.importPackage(packageFor(context));
+  assert.equal(JSON.parse(values.get("metal-warriors.campaign-calibrations.v1")).length, 1);
+  const second = context.MWCampaignStageRegistry.create(options);
+  assert.equal(second.get("campaign-stage-01").referenceImage, 1);
+  assert.equal(second.isPlayable("campaign-stage-01"), true);
+  assert.deepEqual({ ...second.getPersistenceReport() }, {
+    restored: 1,
+    rejected: 0,
+    errors: [],
+    storageKey: "metal-warriors.campaign-calibrations.v1"
+  });
+});
+
+test("campaign registry ignores invalid persisted packages without preventing startup", async () => {
+  const context = await load();
+  const values = new Map([["metal-warriors.campaign-calibrations.v1", JSON.stringify([{ format: "invalid" }])]]);
+  const storage = {
+    getItem(key) { return values.get(key) || null; },
+    setItem(key, value) { values.set(key, String(value)); }
+  };
+  const registry = context.MWCampaignStageRegistry.create({
+    schema: context.MWCampaignSceneSchema,
+    references: context.MWCampaignReferenceCatalog,
+    calibrationPackages: context.MWCampaignCalibrationPackage,
+    storage
+  });
+  assert.equal(registry.size, 0);
+  assert.equal(registry.getPersistenceReport().rejected, 1);
+});
