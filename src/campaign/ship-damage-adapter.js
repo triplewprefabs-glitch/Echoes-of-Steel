@@ -219,9 +219,9 @@
           plate.position.z += mesh.position && Number(mesh.position.z) || 0;
         }
         var fragmentSize = {
-          width: Math.max(0.18, size.x * 0.3),
-          height: Math.max(0.12, size.y * 0.13),
-          depth: Math.max(0.08, size.z * 0.12)
+          width: Math.max(0.18, size.x * (i === 3 ? 0.52 : 0.3)),
+          height: Math.max(0.12, size.y * (i === 3 ? 0.22 : 0.13)),
+          depth: Math.max(0.08, size.z * (i === 3 ? 0.2 : 0.12))
         };
         var fragmentVelocity = { x: (i - 1.5) * 1.35, y: 2.2 + i * 0.38, z: -0.45 + i * 0.3 };
         var fragmentAngular = {
