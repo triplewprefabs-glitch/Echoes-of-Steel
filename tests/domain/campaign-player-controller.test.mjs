@@ -136,7 +136,9 @@ test("campaign mech restoration keeps abandoned identity, complete loadout, HP a
   assert.equal(restored.mode, "pilot");
   assert.equal(restored.isPiloting, false);
   assert.ok(spawned, "the abandoned mech must be restored as a parked rig while the pilot starts on foot");
-  assert.equal(second.parkedRig, spawned);
+  assert.notEqual(second.parkedRig, spawned, "the adapter input descriptor and spawned rig are distinct objects");
+  assert.equal(second.parkedRig.id, "next-stage-rig");
+  assert.equal(second.parkedRig.mechDefinitionId, "heavy-walker");
   assert.equal(spawned.mechDefinitionId, "heavy-walker");
   assert.deepEqual(JSON.parse(JSON.stringify(spawned.loadout)), {
     bodyType: "heavy", headId: "armor-head", rightArmId: "cannon", leftArmId: "shield"
