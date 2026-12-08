@@ -200,13 +200,13 @@ test("registered external ship fragments use stage gravity and ride moving eleva
     width: 0.3, height: 0.2, depth: 0.25
   }, {});
   fragment.position.x = 10;
-  fragment.position.y = 0.9;
+  fragment.position.y = 1.05;
   fragment.position.z = 0;
   fragment.rotation = { x: 0, y: 0, z: 0 };
   built.registerExternalFragment({
     id: "ship-wreckage-test", mesh: fragment,
     size: { width: 0.3, height: 0.2, depth: 0.25 },
-    velocity: { x: 0, y: 0, z: 0 },
+    velocity: { x: 0, y: -0.2, z: 0 },
     angularVelocity: { x: 0, y: 0, z: 0 }, lifetime: 5
   });
   assert.equal(fragment.metadata.campaignExternalFragment, true);
