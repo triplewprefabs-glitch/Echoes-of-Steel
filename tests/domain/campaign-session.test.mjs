@@ -75,7 +75,7 @@ test("campaign session updates and exposes the optional wave defense lifecycle",
 
 test("campaign session does not complete allied ship defense objective after base defeat",async()=>{
   const ctx=await load();
-  setup(ctx);
+  const calls=setup(ctx);
   const damageEvents=[];
   const defeatEvents=[];
   const session=ctx.MWCampaignSession.create({
