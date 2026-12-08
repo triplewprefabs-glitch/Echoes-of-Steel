@@ -62,3 +62,39 @@ test("campaign stage registry rejects an invalid official reference catalog", as
   const { registry: api, schema } = await loadRegistry();
   assert.throws(() => api.create({ schema, references: { count: 11, get() {} } }), /reference catalog is invalid/);
 });
+
+
+test("campaign stage registry reports all uncalibrated official references as blocked", async () => {
+  const { registry: api, schema, references } = await loadRegistry();
+  const registry = api.create({ schema, references });
+  references.list().forEach(reference => registry.register(stageFor(reference)));
+  assert.equal(registry.list().length, 12);
+  assert.equal(registry.listPlayable().length, 0);
+  assert.equal(registry.isPlayable("campaign-stage-01"), false);
+  const readiness = registry.getReadiness("campaign-stage-01");
+  assert.deepEqual(Array.from(readiness.missing), ["calibrated-3d-geometry"]);
+  assert.equal(readiness.status, "blocked");
+  assert.equal(readiness.playable, false);
+  assert.equal(registry.getReadiness("missing-stage"), null);
+});
+
+test("campaign stage registry only lists stages with validated solid geometry as playable", async () => {
+  const { registry: api, schema, references } = await loadRegistry();
+  const registry = api.create({ schema, references });
+  const calibrated = stageFor(references.get(1), {
+    geometry: [{
+      id: "measured-main-floor",
+      kind: "platform",
+      position: { x: 50, y: 0, z: 0 },
+      size: { width: 100, height: 1, depth: 8 },
+      collidable: true
+    }]
+  });
+  registry.register(calibrated);
+  assert.equal(registry.isPlayable(calibrated.id), true);
+  assert.deepEqual(registry.listPlayable().map(stage => stage.id), [calibrated.id]);
+  const readiness = registry.getReadiness(calibrated.id);
+  assert.equal(readiness.status, "playable");
+  assert.equal(readiness.missing.length, 0);
+  assert.equal(Object.isFrozen(readiness), true);
+});
