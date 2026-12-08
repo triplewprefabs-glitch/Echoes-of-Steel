@@ -37,6 +37,7 @@
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
+    var defenseOutcome = null;
     var objectives = root.MWCampaignObjectives ? root.MWCampaignObjectives.create(stage.objectives || []) : null;
     var defenseConfig = options.waveDefense || stage.waveDefense || null;
     var checkpointStorageKey = 'metal-warriors.campaign.checkpoint.' + stage.id;
@@ -197,12 +198,14 @@
           },
           callbacks: Object.assign({}, defenseConfig.callbacks || {}, {
             onVictory: function (event) {
+              defenseOutcome = 'victory';
               if (objectives && defenseConfig.targetId) {
                 objectives.reportMatching('defend', defenseConfig.targetId);
               }
               if (typeof defenseConfig.callbacks?.onVictory === 'function') {
                 defenseConfig.callbacks.onVictory(event);
               }
+              if (typeof options.onDefenseVictory === 'function') options.onDefenseVictory(event);
             },
             onBaseDamaged: function (event) {
               if (shipDamageAdapter) shipDamageAdapter.update(event);
@@ -210,6 +213,8 @@
               if (typeof options.onBaseDamaged === 'function') options.onBaseDamaged(event);
             },
             onDefeat: function (event) {
+              defenseOutcome = 'defeat';
+              gameplay.setEnabled(false);
               if (typeof defenseConfig.callbacks?.onDefeat === 'function') defenseConfig.callbacks.onDefeat(event);
               if (typeof options.onDefenseDefeat === 'function') options.onDefenseDefeat(event);
             }
@@ -240,8 +245,8 @@
     }
     function update(dt) {
       if (disposed) return false;
-      gameplay.update(dt);
-      if (objectives && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
+      if (defenseOutcome !== 'defeat') gameplay.update(dt);
+      if (objectives && defenseOutcome !== 'defeat' && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
       if (waveDefense) waveDefense.update(dt);
       if (shipDamageVisuals) shipDamageVisuals.update(dt);
       if (!exitReached) {
@@ -307,11 +312,11 @@
       return runtime.getDebrisState();
     }
     function setEnabled(value) {
-      if (disposed) return;
+      if (disposed || defenseOutcome === 'defeat') return;
       gameplay.setEnabled(value);
     }
     function startWaveDefense() {
-      if (disposed || !waveDefense) return false;
+      if (disposed || !waveDefense || defenseOutcome === 'defeat') return false;
       return waveDefense.start();
     }
     function reportWaveEnemyDefeated(id) {
@@ -324,6 +329,15 @@
     }
     function getWaveDefenseSnapshot() {
       return waveDefense ? waveDefense.getSnapshot() : null;
+    }
+    function getDefenseResult() {
+      if (!waveDefense) return null;
+      return Object.freeze({
+        outcome: defenseOutcome,
+        state: waveDefense.getSnapshot().state,
+        shipHealth: shipDamageAdapter ? shipDamageAdapter.getSnapshot().health : waveDefense.getSnapshot().baseHealth,
+        maxShipHealth: shipDamageAdapter ? shipDamageAdapter.getSnapshot().maxHealth : waveDefense.getSnapshot().maxBaseHealth
+      });
     }
     function getShipDamageSnapshot() {
       return shipDamageAdapter ? shipDamageAdapter.getSnapshot() : null;
@@ -362,6 +376,7 @@
       reportWaveEnemyDefeated: reportWaveEnemyDefeated,
       waveEnemyReachedBase: waveEnemyReachedBase,
       getWaveDefenseSnapshot: getWaveDefenseSnapshot,
+      getDefenseResult: getDefenseResult,
       getShipDamageSnapshot: getShipDamageSnapshot,
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
