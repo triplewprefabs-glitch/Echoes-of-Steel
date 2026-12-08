@@ -102,7 +102,7 @@ test("campaign session does not complete allied ship defense objective after bas
   assert.equal(defeatEvents.length,1);
   assert.equal(defeatEvents[0].state,"defeat");
   assert.deepEqual(JSON.parse(JSON.stringify(session.getDefenseResult())),{
-    outcome:"defeat",state:"defeat",shipHealth:0,maxShipHealth:10
+    outcome:"defeat",state:"defeat",wave:1,wavesCompleted:0,totalWaves:1,defeated:0,shipHealth:0,maxShipHealth:10
   });
   const updateCountBeforeDefeat=calls.filter(entry=>entry==="update:0.016").length;
   session.setEnabled(true);
