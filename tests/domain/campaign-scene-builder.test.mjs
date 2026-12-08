@@ -184,6 +184,42 @@ test("physical debris can block, be pushed when small, and be destroyed by direc
   built.dispose();
 });
 
+test("registered external ship fragments use stage gravity and ride moving elevators", async () => {
+  const Builder = await loadBuilder();
+  const BABYLON = fakeBabylon();
+  const movingStage = stage();
+  movingStage.geometry.push({
+    id: "lift", kind: "elevator",
+    position: { x: 10, y: 0.6, z: 0 },
+    size: { width: 4, height: 0.4, depth: 4 },
+    collidable: true,
+    elevator: { travelY: 2, speed: 0.1 }
+  });
+  const built = Builder.create({ BABYLON, scene: {}, debrisLifetime: 5 }).build(movingStage);
+  const fragment = BABYLON.MeshBuilder.CreateBox("ship-wreckage-test", {
+    width: 0.3, height: 0.2, depth: 0.25
+  }, {});
+  fragment.position.x = 10;
+  fragment.position.y = 1.4;
+  fragment.position.z = 0;
+  fragment.rotation = { x: 0, y: 0, z: 0 };
+  built.registerExternalFragment({
+    id: "ship-wreckage-test", mesh: fragment,
+    size: { width: 0.3, height: 0.2, depth: 0.25 },
+    velocity: { x: 0, y: -1.5, z: 0 },
+    angularVelocity: { x: 0, y: 0, z: 0 }, lifetime: 5
+  });
+  assert.equal(fragment.metadata.campaignExternalFragment, true);
+  for (let step = 0; step < 35; step += 1) built.update(0.1);
+  assert.equal(fragment.metadata.supportSurface, "lift");
+  const settledY = fragment.position.y;
+  built.update(0.1);
+  assert.ok(fragment.position.y > settledY);
+  assert.equal(fragment.checkCollisions, false);
+  built.dispose();
+  assert.equal(fragment.disposed, true);
+});
+
 test("physical debris settles on and rides moving campaign elevators", async () => {
   const Builder = await loadBuilder();
   const BABYLON = fakeBabylon();
