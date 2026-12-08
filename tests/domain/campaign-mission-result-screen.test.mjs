@@ -45,6 +45,7 @@ test("mission result screen presents victory statistics and both actions", async
     outcome: "victory", wavesCompleted: 4, totalWaves: 4,
     defeated: 18, shipHealth: 35, maxShipHealth: 100
   }, {
+    onContinue: result => calls.push("continue:" + result.outcome),
     onRetry: result => calls.push("retry:" + result.outcome),
     onReturn: result => calls.push("return:" + result.outcome)
   });
@@ -62,7 +63,8 @@ test("mission result screen presents victory statistics and both actions", async
   const buttons = panel.children[3].children;
   buttons[0].listeners.click();
   buttons[1].listeners.click();
-  assert.deepEqual(calls, ["retry:victory", "return:victory"]);
+  buttons[2].listeners.click();
+  assert.deepEqual(calls, ["continue:victory", "retry:victory", "return:victory"]);
   view.dispose();
   assert.equal(container.firstChild, null);
 });
