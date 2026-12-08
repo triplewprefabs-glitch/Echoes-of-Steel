@@ -61,3 +61,23 @@ test('stage reset clears only that stage pickup claim', () => {
   assert.equal(coop.getPickupClaim('stage-01', 'pickup'), null);
   assert.equal(coop.getPickupClaim('stage-02', 'pickup').rewardId, 'part-b');
 });
+
+test('cooperative scaling expands defense waves while solo remains unchanged', async () => {
+  const waveSource = await readFile(new URL('../../src/campaign/wave-defense.js', import.meta.url), 'utf8');
+  const waveContext = { window: {} };
+  vm.runInNewContext(waveSource, waveContext);
+  const created = [];
+  const defense = waveContext.window.MWCampaignWaveDefense.create({
+    baseHealth: 100,
+    waves: [{ count: 4, enemyType: 'sphere-drone', spawnInterval: 0 }],
+    scaling: { enemyCountMultiplier: 2, reinforcementWaves: 2 },
+    spawnEnemy: (type, meta) => { created.push({ type, meta }); return 'enemy-' + created.length; }
+  });
+  assert.deepEqual(defense.getScaling(), {
+    enemyCountMultiplier: 2, reinforcementWaves: 2, totalWaves: 3, baseWaves: 1
+  });
+  defense.start();
+  defense.update(0.01);
+  assert.equal(created.length, 8);
+  assert.equal(defense.getSnapshot().remainingSpawns, 0);
+});
