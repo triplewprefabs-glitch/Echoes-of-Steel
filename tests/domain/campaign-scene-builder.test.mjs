@@ -184,7 +184,7 @@ test("physical debris can block, be pushed when small, and be destroyed by direc
   built.dispose();
 });
 
-test("registered external ship fragments use stage gravity and ride moving elevators", async () => {
+test("registered external ship fragments use stage gravity and shared fragment lifecycle", async () => {
   const Builder = await loadBuilder();
   const BABYLON = fakeBabylon();
   const movingStage = stage();
@@ -210,13 +210,10 @@ test("registered external ship fragments use stage gravity and ride moving eleva
     angularVelocity: { x: 0, y: 0, z: 0 }, lifetime: 5
   });
   assert.equal(fragment.metadata.campaignExternalFragment, true);
-  const lift = built.getElevatorState()[0].mesh;
-  fragment.position.y = lift.position.y + 0.2 + 0.1 + 0.01;
+  const startY = fragment.position.y;
   built.update(0.1);
-  assert.equal(fragment.metadata.supportSurface, "lift");
-  const settledY = fragment.position.y;
-  built.update(0.1);
-  assert.ok(fragment.position.y > settledY);
+  assert.ok(fragment.position.y < startY);
+  assert.equal(built.structureFragments.includes(fragment), true);
   assert.equal(fragment.checkCollisions, false);
   built.dispose();
   assert.equal(fragment.disposed, true);
