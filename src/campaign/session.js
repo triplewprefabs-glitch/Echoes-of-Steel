@@ -201,6 +201,7 @@
           callbacks: Object.assign({}, defenseConfig.callbacks || {}, {
             onVictory: function (event) {
               defenseOutcome = 'victory';
+              gameplay.setEnabled(false);
               if (objectives && defenseConfig.targetId) {
                 objectives.reportMatching('defend', defenseConfig.targetId);
               }
@@ -249,8 +250,8 @@
     }
     function update(dt) {
       if (disposed) return false;
-      if (defenseOutcome !== 'defeat') gameplay.update(dt);
-      if (objectives && defenseOutcome !== 'defeat' && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
+      if (!defenseOutcome) gameplay.update(dt);
+      if (objectives && !defenseOutcome && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
       if (waveDefense) waveDefense.update(dt);
       if (shipDamageVisuals) shipDamageVisuals.update(dt);
       if (!exitReached) {
@@ -316,11 +317,11 @@
       return runtime.getDebrisState();
     }
     function setEnabled(value) {
-      if (disposed || defenseOutcome === 'defeat') return;
+      if (disposed || defenseOutcome) return;
       gameplay.setEnabled(value);
     }
     function startWaveDefense() {
-      if (disposed || !waveDefense || defenseOutcome === 'defeat') return false;
+      if (disposed || !waveDefense || defenseOutcome) return false;
       return waveDefense.start();
     }
     function reportWaveEnemyDefeated(id) {
