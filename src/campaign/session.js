@@ -185,7 +185,11 @@
           baseHealth: defenseConfig.baseHealth,
           waves: defenseConfig.waves,
           spawnEnemy: function (type, meta) {
-            if (!defenseConfig.spawnPoints || !defenseConfig.sectors) return options.spawnWaveEnemy(type, meta);
+            if (!defenseConfig.spawnPoints || !defenseConfig.sectors) {
+              var directEnemyId = options.spawnWaveEnemy(type, meta);
+              if (directEnemyId != null) spawnedWaveEnemyIds.push(directEnemyId);
+              return directEnemyId;
+            }
             var spawnPoint = spawnPointsByLane[meta.spawnLane];
             var targetSector = sectorsById[meta.targetSector];
             if (!spawnPoint) throw new Error('Unknown wave defense spawn lane: ' + meta.spawnLane);
