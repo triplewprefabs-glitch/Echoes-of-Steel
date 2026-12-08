@@ -13,6 +13,10 @@
       throw new TypeError('The 12-map official campaign reference catalog is invalid');
     }
     var stages = new Map();
+    var storage = options.storage || null;
+    if (!storage) { try { storage = root.localStorage || null; } catch (_) { storage = null; } }
+    var storageKey = options.storageKey || 'metal-warriors.campaign-calibrations.v1';
+    var restoreReport = { restored: 0, rejected: 0, errors: [] };
 
     function deepFreeze(value) {
       if (!value || typeof value !== 'object' || Object.isFrozen(value)) return value;
@@ -56,12 +60,55 @@
       return get(copy.id);
     }
 
-    function importPackage(input) {
+    function applyPackage(input) {
       if (!calibrationPackages || typeof calibrationPackages.validate !== 'function') {
         throw new Error('Campaign calibration package validator is required');
       }
       var validated = calibrationPackages.validate(input, { schema: schema, catalog: references });
-      return stages.has(validated.stage.id) ? replace(validated.stage) : register(validated.stage);
+      var existing = stages.get(validated.stage.id);
+      if (!existing && Array.from(stages.values()).some(function (stage) {
+        return stage.referenceImage === validated.stage.referenceImage;
+      })) {
+        throw new Error('Campaign reference image already assigned to another stage ID: ' + validated.stage.referenceImage);
+      }
+      return { packageData: validated, stage: existing ? replace(validated.stage) : register(validated.stage) };
+    }
+
+    function readStoredPackages() {
+      if (!storage || typeof storage.getItem !== 'function') return [];
+      try {
+        var raw = storage.getItem(storageKey);
+        if (!raw) return [];
+        var parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (_) { return []; }
+    }
+
+    function persistPackage(packageData) {
+      if (!storage || typeof storage.setItem !== 'function') return false;
+      var packages = readStoredPackages().filter(function (item) {
+        return !item || !item.source || item.source.referenceImage !== packageData.source.referenceImage;
+      });
+      packages.push(packageData);
+      storage.setItem(storageKey, JSON.stringify(packages));
+      return true;
+    }
+
+    function importPackage(input) {
+      var applied = applyPackage(input);
+      try { persistPackage(applied.packageData); }
+      catch (error) {
+        throw new Error('Calibration package was imported in memory but could not be saved locally: ' + error.message);
+      }
+      return applied.stage;
+    }
+
+    function restoreStoredPackages() {
+      readStoredPackages().forEach(function (packageData) {
+        try { applyPackage(packageData); restoreReport.restored += 1; }
+        catch (error) { restoreReport.rejected += 1; restoreReport.errors.push(error.message); }
+      });
+      return Object.freeze({ restored: restoreReport.restored, rejected: restoreReport.rejected, errors: restoreReport.errors.slice() });
     }
 
     function get(id) { return stages.get(id) || null; }
@@ -116,6 +163,8 @@
       register: register,
       replace: replace,
       importPackage: importPackage,
+      restoreStoredPackages: restoreStoredPackages,
+      getPersistenceReport: function () { return Object.freeze({ restored: restoreReport.restored, rejected: restoreReport.rejected, errors: restoreReport.errors.slice(), storageKey: storageKey }); },
       get: get,
       list: list,
       ids: ids,
