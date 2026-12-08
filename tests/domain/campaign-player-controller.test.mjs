@@ -38,8 +38,14 @@ test("campaign controller owns a separate rig and routes input/steps without tou
   assert.equal(calls.includes("pilot:-1"),true);
   assert.equal(calls.includes("step-pilot:0.02"),true);
   const next=ctx.MWCampaignMechState.create({storage:store});
-  assert.equal(next.begin().mechDefinitionId,"abandoned-spider");
-  assert.equal(next.get().hp,70);
+  const restored=next.begin();
+  assert.equal(restored.mechDefinitionId,"abandoned-spider");
+  assert.deepEqual(JSON.parse(JSON.stringify(restored.loadout)),loadout);
+  assert.equal(restored.hp,70);
+  assert.equal(restored.maxHp,100);
+  assert.equal(restored.source,"abandoned");
+  assert.equal(restored.sourceActorId,"wreck");
+  assert.equal(restored.playerMode,"pilot");
   assert.equal(store.map.has("metal-warriors.garage"),false);
 });
 test("failed control transfer rolls back and keeps the previous campaign rig active", async () => {
@@ -95,4 +101,47 @@ test("campaign stage continuation restores pilot mode when the previous stage en
   assert.equal(next.initialize().mode,"pilot");
   assert.equal(next.getSnapshot().isPiloting,false);
   assert.equal(nextState.get().mechDefinitionId,"starter");
+});
+
+
+test("campaign mech restoration keeps abandoned identity, complete loadout, HP and pilot mode across a new session", async () => {
+  const ctx = await load(), store = storage();
+  const original = { mechDefinitionId: "starter", loadout: { bodyType: "biped", headId: "starter-head" } };
+  const firstState = ctx.MWCampaignMechState.create({ storage: store, originalMech: original });
+  const first = ctx.MWCampaignPlayerController.create({
+    mechState: firstState, originalMech: original,
+    actors: { wreck: { pilotable: true, mechDefinitionId: "heavy-walker",
+      loadout: { bodyType: "heavy", headId: "armor-head", rightArmId: "cannon", leftArmId: "shield" },
+      instance: { id: "wreck", hp: 43, maxHp: 120 } } },
+    adapters: {
+      spawnOriginal(saved) { return { id: "restored", ...saved, hp: saved.hp, maxHp: saved.maxHp }; },
+      transferControl() {}
+    }
+  });
+  first.initialize();
+  first.enterMech("wreck");
+  first.activeRig.hp = 31;
+  first.saveForNextStage();
+  first.exitMech();
+  const secondState = ctx.MWCampaignMechState.create({ storage: store });
+  let spawned = null;
+  const second = ctx.MWCampaignPlayerController.create({
+    mechState: secondState,
+    adapters: {
+      spawnOriginal(saved) { spawned = saved; return { id: "next-stage-rig", ...saved }; },
+      transferControl() {}
+    }
+  });
+  const restored = second.initialize();
+  assert.equal(restored.mode, "pilot");
+  assert.equal(restored.isPiloting, false);
+  assert.equal(spawned.mechDefinitionId, "heavy-walker");
+  assert.deepEqual(JSON.parse(JSON.stringify(spawned.loadout)), {
+    bodyType: "heavy", headId: "armor-head", rightArmId: "cannon", leftArmId: "shield"
+  });
+  assert.equal(spawned.hp, 31);
+  assert.equal(spawned.maxHp, 120);
+  assert.equal(spawned.source, "abandoned");
+  assert.equal(spawned.sourceActorId, "wreck");
+  assert.equal(secondState.get().playerMode, "pilot");
 });
