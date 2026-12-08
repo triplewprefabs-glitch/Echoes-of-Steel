@@ -211,7 +211,7 @@ test("registered external ship fragments use stage gravity and ride moving eleva
   });
   assert.equal(fragment.metadata.campaignExternalFragment, true);
   const lift = built.getElevatorState()[0].mesh;
-  fragment.position.y = lift.position.y + 0.1 + 0.01;
+  fragment.position.y = lift.position.y + 0.2 + 0.1 + 0.01;
   built.update(0.1);
   assert.equal(fragment.metadata.supportSurface, "lift");
   const settledY = fragment.position.y;
