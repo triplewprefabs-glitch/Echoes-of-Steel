@@ -169,3 +169,16 @@ window.MWStartCampaign();
 ```
 
 **Estado atual:** a seleção, o catálogo, a progressão e a ponte de sessão estão implementados, mas o repositório ainda não contém as 12 definições oficiais de cenário nem os adaptadores reais de balanceamento/IA/animação. Por isso, o menu informa quando não há mapas cadastrados e não permite iniciar uma fase fictícia. A conclusão da fase pode ser acionada pela API `MWCompleteActiveCampaignStage()`; o gatilho físico no portal de saída será ligado quando os mapas oficiais definirem sua geometria e interação.
+
+## Modo cooperativo escalável (1–8 jogadores)
+
+O módulo `src/campaign/cooperative-scaling.js` estabelece o contrato de balanceamento cooperativo da campanha, separado do Modo Treino e do Editor multiplayer.
+
+- O roster aceita de 1 a 8 jogadores ativos, com IDs não vazios e únicos.
+- A escala é calculada a partir do número de jogadores: orçamento de inimigos, multiplicador de encontros, extensão de fase e ondas de reforço.
+- O perfil de um jogador preserva os valores-base. Com mais jogadores, o orçamento cresce gradualmente; o runtime de inimigos deverá consumir esse orçamento ao montar encontros e reforços, sem presumir spawns simultâneos.
+- Cada pickup possui uma chave por fase e identidade do item. A primeira reivindicação válida registra jogador e recompensa; reivindicações seguintes da mesma peça são recusadas. A regra é de equipe, não uma cópia por participante.
+- `MWCampaignSession` expõe `getCooperativeSnapshot()`, `getCooperativeScaling()`, `setCooperativePlayers(ids)` e `claimSharedPickup(pickupId, playerId, rewardId)`.
+
+**Limite desta etapa:** a infraestrutura de domínio e os contratos estão implementados e testados, mas ainda não existe lobby/rede que descubra e sincronize jogadores remotos, autoridade de servidor para validar coleta, nem integração do orçamento com a criação real de inimigos/rotas/objetivos das fases. Portanto, isto ainda não declara o modo cooperativo online funcional. O próximo incremento deverá integrar o escalonador ao diretor de encontros e ao sistema de spawn, sincronizar o pickup único sob autoridade do host/servidor e só então ligar a sessão a uma camada de rede para até oito participantes.
+
