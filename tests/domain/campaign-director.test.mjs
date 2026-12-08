@@ -46,6 +46,9 @@ test("director starts current unlocked map, advances sequentially and saves on e
       dispose(){calls.push("dispose:"+map.id);}};
   }});
   assert.equal(director.getSnapshot().stages[0].status,"available");
+  assert.equal(director.getSnapshot().stages[0].playable,false);
+  assert.equal(director.getSnapshot().stages[0].readinessStatus,"blocked");
+  assert.deepEqual(director.getSnapshot().stages[0].missing,["calibrated-3d-geometry"]);
   assert.equal(director.start().activeStageId,"campaign-01");
   director.update(.016);
   assert.equal(director.completeCurrent().activeStageId,"campaign-02");
