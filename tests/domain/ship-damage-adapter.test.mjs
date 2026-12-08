@@ -105,8 +105,16 @@ test("ship damage visual adapter attaches marks, smoke, fire and wreckage to con
   visuals.applyStage({ id: "severe", effects: ["impact-marks", "darkened-hull", "smoke", "fire"] });
   assert.equal(created.length, 9);
   visuals.applyStage({ id: "destroyed", effects: ["wreckage", "fire", "smoke"] });
-  assert.equal(created.length, 12);
-  visuals.update(0.016);
+  assert.equal(created.length, 13);
+  const fragments = created.filter(item => item.metadata && item.metadata.campaignShipDetachedWreckage === true);
+  assert.equal(fragments.length, 3);
+  assert.ok(fragments.every(item => item.parent === null));
+  const fragmentY = fragments[0].position.y;
+  visuals.update(0.1);
+  assert.notEqual(fragments[0].position.y, fragmentY);
+  const burst = created.find(item => item.metadata && item.metadata.campaignShipDestructionBurst === true);
+  assert.ok(burst);
+  assert.ok(burst.scaling.x > 0.35);
   visuals.dispose();
   assert.equal(hull.material, originalMaterial);
   assert.ok(created.every(item => item.disposed));
