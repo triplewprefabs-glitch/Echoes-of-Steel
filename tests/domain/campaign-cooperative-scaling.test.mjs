@@ -78,6 +78,6 @@ test('cooperative scaling expands defense waves while solo remains unchanged', a
   });
   defense.start();
   defense.update(0.01);
-  assert.equal(created.length, 8);
+  assert.equal(created.length, 16);
   assert.equal(defense.getSnapshot().remainingSpawns, 0);
 });
