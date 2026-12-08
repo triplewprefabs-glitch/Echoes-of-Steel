@@ -130,12 +130,11 @@ test("campaign registry persists imported packages and restores them on the next
   const second = context.MWCampaignStageRegistry.create(options);
   assert.equal(second.get("campaign-stage-01").referenceImage, 1);
   assert.equal(second.isPlayable("campaign-stage-01"), true);
-  assert.deepEqual({ ...second.getPersistenceReport() }, {
-    restored: 1,
-    rejected: 0,
-    errors: [],
-    storageKey: "metal-warriors.campaign-calibrations.v1"
-  });
+  const report = second.getPersistenceReport();
+  assert.equal(report.restored, 1);
+  assert.equal(report.rejected, 0);
+  assert.deepEqual(Array.from(report.errors), []);
+  assert.equal(report.storageKey, "metal-warriors.campaign-calibrations.v1");
 });
 
 test("campaign registry ignores invalid persisted packages without preventing startup", async () => {
