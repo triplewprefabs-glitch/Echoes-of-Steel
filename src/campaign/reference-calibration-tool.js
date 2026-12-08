@@ -553,7 +553,30 @@
           } else { output.value = json; output.focus(); output.select(); setStatus('Selecione e copie o JSON exibido.'); }
         } catch (error) { setStatus(error.message, true); }
       });
-      side.appendChild(copy); workspace.appendChild(side); card.appendChild(workspace);
+      side.appendChild(copy);
+      var importLabel = styled(el('label', 'Importar pacote de calibração (.json)'), 'display:block;margin-top:12px;font-size:12px;font-weight:700;color:#cbd5e1;');
+      var importFile = el('input');
+      importFile.type = 'file'; importFile.accept = 'application/json,.json';
+      importFile.style.cssText = 'display:block;width:100%;margin-top:6px;color:#cbd5e1;';
+      importFile.addEventListener('change', function () {
+        var file = importFile.files && importFile.files[0];
+        if (!file) return;
+        if (typeof file.text !== 'function') { setStatus('Este navegador não permite ler o arquivo JSON selecionado.', true); return; }
+        file.text().then(function (json) {
+          var packageData = root.MWCampaignCalibrationPackage.parse(json);
+          if (typeof options.onImportPackage === 'function') {
+            var imported = options.onImportPackage(packageData);
+            setStatus('Fase ' + imported.referenceImage + ' importada e validada no registro da campanha.');
+          } else {
+            setStatus('Pacote válido para a fase ' + packageData.stage.referenceImage + '. O registro da campanha não foi alterado.');
+          }
+          output.value = JSON.stringify(packageData, null, 2);
+        }).catch(function (error) {
+          setStatus('Importação recusada: ' + error.message, true);
+        }).finally(function () { importFile.value = ''; });
+      });
+      importLabel.appendChild(importFile); side.appendChild(importLabel);
+      workspace.appendChild(side); card.appendChild(workspace);
       panel.appendChild(card); doc.body.appendChild(panel);
       stageSelect.addEventListener('change', function () { loadReference(Number(stageSelect.value)); });
       [worldWidth, worldHeight, worldDepth, layerDepth, kind, materialId, collidable, destructible, health, elevatorTravelY, elevatorSpeed,
