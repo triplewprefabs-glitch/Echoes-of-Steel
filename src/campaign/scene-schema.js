@@ -380,6 +380,19 @@
     return true;
   }
 
+  function validatePlayableStage(stage) {
+    validateStage(stage);
+    if (stage.geometry.length === 0) {
+      throw new TypeError('playable campaign stage must contain calibrated 3D geometry');
+    }
+    if (!stage.geometry.some(function (item) {
+      return item.collidable === true && item.kind !== 'decoration';
+    })) {
+      throw new TypeError('playable campaign stage must contain at least one solid collidable structure');
+    }
+    return true;
+  }
+
   function createStage(input) {
     var stage = JSON.parse(JSON.stringify(input));
     validateStage(stage);
@@ -392,6 +405,7 @@
     geometryKinds: Object.freeze(GEOMETRY_KINDS.slice()),
     actorKinds: Object.freeze(ACTOR_KINDS.slice()),
     validateStage: validateStage,
+    validatePlayableStage: validatePlayableStage,
     createStage: createStage
   });
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
