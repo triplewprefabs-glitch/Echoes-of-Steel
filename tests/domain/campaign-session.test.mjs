@@ -84,6 +84,8 @@ test("campaign session does not complete allied ship defense objective after bas
   const calls=setup(ctx);
   const damageEvents=[];
   const defeatEvents=[];
+  const despawned=[];
+  let enemySequence=0;
   const session=ctx.MWCampaignSession.create({
     BABYLON:{},scene:{},
     stage:{
@@ -91,8 +93,9 @@ test("campaign session does not complete allied ship defense objective after bas
       objectives:[{id:"defend-ship",type:"defend",description:"Protect the allied ship",targetId:"allied-ship-core"}]
     },
     originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
-    waveDefense:{baseHealth:10,targetId:"allied-ship-core",waves:[{count:1,spawnInterval:0}]},
-    spawnWaveEnemy(){return "breacher-1";},
+    waveDefense:{baseHealth:10,targetId:"allied-ship-core",waves:[{count:2,spawnInterval:0}]},
+    spawnWaveEnemy(){return "breacher-"+(++enemySequence);},
+    despawnWaveEnemy(id){despawned.push(id);},
     onBaseDamaged:event=>damageEvents.push(event),
     onDefenseDefeat:event=>defeatEvents.push(event)
   });
@@ -101,6 +104,7 @@ test("campaign session does not complete allied ship defense objective after bas
   const result=session.waveEnemyReachedBase("breacher-1",10);
   assert.equal(result.health,0);
   assert.equal(session.getWaveDefenseSnapshot().state,"defeat");
+  assert.equal(session.getWaveDefenseSnapshot().alive,1);
   assert.equal(session.getObjectiveSnapshot().objectives[0].progress,0);
   assert.equal(session.getObjectiveSnapshot().objectives[0].complete,false);
   assert.equal(damageEvents.length,1);
@@ -117,6 +121,7 @@ test("campaign session does not complete allied ship defense objective after bas
   assert.equal(calls.filter(entry=>entry==="update:0.016").length,updateCountBeforeDefeat);
   assert.ok(calls.includes("enabled:false"));
   session.dispose();
+  assert.deepEqual(despawned,["breacher-2"]);
 });
 
 test("campaign session reports exact destroyed structure and segment objective ids",async()=>{
