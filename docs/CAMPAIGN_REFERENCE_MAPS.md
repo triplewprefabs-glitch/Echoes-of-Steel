@@ -88,3 +88,46 @@ As marcações da ferramenta são salvas automaticamente no armazenamento local 
 4. Validar cada cenário com o gameplay lateral 2.5D e com o Modo Treino preservado e independente.
 
 **Estado:** as 12 referências, o catálogo remoto e a ferramenta visual de calibração estão registrados. Os binários não estão armazenados no repositório. O carregamento depende de conexão com VGMaps; os mapas ainda não foram reconstruídos nem cadastrados como fases jogáveis.
+
+## Pacote de calibração e importação validada
+
+O módulo `src/campaign/calibration-package.js` define o formato versionado `metal-warriors-campaign-calibration` (versão 1). Ele transforma a saída calibrada em um pacote portátil que preserva a procedência da imagem e impede que dados de uma referência sejam importados no slot de outra fase.
+
+Campos obrigatórios do pacote:
+
+- `source`: índice e ID oficiais da referência, página de origem, URL exata, crédito, largura e altura naturais da imagem carregada.
+- `calibration`: largura/altura medidas em unidades de mundo, profundidade e origem opcional.
+- `stage`: definição completa compatível com `MWCampaignSceneSchema`, com título e índice de referência correspondentes ao catálogo oficial.
+
+A validação verifica o formato/versão, correspondência exata de URL/página/ID/crédito, dimensões positivas da imagem, dimensões do mundo iguais aos limites da fase, identidade do slot e todos os requisitos de fase jogável. Pacotes sem geometria sólida colidível são rejeitados. A importação pelo método `MWCampaignStageRegistry.create().importPackage(package)` registra uma fase nova ou substitui os dados do mesmo slot, sem permitir mudança de identidade.
+
+API:
+
+- `MWCampaignCalibrationPackage.validate(object)` — valida e devolve uma cópia profundamente congelada.
+- `MWCampaignCalibrationPackage.parse(jsonText)` — interpreta JSON e valida o pacote.
+- `MWCampaignCalibrationPackage.serialize(object)` — serializa somente pacotes válidos.
+- `registry.importPackage(object)` — importa a fase validada para o registro da campanha.
+
+Exemplo estrutural (valores ilustrativos; não constituem calibração de nenhuma fase):
+
+```js
+const packageData = {
+  format: "metal-warriors-campaign-calibration",
+  version: 1,
+  source: {
+    referenceImage: 1,
+    referenceId: 10211,
+    sourcePage: "https://vgmaps.de/maps/view?m=10211",
+    imageUrl: "https://vgmaps.de/files/snes/maps/metal-warriors-mission-one-rescue-on-axis-5-snes-map.webp",
+    credit: "Spanettone",
+    imageWidth: 2048,
+    imageHeight: 512
+  },
+  calibration: { worldWidth: 100, worldHeight: 30, depth: 0 },
+  stage: { /* objeto completo validado por MWCampaignSceneSchema */ }
+};
+const validated = MWCampaignCalibrationPackage.validate(packageData);
+registry.importPackage(validated);
+```
+
+Os números do exemplo são apenas demonstrativos. A ferramenta de calibração continua sendo a fonte de coordenadas: as dimensões naturais precisam vir da imagem efetivamente carregada e a escala de mundo precisa ser medida/definida pelo responsável pela fase. Este módulo não estima geometria a partir da imagem nem promove placeholders a fases jogáveis.
