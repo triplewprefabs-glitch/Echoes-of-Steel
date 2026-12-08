@@ -219,7 +219,7 @@ test("registered external ship fragments use stage gravity and shared fragment l
   assert.equal(fragment.disposed, true);
 });
 
-test("physical debris settles on and rides moving campaign elevators", async () => {
+test("physical wreckage settles on and rides moving campaign elevators", async () => {
   const Builder = await loadBuilder();
   const BABYLON = fakeBabylon();
   const movingStage = stage();
@@ -230,25 +230,28 @@ test("physical debris settles on and rides moving campaign elevators", async () 
     collidable: true,
     elevator: { travelY: 2, speed: 0.1 }
   });
-  const originalRandom = Math.random;
-  Math.random = () => 0.5;
-  try {
-    const built = Builder.create({ BABYLON, scene: {}, debrisLifetime: 2.8 }).build(movingStage);
-    built.destructibles[0].applyDamage(100, "test-shot");
-    const shard = built.debris.find(mesh => mesh.metadata && mesh.metadata.campaignDebris);
-    assert.ok(shard);
-    shard.position.x = 10;
-    shard.position.y = 0.88;
-    shard.position.z = 0;
-    for (let step = 0; step < 14; step += 1) built.update(0.1);
-    assert.equal(shard.metadata.supportSurface, "lift");
-    const settledY = shard.position.y;
-    built.update(0.1);
-    assert.ok(Math.abs(shard.position.y - settledY - 0.01) < 1e-6);
-    built.dispose();
-  } finally {
-    Math.random = originalRandom;
-  }
+  const built = Builder.create({ BABYLON, scene: {}, debrisLifetime: 5 }).build(movingStage);
+  const lift = built.getElevatorState()[0].mesh;
+  const wreckage = BABYLON.MeshBuilder.CreateBox("lift-wreckage-test", {
+    width: 0.3, height: 0.2, depth: 0.25
+  }, {});
+  wreckage.position.x = lift.position.x;
+  wreckage.position.y = lift.position.y + 0.2 + 0.1 + 0.05;
+  wreckage.position.z = lift.position.z;
+  wreckage.rotation = { x: 0, y: 0, z: 0 };
+  built.registerExternalFragment({
+    id: "lift-wreckage-test", mesh: wreckage,
+    size: { width: 0.3, height: 0.2, depth: 0.25 },
+    velocity: { x: 0, y: -1, z: 0 },
+    angularVelocity: { x: 0, y: 0, z: 0 }, lifetime: 5
+  });
+  built.update(0.1);
+  assert.equal(wreckage.metadata.supportSurface, "lift");
+  const settledY = wreckage.position.y;
+  built.update(0.1);
+  assert.ok(Math.abs(wreckage.position.y - settledY - 0.01) < 1e-6);
+  built.dispose();
+  assert.equal(wreckage.disposed, true);
 });
 
 test("scene builder rejects missing Babylon engine and scene", async () => {
