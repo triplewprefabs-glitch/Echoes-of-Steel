@@ -79,7 +79,8 @@
         meshes: built.meshes,
         actors: actors.slice(),
         spawn: built.spawn,
-        exit: built.exit
+        exit: built.exit,
+        registerExternalFragment: built.registerExternalFragment
       });
     }
 
