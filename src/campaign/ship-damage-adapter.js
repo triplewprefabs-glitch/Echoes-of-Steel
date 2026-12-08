@@ -72,7 +72,6 @@
     var animated = [];
     var detachedWreckage = [];
     var destructionBursts = [];
-    var elapsed = 0;
     var appliedStage = 'intact';
     var disposed = false;
 
@@ -227,7 +226,9 @@
         var burst = B.MeshBuilder.CreateSphere('campaign-ship-destruction-burst-' + index, { diameter: 1, segments: 8 }, scene);
         var origin = typeof mesh.getAbsolutePosition === 'function' ? mesh.getAbsolutePosition() : mesh.position;
         burst.parent = null;
-        burst.position = { x: origin && origin.x || 0, y: origin && origin.y || 0, z: origin && origin.z || 0 };
+        burst.position.x = origin && origin.x || 0;
+        burst.position.y = origin && origin.y || 0;
+        burst.position.z = origin && origin.z || 0;
         burst.scaling = burst.scaling || { x: 1, y: 1, z: 1 };
         burst.scaling.x = burst.scaling.y = burst.scaling.z = 0.35;
         burst.checkCollisions = false;
@@ -268,7 +269,6 @@
 
     function update(dt) {
       if (disposed || !Number.isFinite(dt) || dt <= 0) return;
-      elapsed += dt;
       animated.forEach(function (entry) {
         var t = Date.now() / 1000 + entry.phase;
         entry.mesh.position.y = entry.baseY + Math.sin(t * (entry.kind === 'fire' ? 8 : 1.8)) * (entry.kind === 'fire' ? 0.035 : 0.08);
