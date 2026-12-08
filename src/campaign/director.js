@@ -39,7 +39,16 @@
       var next = createSession(stage, {
         progression: progression,
         previousStageId: activeStageId,
-        newCampaign: lifecycle.newCampaign === true
+        newCampaign: lifecycle.newCampaign === true,
+        restart: lifecycle.restart === true,
+        retryCurrent: function () { return restartCurrent(); },
+        returnToCampaignMenu: function (result) {
+          var snapshot = exit();
+          if (typeof options.onReturnToCampaignMenu === 'function') {
+            options.onReturnToCampaignMenu(stage, snapshot, result || null);
+          }
+          return snapshot;
+        }
       });
       if (!next || typeof next.update !== 'function' || typeof next.dispose !== 'function') {
         throw new TypeError('createSession must return a campaign session');
