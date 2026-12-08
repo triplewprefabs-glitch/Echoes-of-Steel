@@ -200,7 +200,7 @@ test("registered external ship fragments use stage gravity and ride moving eleva
     width: 0.3, height: 0.2, depth: 0.25
   }, {});
   fragment.position.x = 10;
-  fragment.position.y = 0.91;
+  fragment.position.y = 0.9;
   fragment.position.z = 0;
   fragment.rotation = { x: 0, y: 0, z: 0 };
   built.registerExternalFragment({
