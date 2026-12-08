@@ -69,6 +69,11 @@ test("campaign session updates and exposes the optional wave defense lifecycle",
   assert.equal(session.getObjectiveSnapshot().objectives[0].progress,1);
   assert.equal(session.getObjectiveSnapshot().objectives[0].complete,true);
   assert.equal(session.reportWaveEnemyDefeated("wave-enemy-1"),false);
+  const updatesBeforeVictoryLock=calls.filter(entry=>entry==="update:0.016").length;
+  session.setEnabled(true);
+  session.update(.016);
+  assert.equal(calls.filter(entry=>entry==="update:0.016").length,updatesBeforeVictoryLock);
+  assert.ok(calls.includes("enabled:false"));
   session.dispose();
   assert.equal(session.getWaveDefenseSnapshot().state,"disposed");
 });
