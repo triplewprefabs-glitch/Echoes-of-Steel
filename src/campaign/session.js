@@ -424,6 +424,7 @@
       try { gameplay.dispose(); } catch (error) { cleanupError = error; }
       try { runtime.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { actorFactory.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
+      try { if (cooperative) cooperative.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       if (cleanupError) throw cleanupError;
     }
 
@@ -440,9 +441,6 @@
       getCooperativeScaling: function () { return cooperativeScaling; },
       setCooperativePlayers: function (players) {
         if (!cooperative || disposed) throw new Error('Cooperative campaign is unavailable');
-        cooperativeScaling = cooperative.getScaling({
-          baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
-        });
         cooperative.setPlayers(players);
         cooperativeScaling = cooperative.getScaling({
           baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
