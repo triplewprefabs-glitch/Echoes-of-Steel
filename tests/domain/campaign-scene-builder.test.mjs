@@ -238,7 +238,7 @@ test("physical debris settles on and rides moving campaign elevators", async () 
     const shard = built.debris.find(mesh => mesh.metadata && mesh.metadata.campaignDebris);
     assert.ok(shard);
     shard.position.x = 10;
-    shard.position.y = 1.4;
+    shard.position.y = 0.88;
     shard.position.z = 0;
     for (let step = 0; step < 14; step += 1) built.update(0.1);
     assert.equal(shard.metadata.supportSurface, "lift");
