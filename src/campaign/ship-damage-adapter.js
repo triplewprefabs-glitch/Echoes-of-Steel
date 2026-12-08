@@ -55,6 +55,33 @@
         id: current.id, ratio: current.ratio, health: current.health,
         maxHealth: current.maxHealth, effects: current.effects.slice()
       });
+      detachedWreckage.slice().forEach(function (entry) {
+        entry.age += dt;
+        entry.vy -= 9.8 * dt;
+        entry.mesh.position.x += entry.vx * dt;
+        entry.mesh.position.y += entry.vy * dt;
+        entry.mesh.position.z += entry.vz * dt;
+        entry.mesh.rotation.x += entry.rx * dt;
+        entry.mesh.rotation.y += entry.ry * dt;
+        entry.mesh.rotation.z += entry.rz * dt;
+        var fade = Math.max(0, 1 - entry.age / entry.lifetime);
+        entry.mesh.visibility = fade;
+        if (entry.age >= entry.lifetime) {
+          if (typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
+          detachedWreckage.splice(detachedWreckage.indexOf(entry), 1);
+        }
+      });
+      destructionBursts.slice().forEach(function (entry) {
+        entry.age += dt;
+        var progress = Math.min(1, entry.age / entry.lifetime);
+        var scale = 0.35 + progress * 3.2;
+        entry.mesh.scaling.x = entry.mesh.scaling.y = entry.mesh.scaling.z = scale;
+        entry.mesh.visibility = 1 - progress;
+        if (entry.age >= entry.lifetime) {
+          if (typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
+          destructionBursts.splice(destructionBursts.indexOf(entry), 1);
+        }
+      });
     }
 
     function dispose() { disposed = true; }
@@ -70,6 +97,9 @@
     var overlays = [];
     var materials = [];
     var animated = [];
+    var detachedWreckage = [];
+    var destructionBursts = [];
+    var elapsed = 0;
     var appliedStage = 'intact';
     var disposed = false;
 
@@ -197,6 +227,41 @@
         plate.rotation = plate.rotation || { x: 0, y: 0, z: 0 };
         plate.rotation.z = i % 2 ? -0.62 : 0.48;
         plate.material = mesh.material || null;
+        plate.metadata = Object.assign({}, plate.metadata || {}, {
+          campaignShipDetachedWreckage: true, sourceHull: mesh.name || 'allied-ship'
+        });
+        var worldPosition = null;
+        if (typeof plate.computeWorldMatrix === 'function') plate.computeWorldMatrix(true);
+        if (typeof plate.getAbsolutePosition === 'function') worldPosition = plate.getAbsolutePosition();
+        if (worldPosition) {
+          plate.parent = null;
+          plate.position.x = worldPosition.x;
+          plate.position.y = worldPosition.y;
+          plate.position.z = worldPosition.z;
+        } else {
+          plate.parent = null;
+          plate.position.x += mesh.position && Number(mesh.position.x) || 0;
+          plate.position.y += mesh.position && Number(mesh.position.y) || 0;
+          plate.position.z += mesh.position && Number(mesh.position.z) || 0;
+        }
+        detachedWreckage.push({
+          mesh: plate, vx: (i - 1) * 1.8, vy: 2.2 + i * 0.45, vz: -0.5 + i * 0.5,
+          rx: (i % 2 ? -1 : 1) * 2.6, ry: (i - 1) * 1.8, rz: (i % 2 ? 1 : -1) * 3.2,
+          age: 0, lifetime: 5.5
+        });
+      }
+      if (B.MeshBuilder.CreateSphere) {
+        var burst = B.MeshBuilder.CreateSphere('campaign-ship-destruction-burst-' + index, { diameter: 1, segments: 8 }, scene);
+        var origin = typeof mesh.getAbsolutePosition === 'function' ? mesh.getAbsolutePosition() : mesh.position;
+        burst.parent = null;
+        burst.position = { x: origin && origin.x || 0, y: origin && origin.y || 0, z: origin && origin.z || 0 };
+        burst.scaling = burst.scaling || { x: 1, y: 1, z: 1 };
+        burst.scaling.x = burst.scaling.y = burst.scaling.z = 0.35;
+        burst.checkCollisions = false;
+        burst.isPickable = false;
+        burst.material = createEffectMaterial(B, scene, 'campaign-ship-destruction-burst-material-' + index, [1, 0.38, 0.08], 0.9);
+        burst.metadata = { campaignShipDestructionBurst: true, sourceHull: mesh.name || 'allied-ship' };
+        destructionBursts.push({ mesh: burst, age: 0, lifetime: 0.8 });
       }
     }
 
@@ -230,6 +295,7 @@
 
     function update(dt) {
       if (disposed || !Number.isFinite(dt) || dt <= 0) return;
+      elapsed += dt;
       animated.forEach(function (entry) {
         var t = Date.now() / 1000 + entry.phase;
         entry.mesh.position.y = entry.baseY + Math.sin(t * (entry.kind === 'fire' ? 8 : 1.8)) * (entry.kind === 'fire' ? 0.035 : 0.08);
@@ -247,6 +313,8 @@
       if (disposed) return;
       disposed = true;
       overlays.forEach(function (mesh) { if (mesh && typeof mesh.dispose === 'function') mesh.dispose(); });
+      detachedWreckage.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
+      destructionBursts.forEach(function (entry) { if (entry.mesh && typeof entry.mesh.dispose === 'function') entry.mesh.dispose(); });
       materials.forEach(function (entry) {
         if (entry.mesh && entry.mesh.material === entry.clone) entry.mesh.material = entry.original;
         if (entry.clone && typeof entry.clone.dispose === 'function') entry.clone.dispose();
@@ -255,6 +323,8 @@
       overlays.length = 0;
       materials.length = 0;
       animated.length = 0;
+      detachedWreckage.length = 0;
+      destructionBursts.length = 0;
     }
 
     return Object.freeze({ applyStage: applyStage, update: update, dispose: dispose });
