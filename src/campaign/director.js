@@ -40,9 +40,24 @@
       });
     }
 
-    function createStageSession(stageId, lifecycle) {
+    function assertStagePlayable(stageId) {
       var stage = registry.get(stageId);
       if (!stage) throw new Error('Campaign map is not registered: ' + stageId);
+      if (typeof registry.getReadiness === 'function') {
+        var readiness = registry.getReadiness(stageId);
+        if (readiness && readiness.playable !== true) {
+          var reasons = Array.isArray(readiness.missing) ? readiness.missing.join(', ') : 'unknown';
+          if (typeof options.onStageBlocked === 'function') {
+            options.onStageBlocked(stage, readiness, snapshot());
+          }
+          throw new Error('Campaign stage is blocked until calibrated: ' + reasons);
+        }
+      }
+      return stage;
+    }
+
+    function createStageSession(stageId, lifecycle) {
+      var stage = assertStagePlayable(stageId);
       lifecycle = lifecycle || {};
       var next = createSession(stage, {
         progression: progression,
@@ -67,9 +82,11 @@
     function start() {
       if (disposed) throw new Error('Campaign director is disposed');
       if (session) return snapshot();
-      var progress = progression.start();
-      var stageId = progress.currentStageId;
+      var current = progression.getSnapshot();
+      var stageId = current.currentStageId;
       if (!stageId) throw new Error('No campaign stage is available');
+      assertStagePlayable(stageId);
+      var progress = progression.start();
       var next = createStageSession(stageId, { newCampaign: true });
       session = next;
       activeStageId = stageId;
@@ -83,6 +100,7 @@
       var progress = progression.getSnapshot();
       if (!progress.started) return start();
       if (!progress.currentStageId) throw new Error('Campaign is already complete');
+      assertStagePlayable(progress.currentStageId);
       var next = createStageSession(progress.currentStageId);
       session = next;
       activeStageId = progress.currentStageId;
@@ -123,10 +141,18 @@
         });
       }
       if (progress.currentStageId) {
-        var next = createStageSession(progress.currentStageId, { previousStageId: completedId });
-        session = next;
-        activeStageId = progress.currentStageId;
-        if (typeof options.onStageStarted === 'function') options.onStageStarted(registry.get(activeStageId), snapshot());
+        var nextReadiness = typeof registry.getReadiness === 'function' ?
+          registry.getReadiness(progress.currentStageId) : null;
+        if (nextReadiness && nextReadiness.playable !== true) {
+          if (typeof options.onStageBlocked === 'function') {
+            options.onStageBlocked(registry.get(progress.currentStageId), nextReadiness, snapshot());
+          }
+        } else {
+          var next = createStageSession(progress.currentStageId, { previousStageId: completedId });
+          session = next;
+          activeStageId = progress.currentStageId;
+          if (typeof options.onStageStarted === 'function') options.onStageStarted(registry.get(activeStageId), snapshot());
+        }
       } else if (typeof options.onCampaignCompleted === 'function') {
         options.onCampaignCompleted(snapshot());
       }
