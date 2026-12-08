@@ -352,3 +352,14 @@ test("campaign scene schema requires ship defense core to match its defend objec
   stage.waveDefense.targetId = "ship-core";
   assert.equal(schema.validateStage(stage), true);
 });
+
+test("campaign playable-stage validation rejects empty or decoration-only placeholders", async () => {
+  const schema = await loadSchema();
+  assert.equal(schema.validatePlayableStage(validStage()), true);
+  assert.throws(() => schema.validatePlayableStage(validStage({ geometry: [] })), /calibrated 3D geometry/);
+  assert.throws(() => schema.validatePlayableStage(validStage({ geometry: [{
+    id: "background-only", kind: "decoration",
+    position: { x: 5, y: 2, z: 0 }, size: { width: 4, height: 3, depth: 1 },
+    collidable: false
+  }] })), /solid collidable structure/);
+});
