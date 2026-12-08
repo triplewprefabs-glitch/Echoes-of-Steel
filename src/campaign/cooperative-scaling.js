@@ -44,7 +44,7 @@
       var enemyCountMultiplier = 1 + extraPlayers * 0.32;
       var encounterMultiplier = 1 + extraPlayers * 0.18;
       var phaseLengthMultiplier = 1 + extraPlayers * 0.12;
-      var reinforcementWaves = Math.min(7, Math.floor(extraPlayers * 0.9));
+      var reinforcementWaves = Math.min(7, extraPlayers);
       var baseEnemyCount = Number.isInteger(stageConfig.baseEnemyCount) && stageConfig.baseEnemyCount >= 0 ?
         stageConfig.baseEnemyCount : null;
       var plannedEnemyCount = baseEnemyCount == null ? null : Math.max(baseEnemyCount,
