@@ -4,7 +4,7 @@
   function create(options) {
     options = options || {};
     var schema = options.schema || root.MWCampaignSceneSchema;
-    var references = options.references || root.MWCampaignReferenceCatalog;
+    var references = options.references || root.MWCampaignReferenceCatalog;\n    var calibrationPackages = options.calibrationPackages || root.MWCampaignCalibrationPackage;
     if (!schema || typeof schema.validateStage !== 'function') {
       throw new TypeError('Campaign scene schema is required');
     }
@@ -55,7 +55,7 @@
       return get(copy.id);
     }
 
-    function get(id) { return stages.get(id) || null; }
+    function importPackage(input) {\n      if (!calibrationPackages || typeof calibrationPackages.validate !== 'function') {\n        throw new Error('Campaign calibration package validator is required');\n      }\n      var validated = calibrationPackages.validate(input, { schema: schema, catalog: references });\n      return stages.has(validated.stage.id) ? replace(validated.stage) : register(validated.stage);\n    }\n\n    function get(id) { return stages.get(id) || null; }
     function list() {
       return Array.from(stages.values()).sort(function (a, b) {
         return a.referenceImage - b.referenceImage;
