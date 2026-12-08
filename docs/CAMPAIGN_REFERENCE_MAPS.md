@@ -62,7 +62,7 @@ Foi adicionado `src/campaign/reference-calibration-tool.js`, acessível pelo men
 
 Cada seleção registra coordenadas e dimensões em pixels da imagem original. Ao informar largura e altura do cenário em unidades de mundo, a ferramenta converte os retângulos usando `MWCampaignReferenceLayout` e gera JSON compatível com `MWCampaignSceneSchema`, incluindo espessura 3D, posição Z da camada, material opcional, colisão e vida de estruturas destrutíveis. Há ações para remover uma região, desfazer a última, limpar seleções e copiar o JSON.
 
-A ferramenta não presume a escala de nenhuma fase: os campos de dimensões do mundo começam vazios e precisam ser definidos após medição. A imagem remota é exibida em canvas, mas não há leitura de pixels nem exportação de textura; o resultado é geometria independente.
+A ferramenta não presume a escala de nenhuma fase: os campos de dimensões do mundo começam vazios e precisam ser definidos após medição. A imagem remota é exibida em canvas, mas não há leitura de pixels nem exportação de textura; o resultado é geometria independente. A exportação completa agora gera o pacote versionado de calibração, incluindo dimensões naturais da imagem, referência VGMaps e crédito, e só permite copiar JSON após validar a fase como jogável pelo schema. O pacote pode ser validado/importado pelo registro da campanha sem alterar o slot oficial.
 
 ### Exportação da fase completa
 
