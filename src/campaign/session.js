@@ -250,8 +250,8 @@
     }
     function update(dt) {
       if (disposed) return false;
-      if (!defenseOutcome) gameplay.update(dt);
-      if (objectives && !defenseOutcome && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
+      if (defenseOutcome !== 'defeat') gameplay.update(dt);
+      if (objectives && defenseOutcome !== 'defeat' && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
       if (waveDefense) waveDefense.update(dt);
       if (shipDamageVisuals) shipDamageVisuals.update(dt);
       if (!exitReached) {
@@ -317,7 +317,7 @@
       return runtime.getDebrisState();
     }
     function setEnabled(value) {
-      if (disposed || defenseOutcome) return;
+      if (disposed || defenseOutcome === 'defeat') return;
       gameplay.setEnabled(value);
     }
     function startWaveDefense() {
@@ -358,6 +358,12 @@
           typeof root.MWCampaignMissionResultScreen.render === 'function') {
         if (missionResultView) missionResultView.dispose();
         missionResultView = root.MWCampaignMissionResultScreen.render(options.resultContainer, result, {
+          onContinue: result.outcome === 'victory' ? function () {
+            if (missionResultView) missionResultView.dispose();
+            missionResultView = null;
+            gameplay.setEnabled(true);
+            if (typeof options.onContinueMission === 'function') options.onContinueMission(stage.id, result);
+          } : null,
           onRetry: typeof options.onRetryMission === 'function' ? function () {
             if (missionResultView) missionResultView.dispose();
             missionResultView = null;
