@@ -1002,7 +1002,9 @@
                 enabled: true,
                 waveDefense: stage.referenceImage === 4 && adapters.waveDefense &&
                   typeof adapters.spawnWaveEnemy === 'function' ? adapters.waveDefense : null,
-                spawnWaveEnemy: adapters.spawnWaveEnemy
+                spawnWaveEnemy: adapters.spawnWaveEnemy,
+                despawnWaveEnemy: adapters.despawnWaveEnemy,
+                onWaveDefenseDispose: adapters.onWaveDefenseDispose
               });
               campaignActiveSetEnabled = activeSession.setEnabled;
               return {
