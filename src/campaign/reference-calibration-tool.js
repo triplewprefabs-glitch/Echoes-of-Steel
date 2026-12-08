@@ -319,6 +319,33 @@
         actors: actors
       });
     }
+    function buildPackage() {
+      if (!activeImage) throw new Error('Carregue uma referência antes de exportar');
+      if (!root.MWCampaignCalibrationPackage || typeof root.MWCampaignCalibrationPackage.validate !== 'function') {
+        throw new Error('Validador de pacote de calibração indisponível');
+      }
+      var reference = catalog.get(currentIndex);
+      var stage = buildStage();
+      return root.MWCampaignCalibrationPackage.validate({
+        format: root.MWCampaignCalibrationPackage.format,
+        version: root.MWCampaignCalibrationPackage.version,
+        source: {
+          referenceImage: currentIndex,
+          referenceId: reference.id,
+          sourcePage: reference.sourcePage,
+          imageUrl: reference.url,
+          credit: reference.credit,
+          imageWidth: activeImage.width,
+          imageHeight: activeImage.height
+        },
+        calibration: {
+          worldWidth: Number(worldWidth.value),
+          worldHeight: Number(worldHeight.value),
+          depth: 0
+        },
+        stage: stage
+      });
+    }
     function updateOutput() {
       var completeStageInputs = stageDepth && stageDepth.value.trim() && spawnX && spawnX.value.trim() &&
         spawnY.value.trim() && exitX && exitX.value.trim() && dimensionsReady();
@@ -331,7 +358,7 @@
       try {
         if (stageDepth && stageDepth.value.trim() && spawnX && spawnX.value.trim() &&
             spawnY.value.trim() && exitX.value.trim() && exitY.value.trim()) {
-          output.value = JSON.stringify(buildStage(), null, 2);
+          output.value = JSON.stringify(buildPackage(), null, 2);
         } else {
           output.value = JSON.stringify({ geometry: buildGeometry(), actors: actors }, null, 2);
         }
@@ -512,16 +539,16 @@
       });
       actions.appendChild(undo); actions.appendChild(clear); actions.appendChild(markSpawn);
       actions.appendChild(markExit); actions.appendChild(markActor); side.appendChild(actions);
-      side.appendChild(el('strong', 'JSON completo da fase'));
+      side.appendChild(el('strong', 'Pacote de calibração validado (JSON)'));
       output = styled(el('textarea'), 'width:100%;min-height:240px;box-sizing:border-box;background:#020617;color:#a7f3d0;border:1px solid #475569;border-radius:6px;padding:8px;font:11px monospace;');
       output.readOnly = true; output.value = '[]'; side.appendChild(output);
-      var copy = el('button', 'Copiar fase completa'); copy.className = 'btn btn-primary'; copy.type = 'button';
+      var copy = el('button', 'Copiar pacote de calibração'); copy.className = 'btn btn-primary'; copy.type = 'button';
       copy.addEventListener('click', function () {
         if (!dimensionsReady()) { setStatus('Informe a largura e a altura do cenário para converter pixels em mundo.', true); return; }
         try {
-          var json = JSON.stringify(buildStage(), null, 2);
+          var json = JSON.stringify(buildPackage(), null, 2);
           if (root.navigator && root.navigator.clipboard && root.navigator.clipboard.writeText) {
-            root.navigator.clipboard.writeText(json).then(function () { setStatus('Fase completa copiada: geometria, entrada e saída.'); })
+            root.navigator.clipboard.writeText(json).then(function () { setStatus('Pacote validado copiado com geometria, entrada, saída e procedência oficial.'); })
               .catch(function () { output.value = json; output.focus(); output.select(); setStatus('Selecione e copie o JSON exibido.'); });
           } else { output.value = json; output.focus(); output.select(); setStatus('Selecione e copie o JSON exibido.'); }
         } catch (error) { setStatus(error.message, true); }
