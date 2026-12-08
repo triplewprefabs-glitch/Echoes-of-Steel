@@ -38,7 +38,7 @@
       lifecycle = lifecycle || {};
       var next = createSession(stage, {
         progression: progression,
-        previousStageId: activeStageId,
+        previousStageId: Object.prototype.hasOwnProperty.call(lifecycle, 'previousStageId') ? lifecycle.previousStageId : activeStageId,
         newCampaign: lifecycle.newCampaign === true,
         restart: lifecycle.restart === true,
         retryCurrent: function () { return restartCurrent(); },
@@ -75,7 +75,7 @@
       var progress = progression.getSnapshot();
       if (!progress.started) return start();
       if (!progress.currentStageId) throw new Error('Campaign is already complete');
-      var next = createStageSession(progress.currentStageId);
+      var next = createStageSession(progress.currentStageId, { previousStageId: completedId });
       session = next;
       activeStageId = progress.currentStageId;
       if (typeof options.onStageStarted === 'function') options.onStageStarted(registry.get(activeStageId), snapshot());
@@ -95,9 +95,11 @@
       if (!session || !activeStageId) throw new Error('No campaign stage is active');
       var completedId = activeStageId;
       var old = session;
-      if (typeof old.saveForNextStage === 'function') old.saveForNextStage();
       if (typeof old.completeStage === 'function') old.completeStage();
-      else progression.completeStage(completedId);
+      else {
+        if (typeof old.saveForNextStage === 'function') old.saveForNextStage();
+        progression.completeStage(completedId);
+      }
       session = null;
       activeStageId = null;
       old.dispose();
