@@ -36,10 +36,54 @@
       stages.set(copy.id, deepFreeze(copy));
       return get(copy.id);
     }
+
     function get(id) { return stages.get(id) || null; }
-    function list() { return Array.from(stages.values()).sort(function (a, b) { return a.referenceImage - b.referenceImage; }); }
+    function list() {
+      return Array.from(stages.values()).sort(function (a, b) {
+        return a.referenceImage - b.referenceImage;
+      });
+    }
     function ids() { return list().map(function (stage) { return stage.id; }); }
     function has(id) { return stages.has(id); }
+
+    function getReadiness(id) {
+      var stage = get(id);
+      if (!stage) return null;
+      var missing = [];
+      if (!Array.isArray(stage.geometry) || stage.geometry.length === 0) {
+        missing.push('calibrated-3d-geometry');
+      } else if (!stage.geometry.some(function (item) {
+        return item && item.collidable === true && item.kind !== 'decoration';
+      })) {
+        missing.push('solid-collidable-structure');
+      }
+      var playable = missing.length === 0;
+      if (playable && typeof schema.validatePlayableStage === 'function') {
+        try {
+          schema.validatePlayableStage(stage);
+        } catch (error) {
+          missing.push('playable-stage-validation');
+          playable = false;
+        }
+      } else if (playable) {
+        playable = false;
+        missing.push('playable-stage-validator');
+      }
+      return deepFreeze({
+        stageId: stage.id,
+        referenceImage: stage.referenceImage,
+        status: playable ? 'playable' : 'blocked',
+        playable: playable,
+        missing: missing
+      });
+    }
+
+    function listPlayable() {
+      return list().filter(function (stage) {
+        var readiness = getReadiness(stage.id);
+        return readiness && readiness.playable;
+      });
+    }
 
     return Object.freeze({
       register: register,
@@ -47,6 +91,12 @@
       list: list,
       ids: ids,
       has: has,
+      getReadiness: getReadiness,
+      listPlayable: listPlayable,
+      isPlayable: function (id) {
+        var readiness = getReadiness(id);
+        return !!(readiness && readiness.playable);
+      },
       get size() { return stages.size; }
     });
   }
