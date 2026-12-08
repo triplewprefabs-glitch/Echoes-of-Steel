@@ -34,10 +34,12 @@
     var waveDefense = null;
     var shipDamageAdapter = null;
     var shipDamageVisuals = null;
+    var missionResultScreen = null;
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
     var defenseOutcome = null;
+    var missionResultView = null;
     var objectives = root.MWCampaignObjectives ? root.MWCampaignObjectives.create(stage.objectives || []) : null;
     var defenseConfig = options.waveDefense || stage.waveDefense || null;
     var checkpointStorageKey = 'metal-warriors.campaign.checkpoint.' + stage.id;
@@ -206,6 +208,7 @@
                 defenseConfig.callbacks.onVictory(event);
               }
               if (typeof options.onDefenseVictory === 'function') options.onDefenseVictory(event);
+              presentDefenseResult();
             },
             onBaseDamaged: function (event) {
               if (shipDamageAdapter) shipDamageAdapter.update(event);
@@ -217,6 +220,7 @@
               gameplay.setEnabled(false);
               if (typeof defenseConfig.callbacks?.onDefeat === 'function') defenseConfig.callbacks.onDefeat(event);
               if (typeof options.onDefenseDefeat === 'function') options.onDefenseDefeat(event);
+              presentDefenseResult();
             }
           })
         });
@@ -332,12 +336,40 @@
     }
     function getDefenseResult() {
       if (!waveDefense) return null;
+      var snapshot = waveDefense.getSnapshot();
+      var wavesCompleted = snapshot.state === 'victory' ? snapshot.totalWaves :
+        Math.max(0, snapshot.wave - (snapshot.state === 'defeat' ? 1 : 0));
       return Object.freeze({
         outcome: defenseOutcome,
-        state: waveDefense.getSnapshot().state,
-        shipHealth: shipDamageAdapter ? shipDamageAdapter.getSnapshot().health : waveDefense.getSnapshot().baseHealth,
-        maxShipHealth: shipDamageAdapter ? shipDamageAdapter.getSnapshot().maxHealth : waveDefense.getSnapshot().maxBaseHealth
+        state: snapshot.state,
+        wave: snapshot.wave,
+        wavesCompleted: wavesCompleted,
+        totalWaves: snapshot.totalWaves,
+        defeated: snapshot.defeated,
+        shipHealth: shipDamageAdapter ? shipDamageAdapter.getSnapshot().health : snapshot.baseHealth,
+        maxShipHealth: shipDamageAdapter ? shipDamageAdapter.getSnapshot().maxHealth : snapshot.maxBaseHealth
       });
+    }
+    function presentDefenseResult() {
+      var result = getDefenseResult();
+      if (!result || !result.outcome) return;
+      if (options.resultContainer && root.MWCampaignMissionResultScreen &&
+          typeof root.MWCampaignMissionResultScreen.render === 'function') {
+        if (missionResultView) missionResultView.dispose();
+        missionResultView = root.MWCampaignMissionResultScreen.render(options.resultContainer, result, {
+          onRetry: typeof options.onRetryMission === 'function' ? function () {
+            if (missionResultView) missionResultView.dispose();
+            missionResultView = null;
+            options.onRetryMission(stage.id, result);
+          } : null,
+          onReturn: typeof options.onReturnToCampaign === 'function' ? function () {
+            if (missionResultView) missionResultView.dispose();
+            missionResultView = null;
+            options.onReturnToCampaign(stage.id, result);
+          } : null
+        });
+      }
+      if (typeof options.onMissionResult === 'function') options.onMissionResult(result);
     }
     function getShipDamageSnapshot() {
       return shipDamageAdapter ? shipDamageAdapter.getSnapshot() : null;
@@ -349,6 +381,7 @@
       try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }
       try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { if (shipDamageVisuals) shipDamageVisuals.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
+      try { if (missionResultView) missionResultView.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { gameplay.dispose(); } catch (error) { cleanupError = error; }
       try { runtime.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { actorFactory.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
