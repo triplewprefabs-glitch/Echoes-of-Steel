@@ -284,6 +284,43 @@
         mesh.rotation.z += entry.rz * dt;
       }
 
+      function registerExternalFragment(fragment) {
+        fragment = fragment || {};
+        var mesh = fragment.mesh;
+        if (!mesh || !mesh.position || !mesh.rotation) throw new TypeError('external fragment requires a Babylon mesh');
+        var dimensions = fragment.size || {};
+        var width = Number(dimensions.width), height = Number(dimensions.height), depth = Number(dimensions.depth);
+        if (![width, height, depth].every(function (value) { return Number.isFinite(value) && value > 0; })) {
+          throw new TypeError('external fragment requires positive width, height and depth');
+        }
+        var velocity = fragment.velocity || {};
+        var angular = fragment.angularVelocity || {};
+        var entry = {
+          id: String(fragment.id || mesh.name || 'external-fragment'),
+          mesh: mesh,
+          vx: Number.isFinite(velocity.x) ? velocity.x : 0,
+          vy: Number.isFinite(velocity.y) ? velocity.y : 0,
+          vz: Number.isFinite(velocity.z) ? velocity.z : 0,
+          rx: Number.isFinite(angular.x) ? angular.x : 0,
+          ry: Number.isFinite(angular.y) ? angular.y : 0,
+          rz: Number.isFinite(angular.z) ? angular.z : 0,
+          age: 0,
+          lifetime: Number.isFinite(fragment.lifetime) && fragment.lifetime > 0 ? fragment.lifetime : debrisLifetime,
+          halfWidth: width / 2,
+          halfHeight: height / 2,
+          halfDepth: depth / 2,
+          restitution: Number.isFinite(fragment.restitution) ? Math.max(0, Math.min(1, fragment.restitution)) : 0.2,
+          grounded: false
+        };
+        mesh.checkCollisions = false;
+        mesh.isPickable = false;
+        mesh.metadata = Object.assign({}, mesh.metadata || {}, {
+          campaignStructureFragment: true, campaignExternalFragment: true
+        });
+        structureFragments.push(entry);
+        return entry.id;
+      }
+
       function spawnStructureDebris(sourceMesh, item) {
         var count = Math.min(8, Math.max(4, Math.ceil((item.size.width * item.size.height) / 2)));
         for (var i = 0; i < count; i += 1) {
@@ -830,6 +867,7 @@
         },
         damageDebris: damageDebris,
         pushDebris: pushDebris,
+        registerExternalFragment: registerExternalFragment,
         getDebrisState: function () { return debris.filter(function (entry) { return entry.mesh && !(typeof entry.mesh.isDisposed === 'function' && entry.mesh.isDisposed()); }).map(function (entry) { return { id: entry.id, mesh: entry.mesh, vx: entry.vx, vy: entry.vy, vz: entry.vz, halfWidth: entry.halfWidth, halfHeight: entry.halfHeight, halfDepth: entry.halfDepth, health: entry.health }; }); },
         update: function (deltaTime) {
           var dt = Number(deltaTime);
