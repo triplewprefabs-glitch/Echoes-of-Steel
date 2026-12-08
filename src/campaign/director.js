@@ -75,7 +75,7 @@
       var progress = progression.getSnapshot();
       if (!progress.started) return start();
       if (!progress.currentStageId) throw new Error('Campaign is already complete');
-      var next = createStageSession(progress.currentStageId, { previousStageId: completedId });
+      var next = createStageSession(progress.currentStageId);
       session = next;
       activeStageId = progress.currentStageId;
       if (typeof options.onStageStarted === 'function') options.onStageStarted(registry.get(activeStageId), snapshot());
@@ -115,7 +115,7 @@
         });
       }
       if (progress.currentStageId) {
-        var next = createStageSession(progress.currentStageId);
+        var next = createStageSession(progress.currentStageId, { previousStageId: completedId });
         session = next;
         activeStageId = progress.currentStageId;
         if (typeof options.onStageStarted === 'function') options.onStageStarted(registry.get(activeStageId), snapshot());
