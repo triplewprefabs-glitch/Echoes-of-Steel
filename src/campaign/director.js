@@ -27,7 +27,15 @@
         progress: progress,
         stages: registry.list().map(function (stage) {
           var status = progress.stages.find(function (item) { return item.id === stage.id; });
-          return { id: stage.id, title: stage.title, status: status ? status.status : 'unconfigured' };
+          var readiness = typeof registry.getReadiness === 'function' ? registry.getReadiness(stage.id) : null;
+          return {
+            id: stage.id,
+            title: stage.title,
+            status: status ? status.status : 'unconfigured',
+            playable: readiness ? readiness.playable : null,
+            readinessStatus: readiness ? readiness.status : 'unknown',
+            missing: readiness ? readiness.missing.slice() : []
+          };
         })
       });
     }
