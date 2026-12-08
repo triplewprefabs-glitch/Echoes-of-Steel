@@ -849,8 +849,13 @@
         get: campaignStageRegistry.get,
         ids: campaignStageRegistry.ids,
         has: campaignStageRegistry.has,
+        importPackage: campaignStageRegistry.importPackage,
         get size() { return campaignStageRegistry.size; }
       });
+      window.MWImportCampaignCalibrationPackage = function (packageData) {
+        if (campaignDirector) throw new Error('Exit or reset the campaign director before importing calibrated maps');
+        return campaignStageRegistry.importPackage(packageData);
+      };
       window.MWRegisterCampaignStage = function (stage) {
         if (campaignDirector) throw new Error('Exit or reset the campaign director before registering more maps');
         return campaignStageRegistry.register(stage);
@@ -1157,7 +1162,8 @@
         if (!window.mwCampaignCalibrationTool) {
           window.mwCampaignCalibrationTool = window.MWCampaignCalibrationTool.create({
             catalog: window.MWCampaignReferenceCatalog,
-            layout: window.MWCampaignReferenceLayout
+            layout: window.MWCampaignReferenceLayout,
+            onImportPackage: window.MWImportCampaignCalibrationPackage
           });
         }
         return window.mwCampaignCalibrationTool.open();
