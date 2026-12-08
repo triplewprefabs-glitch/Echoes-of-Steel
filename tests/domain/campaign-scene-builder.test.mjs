@@ -236,13 +236,13 @@ test("physical wreckage settles on and rides moving campaign elevators", async (
     width: 0.3, height: 0.2, depth: 0.25
   }, {});
   wreckage.position.x = lift.position.x;
-  wreckage.position.y = lift.position.y + 0.2 + 0.1 + 0.05;
+  wreckage.position.y = lift.position.y + 0.2 + 0.1 + 0.04;
   wreckage.position.z = lift.position.z;
   wreckage.rotation = { x: 0, y: 0, z: 0 };
   built.registerExternalFragment({
     id: "lift-wreckage-test", mesh: wreckage,
     size: { width: 0.3, height: 0.2, depth: 0.25 },
-    velocity: { x: 0, y: -1, z: 0 },
+    velocity: { x: 0, y: 0.6, z: 0 },
     angularVelocity: { x: 0, y: 0, z: 0 }, lifetime: 5
   });
   built.update(0.1);
