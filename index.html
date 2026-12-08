@@ -894,6 +894,20 @@
                 stage: stage,
                 originalMech: originalMech,
                 progression: context.progression,
+                resultContainer: document.body,
+                onRetryMission: function () {
+                  if (context && typeof context.retryCurrent === 'function') context.retryCurrent();
+                },
+                onReturnToCampaign: function (stageId, result) {
+                  if (context && typeof context.returnToCampaignMenu === 'function') {
+                    context.returnToCampaignMenu(result);
+                  } else {
+                    window.MWExitCampaign();
+                  }
+                },
+                onContinueMission: function () {
+                  toast('Defesa concluída · alcance a saída para continuar a campanha.');
+                },
                 resolveMechStats: adapters.resolveMechStats,
                 resolveWeaponProfile: adapters.resolveWeaponProfile,
                 resolveMechLoadout: adapters.resolveMechLoadout || function (mechDefinitionId, descriptor) { return window.MWCampaignActorCatalogInstance.resolveMech(mechDefinitionId, descriptor).loadout; },
