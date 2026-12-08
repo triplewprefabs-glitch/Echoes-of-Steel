@@ -59,6 +59,30 @@ test("campaign runtime loads isolated stage and routes solid projectile hits to 
   assert.equal(runtime.active, false);
 });
 
+test("loaded campaign stage exposes shared physics registration for external fragments", async () => {
+  const Runtime = await loadRuntime();
+  const BABYLON = fakeBabylon();
+  const runtime = Runtime.create({ BABYLON, scene: {} });
+  const loaded = runtime.load(makeStage());
+  assert.equal(typeof loaded.registerExternalFragment, "function");
+  const fragment = BABYLON.MeshBuilder.CreateBox("ship-fragment", {
+    width: 0.3, height: 0.2, depth: 0.25
+  }, {});
+  fragment.position = { x: 2, y: 3, z: 0 };
+  fragment.rotation = { x: 0, y: 0, z: 0 };
+  loaded.registerExternalFragment({
+    id: "ship-fragment", mesh: fragment,
+    size: { width: 0.3, height: 0.2, depth: 0.25 },
+    velocity: { x: 0, y: 1, z: 0 }, lifetime: 4
+  });
+  assert.equal(fragment.metadata.campaignExternalFragment, true);
+  assert.equal(runtime.getDebrisState().length, 0);
+  runtime.update(0.1);
+  assert.ok(fragment.position.y > 3);
+  runtime.dispose();
+  assert.equal(fragment.disposed, true);
+});
+
 test("campaign runtime exposes area damage and safely ignores calls without an active stage", async () => {
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
