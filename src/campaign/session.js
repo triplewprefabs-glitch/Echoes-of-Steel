@@ -35,6 +35,7 @@
     var shipDamageAdapter = null;
     var shipDamageVisuals = null;
     var missionResultScreen = null;
+    var spawnedWaveEnemyIds = [];
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
@@ -191,12 +192,14 @@
             if (!targetSector) throw new Error('Unknown wave defense target sector: ' + meta.targetSector);
             var spawnPosition = resolveDefenseAnchor(spawnPoint.anchorId, spawnPoint.offset);
             var targetPosition = resolveDefenseAnchor(targetSector.targetId, targetSector.offset);
-            return options.spawnWaveEnemy(type, Object.assign({}, meta, {
+            var enemyId = options.spawnWaveEnemy(type, Object.assign({}, meta, {
               spawnPosition: spawnPosition,
               targetPosition: targetPosition,
               spawnAnchorId: spawnPoint.anchorId,
               targetAnchorId: targetSector.targetId
             }));
+            if (enemyId != null) spawnedWaveEnemyIds.push(enemyId);
+            return enemyId;
           },
           callbacks: Object.assign({}, defenseConfig.callbacks || {}, {
             onVictory: function (event) {
@@ -324,13 +327,21 @@
       if (disposed || !waveDefense || defenseOutcome) return false;
       return waveDefense.start();
     }
+    function forgetWaveEnemy(id) {
+      var index = spawnedWaveEnemyIds.indexOf(id);
+      if (index >= 0) spawnedWaveEnemyIds.splice(index, 1);
+    }
     function reportWaveEnemyDefeated(id) {
       if (disposed || !waveDefense) return false;
-      return waveDefense.reportEnemyDefeated(id);
+      var handled = waveDefense.reportEnemyDefeated(id);
+      if (handled) forgetWaveEnemy(id);
+      return handled;
     }
     function waveEnemyReachedBase(id, damage) {
       if (disposed || !waveDefense) return { handled: false };
-      return waveDefense.enemyReachedBase(id, damage);
+      var result = waveDefense.enemyReachedBase(id, damage);
+      if (result.handled) forgetWaveEnemy(id);
+      return result;
     }
     function getWaveDefenseSnapshot() {
       return waveDefense ? waveDefense.getSnapshot() : null;
@@ -386,6 +397,16 @@
       disposed = true;
       var cleanupError = null;
       try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }
+      try {
+        var remainingWaveEnemies = spawnedWaveEnemyIds.slice();
+        spawnedWaveEnemyIds.length = 0;
+        if (typeof options.despawnWaveEnemy === 'function') {
+          remainingWaveEnemies.forEach(function (id) { options.despawnWaveEnemy(id); });
+        }
+        if (typeof options.onWaveDefenseDispose === 'function') {
+          options.onWaveDefenseDispose(remainingWaveEnemies);
+        }
+      } catch (error) { if (!cleanupError) cleanupError = error; }
       try { if (shipDamageAdapter) shipDamageAdapter.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { if (shipDamageVisuals) shipDamageVisuals.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try { if (missionResultView) missionResultView.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
