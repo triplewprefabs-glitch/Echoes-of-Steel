@@ -141,14 +141,29 @@ test("campaign runtime cleans partial actor creation and requires actor factory"
   assert.equal(runtime.active, false);
 });
 
-test("campaign runtime disposes previous stage before loading next", async () => {
+test("campaign runtime disposes previous stage geometry and actors before loading next", async () => {
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
-  const runtime = Runtime.create({ BABYLON, scene: {} });
-  runtime.load(makeStage());
+  const previousActors = [];
+  const runtime = Runtime.create({
+    BABYLON, scene: {},
+    actorFactory(descriptor) {
+      const actor = { id: descriptor.id, disposed: false, dispose() { this.disposed = true; } };
+      previousActors.push(actor);
+      return actor;
+    }
+  });
+  const first = runtime.load(makeStage([
+    { id: "enemy-old", kind: "enemy", position: { x: 10, y: 1, z: 0 }, enemyDefinitionId: "grunt" }
+  ]));
   const previous = BABYLON.created.slice();
-  runtime.load({ ...makeStage(), id: "campaign-02" });
+  assert.equal(first.generation, 1);
+  assert.equal(previousActors.length, 1);
+  const second = runtime.load({ ...makeStage(), id: "campaign-02" });
   assert.equal(previous.every(mesh => mesh.disposed), true);
+  assert.equal(previousActors[0].disposed, true);
+  assert.equal(second.generation, 2);
   assert.equal(runtime.stageId, "campaign-02");
+  assert.equal(runtime.actors.length, 0);
   runtime.dispose();
 });
