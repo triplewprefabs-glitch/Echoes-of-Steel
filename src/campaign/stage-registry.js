@@ -159,6 +159,8 @@
       });
     }
 
+    if (options.restoreStored !== false) restoreStoredPackages();
+
     return Object.freeze({
       register: register,
       replace: replace,
