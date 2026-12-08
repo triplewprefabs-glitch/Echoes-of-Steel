@@ -98,3 +98,38 @@ test("campaign stage registry only lists stages with validated solid geometry as
   assert.equal(readiness.missing.length, 0);
   assert.equal(Object.isFrozen(readiness), true);
 });
+
+
+test("campaign stage registry replaces a blocked placeholder with calibrated data in the same slot", async () => {
+  const { registry: api, schema, references } = await loadRegistry();
+  const registry = api.create({ schema, references });
+  const placeholder = stageFor(references.get(1));
+  registry.register(placeholder);
+  assert.equal(registry.isPlayable(placeholder.id), false);
+  const calibrated = stageFor(references.get(1), {
+    geometry: [{
+      id: "calibrated-main-deck",
+      kind: "platform",
+      position: { x: 50, y: 0, z: 0 },
+      size: { width: 100, height: 1, depth: 8 },
+      collidable: true
+    }]
+  });
+  const replaced = registry.replace(calibrated);
+  assert.equal(replaced.id, placeholder.id);
+  assert.equal(replaced.referenceImage, placeholder.referenceImage);
+  assert.equal(registry.size, 1);
+  assert.equal(registry.isPlayable(placeholder.id), true);
+  assert.equal(registry.getReadiness(placeholder.id).status, "playable");
+});
+
+test("campaign stage registry rejects replacement that changes official reference identity", async () => {
+  const { registry: api, schema, references } = await loadRegistry();
+  const registry = api.create({ schema, references });
+  registry.register(stageFor(references.get(1)));
+  assert.throws(
+    () => registry.replace(stageFor(references.get(2), { id: "campaign-stage-01" })),
+    /preserve its official reference slot/
+  );
+  assert.equal(registry.get("campaign-stage-01").referenceImage, 1);
+});
