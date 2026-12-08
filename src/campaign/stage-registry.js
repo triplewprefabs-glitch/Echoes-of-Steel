@@ -8,8 +8,8 @@
     if (!schema || typeof schema.validateStage !== 'function') {
       throw new TypeError('Campaign scene schema is required');
     }
-    if (!references || typeof references.get !== 'function' || references.count !== 12) {
-      throw new TypeError('The 12-map official campaign reference catalog is required');
+    if (references && (typeof references.get !== 'function' || references.count !== 12)) {
+      throw new TypeError('The 12-map official campaign reference catalog is invalid');
     }
     var stages = new Map();
 
@@ -21,9 +21,11 @@
 
     function register(stage) {
       schema.validateStage(stage);
-      var reference = references.get(stage.referenceImage);
-      if (stage.title !== reference.title) {
-        throw new Error('Campaign stage title must match official reference ' + stage.referenceImage + ': ' + reference.title);
+      if (references) {
+        var reference = references.get(stage.referenceImage);
+        if (stage.title !== reference.title) {
+          throw new Error('Campaign stage title must match official reference ' + stage.referenceImage + ': ' + reference.title);
+        }
       }
       if (stages.size >= 12) throw new RangeError('Campaign supports exactly 12 reference-image slots');
       if (stages.has(stage.id)) throw new Error('Campaign stage already registered: ' + stage.id);
