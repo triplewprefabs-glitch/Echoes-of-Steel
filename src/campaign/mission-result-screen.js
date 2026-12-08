@@ -65,7 +65,8 @@
       });
       buttons.appendChild(button);
     }
-    addAction('Tentar novamente', actions.onRetry, true);
+    if (result.outcome === 'victory') addAction('Continuar', actions.onContinue, true);
+    addAction('Tentar novamente', actions.onRetry, result.outcome !== 'victory');
     addAction('Voltar à campanha', actions.onReturn, false);
     panel.appendChild(buttons);
     container.appendChild(panel);
