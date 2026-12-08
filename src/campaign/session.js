@@ -114,9 +114,16 @@
           if (typeof options.onEnemyDestroyed === 'function') options.onEnemyDestroyed(event);
         },
         onPickup: function (event) {
-          if (!event || typeof event.rewardId !== 'string' || !event.rewardId.trim()) return;
+          if (!event || typeof event.rewardId !== 'string' || !event.rewardId.trim() ||
+              typeof event.actorId !== 'string' || !event.actorId.trim()) return;
+          var playerId = typeof event.playerId === 'string' && event.playerId.trim() ?
+            event.playerId : 'local-player';
+          var claim = cooperative ? cooperative.claimPickup(stage.id, event.actorId, playerId, event.rewardId) :
+            { claimed: true, alreadyClaimed: false };
+          if (!claim.claimed) return;
           if (typeof options.onPickup === 'function') options.onPickup({
-            stageId: stage.id, actorId: event.actorId, rewardId: event.rewardId
+            stageId: stage.id, actorId: event.actorId, rewardId: event.rewardId,
+            playerId: playerId, shared: !!cooperative
           });
         },
         onRescue: function (event) {
@@ -190,6 +197,7 @@
         waveDefense = root.MWCampaignWaveDefense.create({
           baseHealth: defenseConfig.baseHealth,
           waves: defenseConfig.waves,
+          scaling: cooperativeScaling,
           spawnEnemy: function (type, meta) {
             if (!defenseConfig.spawnPoints || !defenseConfig.sectors) {
               var directEnemyId = options.spawnWaveEnemy(type, meta);
@@ -445,6 +453,9 @@
         cooperativeScaling = cooperative.getScaling({
           baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
         });
+        if (waveDefense && typeof waveDefense.setScaling === 'function') {
+          waveDefense.setScaling(cooperativeScaling);
+        }
         return cooperative.getSnapshot();
       },
       claimSharedPickup: function (pickupId, playerId, rewardId) {
