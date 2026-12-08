@@ -24,6 +24,12 @@
     if (!storage) {
       try { storage = root.localStorage || null; } catch (_) { storage = null; }
     }
+    var cooperative = root.MWCampaignCoop ? root.MWCampaignCoop.create({
+      playerIds: options.cooperativePlayerIds || ['local-player']
+    }) : null;
+    var cooperativeScaling = cooperative ? cooperative.getScaling({
+      baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
+    }) : null;
     var mechState = options.mechState || root.MWCampaignMechState.create({
       storage: storage,
       originalMech: options.originalMech
@@ -241,6 +247,7 @@
       try { if (gameplay && typeof gameplay.dispose === 'function') gameplay.dispose(); } catch (_) {}
       try { if (runtime && typeof runtime.dispose === 'function') runtime.dispose(); } catch (_) {}
       try { if (actorFactory && typeof actorFactory.dispose === 'function') actorFactory.dispose(); } catch (_) {}
+      try { if (cooperative) cooperative.dispose(); } catch (_) {}
       throw error;
     }
 
@@ -429,6 +436,23 @@
       isExitReached: isExitReached,
       reportObjectiveProgress: reportObjectiveProgress,
       getObjectiveSnapshot: getObjectiveSnapshot,
+      getCooperativeSnapshot: function () { return cooperative ? cooperative.getSnapshot() : null; },
+      getCooperativeScaling: function () { return cooperativeScaling; },
+      setCooperativePlayers: function (players) {
+        if (!cooperative || disposed) throw new Error('Cooperative campaign is unavailable');
+        cooperativeScaling = cooperative.getScaling({
+          baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
+        });
+        cooperative.setPlayers(players);
+        cooperativeScaling = cooperative.getScaling({
+          baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
+        });
+        return cooperative.getSnapshot();
+      },
+      claimSharedPickup: function (pickupId, playerId, rewardId) {
+        if (!cooperative || disposed) throw new Error('Cooperative campaign is unavailable');
+        return cooperative.claimPickup(stage.id, pickupId, playerId, rewardId);
+      },
       getCheckpointSnapshot: getCheckpointSnapshot,
       clearCheckpoint: clearCheckpoint,
       respawnAtCheckpoint: respawnAtCheckpoint,
