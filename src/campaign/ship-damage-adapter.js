@@ -65,6 +65,7 @@
     options = options || {};
     var B = options.BABYLON;
     var scene = options.scene;
+    var registerFragment = typeof options.registerFragment === 'function' ? options.registerFragment : null;
     var meshes = Array.isArray(options.meshes) ? options.meshes.filter(Boolean) : [];
     if (!B || !B.MeshBuilder || !scene) throw new TypeError('Babylon MeshBuilder and scene are required');
     var overlays = [];
@@ -216,10 +217,28 @@
           plate.position.y += mesh.position && Number(mesh.position.y) || 0;
           plate.position.z += mesh.position && Number(mesh.position.z) || 0;
         }
-        detachedWreckage.push({
-          mesh: plate, vx: (i - 1) * 1.8, vy: 2.2 + i * 0.45, vz: -0.5 + i * 0.5,
-          rx: (i % 2 ? -1 : 1) * 2.6, ry: (i - 1) * 1.8, rz: (i % 2 ? 1 : -1) * 3.2,
-          age: 0, lifetime: 5.5
+        var fragmentSize = {
+          width: Math.max(0.18, size.x * 0.3),
+          height: Math.max(0.12, size.y * 0.13),
+          depth: Math.max(0.08, size.z * 0.12)
+        };
+        var fragmentVelocity = { x: (i - 1) * 1.8, y: 2.2 + i * 0.45, z: -0.5 + i * 0.5 };
+        var fragmentAngular = {
+          x: (i % 2 ? -1 : 1) * 2.6, y: (i - 1) * 1.8, z: (i % 2 ? 1 : -1) * 3.2
+        };
+        var registered = false;
+        if (registerFragment) {
+          try {
+            registerFragment({
+              id: 'ship-wreckage-' + index + '-' + i, mesh: plate, size: fragmentSize,
+              velocity: fragmentVelocity, angularVelocity: fragmentAngular, lifetime: 5.5, restitution: 0.2
+            });
+            registered = true;
+          } catch (_) {}
+        }
+        if (!registered) detachedWreckage.push({
+          mesh: plate, vx: fragmentVelocity.x, vy: fragmentVelocity.y, vz: fragmentVelocity.z,
+          rx: fragmentAngular.x, ry: fragmentAngular.y, rz: fragmentAngular.z, age: 0, lifetime: 5.5
         });
       }
       if (B.MeshBuilder.CreateSphere) {
