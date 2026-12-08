@@ -14,7 +14,8 @@ async function load(){
 function stage(id, referenceImage){
   return {version:1,id,title:"Fase "+referenceImage,mode:"side-2.5d",referenceImage,
     bounds:{width:20,height:8,depth:6},spawn:{x:0,y:1,z:0},exit:{x:18,y:1,z:0},
-    geometry:[],actors:[]};
+    geometry:[{id:"calibrated-floor",kind:"platform",position:{x:10,y:0,z:0},
+      size:{width:20,height:1,depth:6},collidable:true}],actors:[]};
 }
 function memoryStorage(){
   const values=new Map();
@@ -46,9 +47,9 @@ test("director starts current unlocked map, advances sequentially and saves on e
       dispose(){calls.push("dispose:"+map.id);}};
   }});
   assert.equal(director.getSnapshot().stages[0].status,"available");
-  assert.equal(director.getSnapshot().stages[0].playable,false);
-  assert.equal(director.getSnapshot().stages[0].readinessStatus,"blocked");
-  assert.deepEqual(director.getSnapshot().stages[0].missing,["calibrated-3d-geometry"]);
+  assert.equal(director.getSnapshot().stages[0].playable,true);
+  assert.equal(director.getSnapshot().stages[0].readinessStatus,"playable");
+  assert.deepEqual(Array.from(director.getSnapshot().stages[0].missing),[]);
   assert.equal(director.start().activeStageId,"campaign-01");
   director.update(.016);
   assert.equal(director.completeCurrent().activeStageId,"campaign-02");
@@ -195,5 +196,46 @@ test("director saves mech once and passes the completed stage into the next sess
     { stageId: "campaign-02", previousStageId: "campaign-01" }
   ]);
   assert.deepEqual(calls, ["save:campaign-01"]);
+  director.dispose();
+});
+
+
+test("director refuses to start an uncalibrated stage without marking campaign started", async () => {
+  const ctx = await load(), registry = ctx.MWCampaignStageRegistry.create();
+  registry.register(stage("campaign-01", 1, { geometry: [] }));
+  const progression = ctx.MWCampaignProgression.create({ stageIds: registry.ids(), storage: memoryStorage() });
+  const blocked = [];
+  const director = ctx.MWCampaignDirector.create({
+    registry, progression,
+    createSession() { throw new Error("blocked stage must not create a session"); },
+    onStageBlocked(map, readiness) { blocked.push({ id: map.id, missing: Array.from(readiness.missing) }); }
+  });
+  assert.throws(() => director.start(), /blocked until calibrated: calibrated-3d-geometry/);
+  assert.equal(progression.getSnapshot().started, false);
+  assert.equal(director.getSnapshot().active, false);
+  assert.deepEqual(blocked, [{ id: "campaign-01", missing: ["calibrated-3d-geometry"] }]);
+});
+
+test("director stops before creating the next session when the next stage is uncalibrated", async () => {
+  const ctx = await load(), registry = ctx.MWCampaignStageRegistry.create();
+  registry.register(stage("campaign-01", 1));
+  registry.register(stage("campaign-02", 2, { geometry: [] }));
+  const progression = ctx.MWCampaignProgression.create({ stageIds: registry.ids(), storage: memoryStorage() });
+  const created = [], blocked = [];
+  const director = ctx.MWCampaignDirector.create({
+    registry, progression,
+    createSession(map) {
+      created.push(map.id);
+      return { update() {}, dispose() {}, saveForNextStage() {}, completeStage() { progression.completeStage(map.id); } };
+    },
+    onStageBlocked(map, readiness) { blocked.push({ id: map.id, status: readiness.status }); }
+  });
+  director.start();
+  const snapshot = director.completeCurrent();
+  assert.deepEqual(created, ["campaign-01"]);
+  assert.equal(snapshot.active, false);
+  assert.equal(snapshot.progress.currentStageId, "campaign-02");
+  assert.deepEqual(blocked, [{ id: "campaign-02", status: "blocked" }]);
+  assert.throws(() => director.continueCampaign(), /blocked until calibrated/);
   director.dispose();
 });
