@@ -55,33 +55,6 @@
         id: current.id, ratio: current.ratio, health: current.health,
         maxHealth: current.maxHealth, effects: current.effects.slice()
       });
-      detachedWreckage.slice().forEach(function (entry) {
-        entry.age += dt;
-        entry.vy -= 9.8 * dt;
-        entry.mesh.position.x += entry.vx * dt;
-        entry.mesh.position.y += entry.vy * dt;
-        entry.mesh.position.z += entry.vz * dt;
-        entry.mesh.rotation.x += entry.rx * dt;
-        entry.mesh.rotation.y += entry.ry * dt;
-        entry.mesh.rotation.z += entry.rz * dt;
-        var fade = Math.max(0, 1 - entry.age / entry.lifetime);
-        entry.mesh.visibility = fade;
-        if (entry.age >= entry.lifetime) {
-          if (typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
-          detachedWreckage.splice(detachedWreckage.indexOf(entry), 1);
-        }
-      });
-      destructionBursts.slice().forEach(function (entry) {
-        entry.age += dt;
-        var progress = Math.min(1, entry.age / entry.lifetime);
-        var scale = 0.35 + progress * 3.2;
-        entry.mesh.scaling.x = entry.mesh.scaling.y = entry.mesh.scaling.z = scale;
-        entry.mesh.visibility = 1 - progress;
-        if (entry.age >= entry.lifetime) {
-          if (typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
-          destructionBursts.splice(destructionBursts.indexOf(entry), 1);
-        }
-      });
     }
 
     function dispose() { disposed = true; }
@@ -305,6 +278,32 @@
         } else {
           var swell = 1 + Math.sin(t * 1.4) * 0.12;
           entry.mesh.scaling.x = (entry.mesh.scaling.x || 0.25) * (swell > 0 ? 1 : 1);
+        }
+      });
+      detachedWreckage.slice().forEach(function (entry) {
+        entry.age += dt;
+        entry.vy -= 9.8 * dt;
+        entry.mesh.position.x += entry.vx * dt;
+        entry.mesh.position.y += entry.vy * dt;
+        entry.mesh.position.z += entry.vz * dt;
+        entry.mesh.rotation.x += entry.rx * dt;
+        entry.mesh.rotation.y += entry.ry * dt;
+        entry.mesh.rotation.z += entry.rz * dt;
+        entry.mesh.visibility = Math.max(0, 1 - entry.age / entry.lifetime);
+        if (entry.age >= entry.lifetime) {
+          if (typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
+          detachedWreckage.splice(detachedWreckage.indexOf(entry), 1);
+        }
+      });
+      destructionBursts.slice().forEach(function (entry) {
+        entry.age += dt;
+        var progress = Math.min(1, entry.age / entry.lifetime);
+        var scale = 0.35 + progress * 3.2;
+        entry.mesh.scaling.x = entry.mesh.scaling.y = entry.mesh.scaling.z = scale;
+        entry.mesh.visibility = 1 - progress;
+        if (entry.age >= entry.lifetime) {
+          if (typeof entry.mesh.dispose === 'function') entry.mesh.dispose();
+          destructionBursts.splice(destructionBursts.indexOf(entry), 1);
         }
       });
     }
