@@ -125,3 +125,41 @@ test("director restarts the active stage without resetting campaign progression 
   assert.deepEqual(calls,["clear:1","dispose:1"]);
   director.dispose();
 });
+
+
+test("director wires result actions to retry the active stage or return to the campaign menu", async () => {
+  const ctx = await load(), registry = ctx.MWCampaignStageRegistry.create();
+  registry.register(stage("campaign-01", 1));
+  const progression = ctx.MWCampaignProgression.create({ stageIds: registry.ids(), storage: memoryStorage() });
+  const calls = [];
+  let sessionNumber = 0;
+  const director = ctx.MWCampaignDirector.create({
+    registry, progression,
+    createSession(map, lifecycle) {
+      const id = ++sessionNumber;
+      calls.push("create:" + id + ":" + map.id);
+      return {
+        update() {},
+        dispose() { calls.push("dispose:" + id); },
+        clearCheckpoint() { calls.push("clear:" + id); },
+        retry: lifecycle.retryCurrent,
+        returnToMenu: lifecycle.returnToCampaignMenu
+      };
+    },
+    onReturnToCampaignMenu(map, snapshot, result) {
+      calls.push("menu:" + map.id + ":" + result.outcome + ":" + snapshot.active);
+    }
+  });
+  director.start();
+  const progressBefore = director.getSnapshot().progress;
+  director.session.retry();
+  assert.equal(director.activeStageId, "campaign-01");
+  assert.equal(sessionNumber, 2);
+  assert.deepEqual(director.getSnapshot().progress.completed, progressBefore.completed);
+  assert.ok(calls.includes("clear:1"));
+  assert.ok(calls.includes("dispose:1"));
+  director.session.returnToMenu({ outcome: "defeat" });
+  assert.equal(director.getSnapshot().active, false);
+  assert.ok(calls.includes("menu:campaign-01:defeat:false"));
+  director.dispose();
+});
