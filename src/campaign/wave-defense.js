@@ -5,35 +5,46 @@
     options = options || {};
     var baseWaves = Array.isArray(options.waves) ? options.waves : [];
     if (!baseWaves.length) throw new TypeError('wave defense requires at least one wave');
-    var scaling = options.scaling || {};
-    var enemyMultiplier = Number.isFinite(scaling.enemyCountMultiplier) ?
-      Math.max(1, scaling.enemyCountMultiplier) : 1;
-    var reinforcementWaves = Number.isInteger(scaling.reinforcementWaves) ?
-      Math.max(0, Math.min(7, scaling.reinforcementWaves)) : 0;
+    var enemyMultiplier = 1;
+    var reinforcementWaves = 0;
     function scaleWave(source, factor) {
       var copy = Object.assign({}, source);
       if (Array.isArray(source.units) && source.units.length) {
         copy.units = source.units.map(function (unit) {
-          return Object.assign({}, unit, {
-            count: Math.max(0, Math.ceil((Number(unit.count) || 0) * factor))
-          });
+          return Object.assign({}, unit, { count: Math.max(0, Math.ceil((Number(unit.count) || 0) * factor)) });
         });
       } else {
         copy.count = Math.max(0, Math.ceil((Number(source.count) || 0) * factor));
       }
       return copy;
     }
-    var waves = baseWaves.map(function (wave) { return scaleWave(wave, enemyMultiplier); });
-    if (reinforcementWaves > 0) {
-      var reinforcementTemplate = baseWaves[baseWaves.length - 1];
-      for (var reinforcementIndex = 0; reinforcementIndex < reinforcementWaves; reinforcementIndex++) {
-        var reinforcement = scaleWave(reinforcementTemplate, enemyMultiplier * 0.5);
-        reinforcement.intermission = Number.isFinite(reinforcementTemplate.intermission) ?
-          reinforcementTemplate.intermission : 2;
-        reinforcement.isCooperativeReinforcement = true;
-        waves.push(reinforcement);
+    var waves = [];
+    function configureScaling(value) {
+      value = value || {};
+      enemyMultiplier = Number.isFinite(value.enemyCountMultiplier) ? Math.max(1, value.enemyCountMultiplier) : 1;
+      reinforcementWaves = Number.isInteger(value.reinforcementWaves) ?
+        Math.max(0, Math.min(7, value.reinforcementWaves)) : 0;
+      waves = baseWaves.map(function (wave) { return scaleWave(wave, enemyMultiplier); });
+      if (reinforcementWaves > 0) {
+        var template = baseWaves[baseWaves.length - 1];
+        for (var i = 0; i < reinforcementWaves; i++) {
+          var extra = scaleWave(template, enemyMultiplier * 0.5);
+          extra.intermission = Number.isFinite(template.intermission) ? template.intermission : 2;
+          extra.isCooperativeReinforcement = true;
+          waves.push(extra);
+        }
       }
+      return getScaling();
     }
+    function getScaling() {
+      return Object.freeze({
+        enemyCountMultiplier: enemyMultiplier,
+        reinforcementWaves: reinforcementWaves,
+        totalWaves: waves.length,
+        baseWaves: baseWaves.length
+      });
+    }
+    configureScaling(options.scaling);
     var baseHealth = Number(options.baseHealth);
     if (!Number.isFinite(baseHealth) || baseHealth <= 0) throw new TypeError('baseHealth must be positive');
     var spawnEnemy = options.spawnEnemy;
@@ -214,12 +225,12 @@
       enemyReachedBase: enemyReachedBase, dispose: dispose,
       getSnapshot: snapshot,
       getEnemyTypes: function () { return ENEMY_TYPES; },
-      getScaling: function () { return Object.freeze({
-        enemyCountMultiplier: enemyMultiplier,
-        reinforcementWaves: reinforcementWaves,
-        totalWaves: waves.length,
-        baseWaves: baseWaves.length
-      }); },
+      getScaling: getScaling,
+      setScaling: function (value) {
+        if (disposed || state !== 'ready') return false;
+        configureScaling(value);
+        return true;
+      },
       getEnemyProfiles: function () { return ENEMY_PROFILES; }
     });
   }
