@@ -449,6 +449,9 @@
       getCooperativeScaling: function () { return cooperativeScaling; },
       setCooperativePlayers: function (players) {
         if (!cooperative || disposed) throw new Error('Cooperative campaign is unavailable');
+        if (waveDefense && waveDefense.getSnapshot().state !== 'ready') {
+          throw new Error('Cooperative roster must be finalized before defense waves start');
+        }
         cooperative.setPlayers(players);
         cooperativeScaling = cooperative.getScaling({
           baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
