@@ -40,9 +40,9 @@ test("director starts current unlocked map, advances sequentially and saves on e
   const progression=ctx.MWCampaignProgression.create({stageIds:registry.ids(),storage});
   const calls=[];
   const director=ctx.MWCampaignDirector.create({registry,progression,createSession(map,context){
-    calls.push("create:"+map.id+":"+context.newCampaign);
+    calls.push("create:"+map.id+":"+context.newCampaign+":"+String(context.previousStageId));
     return {update(dt){calls.push("update:"+dt);},saveForNextStage(){calls.push("save:"+map.id);},
-      completeStage(){progression.completeStage(map.id);calls.push("complete:"+map.id);},
+      completeStage(){calls.push("save:"+map.id);progression.completeStage(map.id);calls.push("complete:"+map.id);},
       dispose(){calls.push("dispose:"+map.id);}};
   }});
   assert.equal(director.getSnapshot().stages[0].status,"available");
@@ -53,7 +53,7 @@ test("director starts current unlocked map, advances sequentially and saves on e
   director.exit();
   assert.equal(director.getSnapshot().active,false);
   assert.equal(director.getSnapshot().progress.currentStageId,"campaign-02");
-  assert.deepEqual(calls,["create:campaign-01:true","update:0.016","save:campaign-01","complete:campaign-01","dispose:campaign-01","create:campaign-02:false","save:campaign-02","dispose:campaign-02"]);
+  assert.deepEqual(calls,["create:campaign-01:true:null","update:0.016","save:campaign-01","complete:campaign-01","dispose:campaign-01","create:campaign-02:false:campaign-01","save:campaign-02","dispose:campaign-02"]);
 });
 test("director can retry stage creation after a missing map is registered",async()=>{
   const ctx=await load(),registry=ctx.MWCampaignStageRegistry.create();
@@ -161,5 +161,36 @@ test("director wires result actions to retry the active stage or return to the c
   director.session.returnToMenu({ outcome: "defeat" });
   assert.equal(director.getSnapshot().active, false);
   assert.ok(calls.includes("menu:campaign-01:defeat:false"));
+  director.dispose();
+});
+
+
+test("director saves mech once and passes the completed stage into the next session", async () => {
+  const ctx = await load(), registry = ctx.MWCampaignStageRegistry.create();
+  registry.register(stage("campaign-01", 1)); registry.register(stage("campaign-02", 2));
+  const progression = ctx.MWCampaignProgression.create({ stageIds: registry.ids(), storage: memoryStorage() });
+  const contexts = [], calls = [];
+  const director = ctx.MWCampaignDirector.create({
+    registry, progression,
+    createSession(map, lifecycle) {
+      contexts.push({ stageId: map.id, previousStageId: lifecycle.previousStageId });
+      return {
+        update() {},
+        dispose() {},
+        saveForNextStage() { calls.push("save:" + map.id); },
+        completeStage() {
+          this.saveForNextStage();
+          progression.completeStage(map.id);
+        }
+      };
+    }
+  });
+  director.start();
+  director.completeCurrent();
+  assert.deepEqual(contexts, [
+    { stageId: "campaign-01", previousStageId: null },
+    { stageId: "campaign-02", previousStageId: "campaign-01" }
+  ]);
+  assert.deepEqual(calls, ["save:campaign-01"]);
   director.dispose();
 });
