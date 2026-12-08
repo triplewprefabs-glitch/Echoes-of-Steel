@@ -9,6 +9,7 @@
     }
     var pilot = options.pilot || null;
     var active = null;
+    var parkedRig = null;
     var mode = 'pilot';
     var actors = options.actors || Object.create(null);
     var adapters = options.adapters || {};
@@ -44,6 +45,8 @@
         });
         mode = nextMode;
         active = nextRig || null;
+        if (nextMode === 'pilot' && previousRig) parkedRig = previousRig;
+        else if (active) parkedRig = null;
         if (active) persistRig(active);
         var savedState = state.get();
         if (savedState) state.set(Object.assign({}, savedState, { playerMode: nextMode === 'pilot' ? 'pilot' : 'mech' }));
@@ -67,6 +70,17 @@
       if (saved.playerMode === 'pilot') {
         mode = 'pilot';
         active = null;
+        parkedRig = null;
+        if (typeof adapters.spawnOriginal === 'function') {
+          parkedRig = adapters.spawnOriginal(clone(saved));
+          if (!parkedRig) throw new Error('Campaign parked mech could not be spawned');
+          parkedRig.mechDefinitionId = saved.mechDefinitionId;
+          parkedRig.loadout = clone(saved.loadout);
+          parkedRig.source = saved.source || 'original';
+          parkedRig.sourceActorId = saved.sourceActorId || null;
+          if (Number.isFinite(saved.hp)) parkedRig.hp = saved.hp;
+          if (Number.isFinite(saved.maxHp)) parkedRig.maxHp = saved.maxHp;
+        }
         initialized = true;
         if (typeof adapters.transferControl === 'function') {
           adapters.transferControl({ from: null, to: null, fromMode: 'pilot', toMode: 'pilot', pilot: pilot, initial: true });
