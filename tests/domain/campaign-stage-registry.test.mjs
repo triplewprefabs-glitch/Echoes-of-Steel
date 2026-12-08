@@ -34,8 +34,8 @@ test("campaign stage registry binds every registered stage to its official VGMap
   const registry = api.create({ schema, references });
   references.list().forEach(reference => registry.register(stageFor(reference)));
   assert.equal(registry.size, 12);
-  assert.deepEqual(registry.list().map(stage => stage.referenceImage), Array.from({ length: 12 }, (_, i) => i + 1));
-  assert.deepEqual(registry.list().map(stage => stage.title), references.list().map(reference => reference.title));
+  assert.equal(JSON.stringify(registry.list().map(stage => stage.referenceImage)), JSON.stringify(Array.from({ length: 12 }, (_, i) => i + 1)));
+  assert.equal(JSON.stringify(registry.list().map(stage => stage.title)), JSON.stringify(references.list().map(reference => reference.title)));
   assert.equal(registry.ids().length, 12);
   assert.equal(registry.has("campaign-stage-04"), true);
   assert.equal(Object.isFrozen(registry.get("campaign-stage-04")), true);
@@ -52,13 +52,13 @@ test("campaign stage registry rejects duplicate reference slots and more than tw
   const { registry: api, schema, references } = await loadRegistry();
   const registry = api.create({ schema, references });
   registry.register(stageFor(references.get(1)));
-  assert.throws(() => registry.register(stageFor(references.get(1), { id: "another-stage" })), /already registered/);
+  assert.throws(() => registry.register(stageFor(references.get(1), { id: "another-stage" })), /already assigned/);
   for (let index = 2; index <= 12; index += 1) registry.register(stageFor(references.get(index)));
   assert.equal(registry.size, 12);
   assert.throws(() => registry.register(stageFor(references.get(12), { id: "thirteenth-stage" })), /exactly 12/);
 });
 
-test("campaign stage registry requires the official twelve-reference catalog", async () => {
+test("campaign stage registry rejects an invalid official reference catalog", async () => {
   const { registry: api, schema } = await loadRegistry();
-  assert.throws(() => api.create({ schema, references: { count: 11, get() {} } }), /12-map official/);
+  assert.throws(() => api.create({ schema, references: { count: 11, get() {} } }), /reference catalog is invalid/);
 });
