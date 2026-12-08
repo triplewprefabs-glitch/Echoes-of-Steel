@@ -167,3 +167,16 @@ test("campaign runtime disposes previous stage geometry and actors before loadin
   assert.equal(runtime.actors.length, 0);
   runtime.dispose();
 });
+
+test("campaign runtime rejects uncalibrated placeholder stages without unloading the active stage", async () => {
+  const Runtime = await loadRuntime();
+  const BABYLON = fakeBabylon();
+  const runtime = Runtime.create({ BABYLON, scene: {} });
+  runtime.load(makeStage());
+  const activeMeshes = BABYLON.created.slice();
+  assert.throws(() => runtime.load({ ...makeStage(), id: "placeholder", geometry: [] }), /calibrated 3D geometry/);
+  assert.equal(runtime.stageId, "campaign-01");
+  assert.equal(runtime.active, true);
+  assert.equal(activeMeshes.every(mesh => !mesh.disposed), true);
+  runtime.dispose();
+});
