@@ -26,7 +26,7 @@
     }
 
     function load(stage) {
-      root.MWCampaignSceneSchema.validateStage(stage);
+      root.MWCampaignSceneSchema.validatePlayableStage(stage);
       disposeActive();
       generation += 1;
       var built = root.MWCampaignSceneBuilder.create({
