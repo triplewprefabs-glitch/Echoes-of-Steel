@@ -430,15 +430,26 @@
       }
       if (nearestPickup) {
         lastCompletedInteractionPosition = { x: pilotPosition.x, y: pilotPosition.y, z: pilotPosition.z };
-        nearestPickup.collected = true;
         var pickupRecord = actorFactory.getActor(nearestPickup.campaignActorId);
+        var pickupEvent = {
+          actorId: nearestPickup.campaignActorId,
+          rewardId: pickupRecord && pickupRecord.descriptor.rewardId,
+          distance: pickupDistance
+        };
+        if (typeof options.resolvePlayerId === 'function') {
+          var resolvedPlayerId = options.resolvePlayerId({ actorId: pickupEvent.actorId, actor: nearestPickup });
+          if (typeof resolvedPlayerId === 'string' && resolvedPlayerId.trim()) {
+            pickupEvent.playerId = resolvedPlayerId.trim();
+          }
+        }
+        // The campaign session may reject a duplicate team claim. Do not hide or
+        // consume the pickup until the shared claim has been accepted.
+        if (typeof options.onPickup === 'function' && options.onPickup(pickupEvent) === false) return;
+        nearestPickup.collected = true;
         if (pickupRecord && pickupRecord.descriptor) pickupRecord.descriptor.collected = true;
         [nearestPickup.physicsRoot, nearestPickup.campaignPhysicsRoot, nearestPickup.root].forEach(function (node) {
           if (node && typeof node.setEnabled === 'function') node.setEnabled(false);
         });
-        if (typeof options.onPickup === 'function') {
-          options.onPickup({ actorId: nearestPickup.campaignActorId, rewardId: pickupRecord && pickupRecord.descriptor.rewardId, distance: pickupDistance });
-        }
         return;
       }
       if (nearestMech) controller.enterMech(nearestMech);
