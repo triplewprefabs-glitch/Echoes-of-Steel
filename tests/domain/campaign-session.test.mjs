@@ -117,7 +117,7 @@ test("campaign session applies host-authoritative pickup claims before granting 
     originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
     claimPickupAuthority(request){
       authorityRequests.push(request);
-      return Promise.resolve({claimed:true,claim:request});
+      return Promise.resolve(session.claimSharedPickup(request.pickupId,request.playerId,request.rewardId));
     },
     onPickup:event=>rewards.push(event)
   });
