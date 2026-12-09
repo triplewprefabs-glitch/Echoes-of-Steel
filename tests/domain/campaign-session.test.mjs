@@ -57,6 +57,7 @@ test("campaign session starts anchored common encounters, scales them, and track
     originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
     spawnEncounterEnemy(type,meta){calls.push({type,meta});return "encounter-enemy-"+(++encounterSequence);}
   });
+  assert.equal(session.getCooperativeScaling().plannedEnemyCount,2);
   assert.equal(session.getEncounterSnapshot().state,"active");
   session.update(.016);
   assert.equal(calls.length,2);
