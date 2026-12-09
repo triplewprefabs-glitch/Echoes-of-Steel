@@ -184,3 +184,11 @@ A escala já está conectada ao subsistema de defesa por ondas: cada unidade de 
 
 **Limite desta etapa:** a infraestrutura de domínio e os contratos estão implementados e testados, mas ainda não existe lobby/rede que descubra e sincronize jogadores remotos, autoridade de servidor para validar coleta, nem integração do orçamento com a criação real de inimigos/rotas/objetivos das fases. Portanto, isto ainda não declara o modo cooperativo online funcional. O próximo incremento deverá integrar o escalonador ao diretor de encontros e ao sistema de spawn, sincronizar o pickup único sob autoridade do host/servidor e só então ligar a sessão a uma camada de rede para até oito participantes.
 
+
+### Integração do roster e duração dos objetivos
+
+O diretor de campanha agora aceita `cooperativePlayerIds` na criação e encaminha o roster para cada sessão. `MWCampaignDirector.setCooperativePlayers(ids)` valida de 1 a 8 IDs únicos e encaminha a alteração à sessão ativa; a sessão continua responsável por rejeitar mudanças após o início das ondas. Se a sessão rejeitar a alteração, o diretor preserva o roster anterior.
+
+Objetivos do tipo `survive` recebem `survivalDurationMultiplier` no rastreador. A sessão usa o multiplicador de duração calculado pelo perfil cooperativo; objetivos de resgate, destruição, eliminação e defesa mantêm suas metas originais. No perfil solo, a duração não muda.
+
+**Limite atual:** este incremento encaminha o roster e aplica extensão a objetivos temporizados, mas não cria conexões de rede, lobby ou sincronização de autoridade. A expansão dos encontros comuns continua pendente e depende de spawns/anchors calibrados em cada mapa oficial.
