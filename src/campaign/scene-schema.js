@@ -238,6 +238,52 @@
     });
   }
 
+  function validateEncounters(config) {
+    if (!config || typeof config !== 'object' || Array.isArray(config)) {
+      throw new TypeError('stage.encounters must be an object');
+    }
+    if (!Array.isArray(config.spawnPoints) || config.spawnPoints.length === 0) {
+      throw new TypeError('stage.encounters.spawnPoints must be a non-empty array');
+    }
+    if (!Array.isArray(config.waves) || config.waves.length === 0) {
+      throw new TypeError('stage.encounters.waves must be a non-empty array');
+    }
+    var pointIds = new Set();
+    config.spawnPoints.forEach(function (point, index) {
+      var label = 'stage.encounters.spawnPoints[' + index + ']';
+      if (!point || typeof point !== 'object') throw new TypeError(label + ' must be an object');
+      requireText(point.id, label + '.id');
+      requireText(point.anchorId, label + '.anchorId');
+      if (point.offset != null) validateTransform(point.offset, label + '.offset');
+      if (pointIds.has(point.id)) throw new TypeError('duplicate encounter spawn point id: ' + point.id);
+      pointIds.add(point.id);
+    });
+    config.waves.forEach(function (wave, index) {
+      var label = 'stage.encounters.waves[' + index + ']';
+      if (!wave || typeof wave !== 'object') throw new TypeError(label + ' must be an object');
+      if (!Array.isArray(wave.units) || wave.units.length === 0) {
+        throw new TypeError(label + '.units must be a non-empty array');
+      }
+      if (wave.spawnInterval != null && (!isFiniteNumber(wave.spawnInterval) || wave.spawnInterval < 0)) {
+        throw new TypeError(label + '.spawnInterval must be non-negative');
+      }
+      if (wave.intermission != null && (!isFiniteNumber(wave.intermission) || wave.intermission < 0)) {
+        throw new TypeError(label + '.intermission must be non-negative');
+      }
+      wave.units.forEach(function (unit, unitIndex) {
+        var unitLabel = label + '.units[' + unitIndex + ']';
+        if (!unit || typeof unit !== 'object') throw new TypeError(unitLabel + ' must be an object');
+        requireText(unit.enemyDefinitionId, unitLabel + '.enemyDefinitionId');
+        if (!Number.isInteger(unit.count) || unit.count < 1) {
+          throw new TypeError(unitLabel + '.count must be a positive integer');
+        }
+        if (!pointIds.has(unit.spawnPointId)) {
+          throw new TypeError(unitLabel + '.spawnPointId must reference a configured encounter spawn point');
+        }
+      });
+    });
+  }
+
   function validateStage(stage) {
     if (!stage || typeof stage !== 'object') throw new TypeError('stage must be an object');
     if (stage.version !== VERSION) throw new TypeError('unsupported campaign scene version');
@@ -323,6 +369,15 @@
     });
     var actorsById = new Map(stage.actors.map(function (item) { return [item.id, item]; }));
     var geometryById = new Map(stage.geometry.map(function (item) { return [item.id, item]; }));
+    if (stage.encounters != null) {
+      validateEncounters(stage.encounters);
+      stage.encounters.spawnPoints.forEach(function (point) {
+        var anchor = geometryById.get(point.anchorId);
+        if (!anchor || anchor.collidable !== true || anchor.kind === 'decoration') {
+          throw new TypeError('encounter spawn point anchorId must reference collidable stage geometry: ' + point.anchorId);
+        }
+      });
+    }
     var destructibleGeometryIds = new Set();
     stage.geometry.forEach(function (item) {
       if (item.destructible) destructibleGeometryIds.add(item.id);
