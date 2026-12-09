@@ -141,10 +141,13 @@
         if (result !== true && result.claimed !== true) return false;
         var claim = result === true ? request : (result.claim && typeof result.claim === 'object' ? result.claim : result);
         if (!claim) return false;
+        var claimantId = claim.playerId || claim.firstPlayerId;
         if (claim.stageId !== request.stageId || claim.pickupId !== request.pickupId ||
-            claim.playerId !== request.playerId || claim.rewardId !== request.rewardId) return false;
+            claimantId !== request.playerId || claim.rewardId !== request.rewardId) return false;
         var accepted;
-        try { accepted = cooperative ? cooperative.applyPickupClaim(claim) : { claimed: true }; }
+        try { accepted = cooperative ? cooperative.applyPickupClaim({
+          stageId: claim.stageId, pickupId: claim.pickupId, playerId: claimantId, rewardId: claim.rewardId
+        }) : { claimed: true }; }
         catch (_) { return false; }
         if (!accepted.claimed) return false;
         if (typeof options.onPickup === 'function') options.onPickup({
