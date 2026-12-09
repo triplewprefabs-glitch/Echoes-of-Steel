@@ -93,14 +93,15 @@
     }
 
     function getPickupClaim(stageId, pickupId) {
-      var claim = claimedPickups.get(stageId + ':' + pickupId);
+      var claim = claimedPickups.get(JSON.stringify([stageId, pickupId]));
       return claim || null;
     }
 
     function resetStage(stageId) {
-      var prefix = stageId + ':';
       Array.from(claimedPickups.keys()).forEach(function (key) {
-        if (key.indexOf(prefix) === 0) claimedPickups.delete(key);
+        var tuple;
+        try { tuple = JSON.parse(key); } catch (error) { return; }
+        if (Array.isArray(tuple) && tuple[0] === stageId) claimedPickups.delete(key);
       });
     }
 
