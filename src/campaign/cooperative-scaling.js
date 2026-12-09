@@ -92,6 +92,45 @@
       });
     }
 
+    function applyPickupClaim(input) {
+      if (disposed) throw new Error('cooperative campaign is disposed');
+      if (!input || typeof input !== 'object') throw new TypeError('authoritative pickup claim is required');
+      var stageId = input.stageId;
+      var pickupId = input.pickupId;
+      var playerId = input.playerId;
+      var rewardId = input.rewardId;
+      if (typeof stageId !== 'string' || !stageId.trim() ||
+          typeof pickupId !== 'string' || !pickupId.trim() ||
+          typeof playerId !== 'string' || !playerId.trim() ||
+          typeof rewardId !== 'string' || !rewardId.trim()) {
+        throw new TypeError('authoritative stage, pickup, player and reward ids are required');
+      }
+      if (playerIds.indexOf(playerId) < 0) throw new Error('authoritative pickup claimant is not an active campaign player');
+      var key = JSON.stringify([stageId, pickupId]);
+      var existing = claimedPickups.get(key);
+      if (existing) {
+        var sameClaim = existing.playerId === playerId && existing.rewardId === rewardId;
+        return Object.freeze({
+          claimed: sameClaim,
+          alreadyClaimed: true,
+          stageId: stageId,
+          pickupId: pickupId,
+          firstPlayerId: existing.playerId,
+          rewardId: existing.rewardId
+        });
+      }
+      var claim = Object.freeze({ stageId: stageId, pickupId: pickupId, playerId: playerId, rewardId: rewardId });
+      claimedPickups.set(key, claim);
+      return Object.freeze({
+        claimed: true,
+        alreadyClaimed: false,
+        stageId: stageId,
+        pickupId: pickupId,
+        firstPlayerId: playerId,
+        rewardId: rewardId
+      });
+    }
+
     function getPickupClaim(stageId, pickupId) {
       var claim = claimedPickups.get(JSON.stringify([stageId, pickupId]));
       return claim || null;
@@ -120,6 +159,7 @@
       getScaling: getScaling,
       claimPickup: claimPickup,
       getPickupClaim: getPickupClaim,
+      applyPickupClaim: applyPickupClaim,
       resetStage: resetStage,
       dispose: dispose
     });
