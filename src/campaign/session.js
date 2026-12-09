@@ -24,11 +24,29 @@
     if (!storage) {
       try { storage = root.localStorage || null; } catch (_) { storage = null; }
     }
+    function countConfiguredEnemies() {
+      var total = stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length;
+      var encounters = stage.encounters;
+      if (encounters && Array.isArray(encounters.waves)) {
+        encounters.waves.forEach(function (wave) {
+          (wave.units || []).forEach(function (unit) { total += Number(unit.count) || 0; });
+        });
+      }
+      var defense = options.waveDefense || stage.waveDefense;
+      if (defense && Array.isArray(defense.waves)) {
+        defense.waves.forEach(function (wave) {
+          if (Array.isArray(wave.units)) {
+            wave.units.forEach(function (unit) { total += Number(unit.count) || 0; });
+          } else total += Number(wave.count) || 0;
+        });
+      }
+      return total;
+    }
     var cooperative = root.MWCampaignCoop ? root.MWCampaignCoop.create({
       playerIds: options.cooperativePlayerIds || ['local-player']
     }) : null;
     var cooperativeScaling = cooperative ? cooperative.getScaling({
-      baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
+      baseEnemyCount: countConfiguredEnemies()
     }) : null;
     var mechState = options.mechState || root.MWCampaignMechState.create({
       storage: storage,
@@ -516,9 +534,7 @@
           throw new Error('Cooperative roster must be finalized before defense waves start');
         }
         cooperative.setPlayers(players);
-        cooperativeScaling = cooperative.getScaling({
-          baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
-        });
+        cooperativeScaling = cooperative.getScaling({ baseEnemyCount: countConfiguredEnemies() });
         if (waveDefense && typeof waveDefense.setScaling === 'function') waveDefense.setScaling(cooperativeScaling);
         if (encounterDirector && typeof encounterDirector.setScaling === 'function') encounterDirector.setScaling(cooperativeScaling);
         return cooperative.getSnapshot();
