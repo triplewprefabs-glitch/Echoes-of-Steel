@@ -43,6 +43,7 @@ test("campaign session wires stage runtime, actor factory, gameplay and progress
 
 test("campaign session starts anchored common encounters, scales them, and tracks defeat",async()=>{
   const ctx=await load(),calls=[];
+  let encounterSequence=0;
   const session=ctx.MWCampaignSession.create({
     BABYLON:{},scene:{},
     stage:{
@@ -54,7 +55,7 @@ test("campaign session starts anchored common encounters, scales them, and track
     },
     cooperativePlayerIds:["pilot-a","pilot-b"],
     originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
-    spawnEncounterEnemy(type,meta){calls.push({type,meta});return "encounter-enemy-1";}
+    spawnEncounterEnemy(type,meta){calls.push({type,meta});return "encounter-enemy-"+(++encounterSequence);}
   });
   assert.equal(session.getEncounterSnapshot().state,"active");
   session.update(.016);
@@ -65,6 +66,8 @@ test("campaign session starts anchored common encounters, scales them, and track
   assert.equal(session.getEncounterSnapshot().alive,2);
   assert.equal(session.reportEncounterEnemyDefeated("encounter-enemy-1"),true);
   assert.equal(session.getEncounterSnapshot().state,"active");
+  assert.equal(session.reportEncounterEnemyDefeated("encounter-enemy-2"),true);
+  assert.equal(session.getEncounterSnapshot().state,"victory");
   session.dispose();
 });
 
