@@ -108,3 +108,17 @@ test("survival checkpoint restores fractional elapsed time", async () => {
   restored.advanceSurvival(1.5);
   assert.equal(restored.isComplete(), true);
 });
+
+test("cooperative sessions lengthen survival objectives without changing solo pacing", async () => {
+  const ctx = await load();
+  const definitions = [
+    { id: "hold", type: "survive", description: "Hold the position", count: 5 },
+    { id: "rescue", type: "rescue", targetId: "pilot-01", description: "Rescue pilot" }
+  ];
+  const solo = ctx.MWCampaignObjectives.create(definitions, { survivalDurationMultiplier: 1 });
+  const coop = ctx.MWCampaignObjectives.create(definitions, { survivalDurationMultiplier: 1.84 });
+  assert.equal(solo.getSnapshot().objectives[0].target, 5);
+  assert.equal(coop.getSnapshot().objectives[0].target, 10);
+  assert.equal(coop.getSnapshot().objectives[1].target, 1);
+  assert.throws(() => ctx.MWCampaignObjectives.create(definitions, { survivalDurationMultiplier: 0.9 }), /between 1 and 4/);
+});
