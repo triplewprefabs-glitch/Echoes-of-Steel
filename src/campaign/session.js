@@ -115,18 +115,20 @@
           if (objectives && event) objectives.reportMatching('eliminate', event.actorId);
           if (typeof options.onEnemyDestroyed === 'function') options.onEnemyDestroyed(event);
         },
+        resolvePlayerId: options.resolvePlayerId,
         onPickup: function (event) {
           if (!event || typeof event.rewardId !== 'string' || !event.rewardId.trim() ||
-              typeof event.actorId !== 'string' || !event.actorId.trim()) return;
+              typeof event.actorId !== 'string' || !event.actorId.trim()) return false;
           var playerId = typeof event.playerId === 'string' && event.playerId.trim() ?
-            event.playerId : 'local-player';
+            event.playerId.trim() : 'local-player';
           var claim = cooperative ? cooperative.claimPickup(stage.id, event.actorId, playerId, event.rewardId) :
             { claimed: true, alreadyClaimed: false };
-          if (!claim.claimed) return;
+          if (!claim.claimed) return false;
           if (typeof options.onPickup === 'function') options.onPickup({
             stageId: stage.id, actorId: event.actorId, rewardId: event.rewardId,
             playerId: playerId, shared: !!cooperative
           });
+          return true;
         },
         onRescue: function (event) {
           if (objectives && event) objectives.reportMatching('rescue', event.actorId);
