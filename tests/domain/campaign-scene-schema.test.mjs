@@ -40,6 +40,34 @@ function validStage(overrides = {}) {
   };
 }
 
+
+test("campaign scene schema validates common encounter spawn anchors and enemy compositions", async () => {
+  const schema = await loadSchema();
+  const stage = validStage({
+    encounters: {
+      spawnPoints: [
+        { id: "west-entry", anchorId: "floor-main", offset: { x: -20, y: 1, z: 0 } },
+        { id: "upper-entry", anchorId: "floor-main", offset: { x: 12, y: 4, z: 0 } }
+      ],
+      waves: [
+        { spawnInterval: 0.8, units: [
+          { enemyDefinitionId: "enemy-raider", count: 3, spawnPointId: "west-entry" },
+          { enemyDefinitionId: "enemy-sniper", count: 1, spawnPointId: "upper-entry" }
+        ] },
+        { intermission: 3, units: [
+          { enemyDefinitionId: "enemy-heavy", count: 1, spawnPointId: "west-entry" }
+        ] }
+      ]
+    }
+  });
+  assert.equal(schema.validateStage(stage), true);
+  stage.encounters.waves[0].units[0].spawnPointId = "unmapped";
+  assert.throws(() => schema.validateStage(stage), /spawnPointId must reference a configured encounter spawn point/);
+  stage.encounters.waves[0].units[0].spawnPointId = "west-entry";
+  stage.encounters.spawnPoints[0].anchorId = "missing-geometry";
+  assert.throws(() => schema.validateStage(stage), /anchorId must reference collidable stage geometry/);
+});
+
 test("campaign scene schema accepts a 2.5D stage with real geometry and a pilotable neutral mech", async () => {
   const schema = await loadSchema();
   const stage = validStage();
