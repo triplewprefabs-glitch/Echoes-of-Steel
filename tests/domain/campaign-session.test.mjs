@@ -71,6 +71,11 @@ test("campaign session starts anchored common encounters, scales them, and track
   assert.equal(session.reportEncounterEnemyDefeated("encounter-enemy-1"),true);
   assert.equal(session.getEncounterSnapshot().state,"active");
   assert.equal(session.reportEncounterEnemyDefeated("encounter-enemy-2"),true);
+  assert.equal(session.getEncounterSnapshot().state,"intermission");
+  session.update(.016);
+  assert.equal(session.getEncounterSnapshot().wave,2);
+  assert.equal(session.getEncounterSnapshot().alive,1);
+  assert.equal(session.reportEncounterEnemyDefeated("encounter-enemy-3"),true);
   assert.equal(session.getEncounterSnapshot().state,"victory");
   session.dispose();
 });
