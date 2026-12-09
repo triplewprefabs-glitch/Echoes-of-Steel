@@ -24,6 +24,7 @@
     var projectiles = [];
     var detachedParts = [];
     var bloodEffects = [];
+    var pendingPickupClaims = Object.create(null);
     var enemyBehaviors = [];
     var enemyBehaviorByActorId = Object.create(null);
     var activeRig = null;
@@ -430,10 +431,12 @@
         return;
       }
       if (nearestPickup) {
+        var pickupId = nearestPickup.campaignActorId;
+        if (pendingPickupClaims[pickupId]) return;
         lastCompletedInteractionPosition = { x: pilotPosition.x, y: pilotPosition.y, z: pilotPosition.z };
-        var pickupRecord = actorFactory.getActor(nearestPickup.campaignActorId);
+        var pickupRecord = actorFactory.getActor(pickupId);
         var pickupEvent = {
-          actorId: nearestPickup.campaignActorId,
+          actorId: pickupId,
           rewardId: pickupRecord && pickupRecord.descriptor.rewardId,
           distance: pickupDistance
         };
@@ -443,14 +446,31 @@
             pickupEvent.playerId = resolvedPlayerId.trim();
           }
         }
-        // The campaign session may reject a duplicate team claim. Do not hide or
-        // consume the pickup until the shared claim has been accepted.
-        if (typeof options.onPickup === 'function' && options.onPickup(pickupEvent) === false) return;
-        nearestPickup.collected = true;
-        if (pickupRecord && pickupRecord.descriptor) pickupRecord.descriptor.collected = true;
-        [nearestPickup.physicsRoot, nearestPickup.campaignPhysicsRoot, nearestPickup.root].forEach(function (node) {
-          if (node && typeof node.setEnabled === 'function') node.setEnabled(false);
-        });
+        function consumeAcceptedPickup() {
+          var currentRecord = actorFactory.getActor(pickupId);
+          if (!currentRecord || currentRecord.instance !== nearestPickup || nearestPickup.collected === true) return false;
+          nearestPickup.collected = true;
+          if (currentRecord.descriptor) currentRecord.descriptor.collected = true;
+          [nearestPickup.physicsRoot, nearestPickup.campaignPhysicsRoot, nearestPickup.root].forEach(function (node) {
+            if (node && typeof node.setEnabled === 'function') node.setEnabled(false);
+          });
+          return true;
+        }
+        // A host/network authority may answer asynchronously. Keep the pickup
+        // visible until the authoritative claim is accepted.
+        var claimResult = typeof options.onPickup === 'function' ? options.onPickup(pickupEvent) : true;
+        if (claimResult && typeof claimResult.then === 'function') {
+          pendingPickupClaims[pickupId] = true;
+          claimResult.then(function (accepted) {
+            delete pendingPickupClaims[pickupId];
+            if (accepted !== false) consumeAcceptedPickup();
+          }, function () {
+            delete pendingPickupClaims[pickupId];
+          });
+          return;
+        }
+        if (claimResult === false) return;
+        consumeAcceptedPickup();
         return;
       }
       if (nearestMech) controller.enterMech(nearestMech);
