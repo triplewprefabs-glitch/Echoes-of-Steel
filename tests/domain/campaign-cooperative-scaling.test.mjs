@@ -82,7 +82,7 @@ test('cooperative scaling expands defense waves while solo remains unchanged', a
     const spawnedThisWave = created.slice(wave === 0 ? 0 : created.length - 4);
     assert.equal(defense.getSnapshot().remainingSpawns, 0);
     for (const enemy of spawnedThisWave) defense.reportEnemyDefeated(enemy.id);
-    if (wave < 2) defense.update(3);
+    if (wave < 2) { defense.update(1); defense.update(1); }
   }
   assert.equal(created.length, 16);
   assert.equal(defense.getSnapshot().state, 'victory');
