@@ -97,3 +97,18 @@ test('cooperative scaling expands defense waves while solo remains unchanged', a
   assert.equal(created.length, 16);
   assert.equal(defense.getSnapshot().state, 'victory');
 });
+
+test('authoritative pickup claims replicate idempotently and reject conflicting claimants', () => {
+  const coop = Coop.create({ playerIds: ['host', 'guest'] });
+  const hostClaim = { stageId: 'stage-01', pickupId: 'unique-part', playerId: 'guest', rewardId: 'rare-part' };
+  const first = coop.applyPickupClaim(hostClaim);
+  const repeated = coop.applyPickupClaim(hostClaim);
+  const conflict = coop.applyPickupClaim({ ...hostClaim, playerId: 'host', rewardId: 'other-part' });
+  assert.equal(first.claimed, true);
+  assert.equal(first.alreadyClaimed, false);
+  assert.equal(repeated.claimed, true);
+  assert.equal(repeated.alreadyClaimed, true);
+  assert.equal(conflict.claimed, false);
+  assert.equal(coop.getPickupClaim('stage-01', 'unique-part').playerId, 'guest');
+  assert.throws(() => coop.applyPickupClaim({ ...hostClaim, playerId: 'outsider' }), /active campaign player/);
+});
