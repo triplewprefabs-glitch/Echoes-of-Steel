@@ -71,7 +71,7 @@ test('cooperative scaling expands defense waves while solo remains unchanged', a
     baseHealth: 100,
     waves: [{ count: 4, enemyType: 'sphere-drone', spawnInterval: 0 }],
     scaling: { enemyCountMultiplier: 2, reinforcementWaves: 2 },
-    spawnEnemy: (type, meta) => { created.push({ type, meta }); return 'enemy-' + created.length; }
+    spawnEnemy: (type, meta) => { const id = 'enemy-' + (created.length + 1); created.push({ id, type, meta }); return id; }
   });
   assert.deepEqual(Object.assign({}, defense.getScaling()), {
     enemyCountMultiplier: 2, reinforcementWaves: 2, totalWaves: 3, baseWaves: 1
