@@ -1480,3 +1480,31 @@ test("dynamic enemy removal disposes its AI behavior and campaign collider",asyn
   assert.equal(gameplay.removeEnemyActor("enemy1"),false);
   gameplay.dispose();
 });
+
+test("pickup remains visible until an asynchronous host claim is accepted",async()=>{
+  const ctx=await load();
+  let resolveClaim;
+  let attempts=0;
+  const claimPromise=new Promise(resolve=>{resolveClaim=resolve;});
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    records["network-pickup"]={descriptor:{id:"network-pickup",kind:"pickup",rewardId:"network-part"},kind:"pickup",instance:{
+      root:new FakeNode("network-pickup-visual"),campaignActorId:"network-pickup",campaignKind:"pickup",collected:false
+    }};
+    records["network-pickup"].instance.root.position.set(0,1,0);
+  },{onPickup:()=>{attempts+=1;return claimPromise;}});
+  gameplay.controller.exitMech({eject:false});
+  gameplay.pilot.physicsRoot.position.set(0,1,0);
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(attempts,1);
+  assert.equal(actors["network-pickup"].instance.collected,false);
+  assert.equal(actors["network-pickup"].instance.root.enabled,true);
+  resolveClaim(true);
+  await claimPromise;
+  await Promise.resolve();
+  assert.equal(actors["network-pickup"].instance.collected,true);
+  assert.equal(actors["network-pickup"].descriptor.collected,true);
+  assert.equal(actors["network-pickup"].instance.root.enabled,false);
+  gameplay.dispose();
+});
