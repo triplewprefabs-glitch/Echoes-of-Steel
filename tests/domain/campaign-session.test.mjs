@@ -7,6 +7,7 @@ async function load(){
   ctx.window=ctx;
   vm.runInNewContext(await readFile(new URL("../../src/campaign/objectives.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/wave-defense.js",import.meta.url),"utf8"),ctx);
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/cooperative-scaling.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/encounter-director.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/ship-damage-adapter.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/session.js",import.meta.url),"utf8"),ctx);
