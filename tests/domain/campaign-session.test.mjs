@@ -16,7 +16,7 @@ async function load(){
 function setup(ctx, failLoad=false){
   const calls=[];
   const state={get(){return {mechDefinitionId:"starter"};}};
-  const actors={create(d){calls.push("actor:"+d.id);return {id:d.id,dispose(){calls.push("actor-dispose:"+d.id);}};},dispose(){calls.push("factory-dispose");}};
+  const actors={create(d,context){calls.push("actor:"+d.id);const instance={campaignBehaviorConfig:{detectionRange:10,attackRange:2,attackCooldown:1,damage:3,chaseSpeed:2},dispose(){calls.push("actor-instance-dispose:"+d.id);}};return {id:d.id,instance,dispose(){calls.push("actor-dispose:"+d.id);instance.dispose();}};},dispose(){calls.push("factory-dispose");}};
   ctx.MWCampaignSceneSchema={validateStage(){calls.push("validate");}};
   ctx.MWCampaignMechState={create(){return state;}};
   ctx.MWCampaignVisualAdapter={create(){calls.push("factory-create");return actors;}};
@@ -26,6 +26,8 @@ function setup(ctx, failLoad=false){
   };}};
   ctx.MWCampaignGameplay={create(opts){calls.push("gameplay-create:"+opts.stageId);calls.push("defeat-handler:"+typeof opts.onPlayerDefeated);return {
     controller:{},update(dt){calls.push("update:"+dt);},setEnabled(v){calls.push("enabled:"+v);},
+    createEnemyBehavior(id,config){calls.push("enemy-behavior:"+id);return {dispose(){calls.push("enemy-behavior-dispose:"+id);}};},
+    removeEnemyActor(id){calls.push("enemy-remove:"+id);return true;},
     saveForNextStage(){calls.push("save");return {playerMode:"mech"};},dispose(){calls.push("gameplay-dispose");}
   };}};
   return calls;
@@ -76,6 +78,30 @@ test("campaign session starts anchored common encounters, scales them, and track
   assert.equal(session.getEncounterSnapshot().wave,2);
   assert.equal(session.getEncounterSnapshot().alive,1);
   assert.equal(session.reportEncounterEnemyDefeated("encounter-enemy-3"),true);
+  assert.equal(session.getEncounterSnapshot().state,"victory");
+  session.dispose();
+});
+
+test("campaign session spawns and despawns common encounters through the runtime actor factory",async()=>{
+  const ctx=await load(),calls=setup(ctx);
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},
+    stage:{
+      id:"runtime-encounter-stage",
+      encounters:{
+        spawnPoints:[{id:"entry",anchorId:"ship-spawn",offset:{x:1,y:0,z:0}}],
+        waves:[{spawnInterval:0,units:[{enemyDefinitionId:"raider",count:1,spawnPointId:"entry"}]}]
+      }
+    },
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){}
+  });
+  session.update(.016);
+  assert.equal(session.getEncounterSnapshot().alive,1);
+  assert.ok(calls.includes("actor:runtime-encounter-stage:encounter:1"));
+  assert.ok(calls.includes("enemy-behavior:runtime-encounter-stage:encounter:1"));
+  assert.equal(session.reportEncounterEnemyDefeated("runtime-encounter-stage:encounter:1"),true);
+  assert.ok(calls.includes("enemy-remove:runtime-encounter-stage:encounter:1"));
+  assert.ok(calls.includes("actor-dispose:runtime-encounter-stage:encounter:1"));
   assert.equal(session.getEncounterSnapshot().state,"victory");
   session.dispose();
 });
