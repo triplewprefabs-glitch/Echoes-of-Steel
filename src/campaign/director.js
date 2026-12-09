@@ -189,8 +189,8 @@
       if (session && typeof session.setCooperativePlayers !== 'function') {
         throw new Error('Active campaign session does not support cooperative roster updates');
       }
-      cooperativePlayerIds = ids;
       if (session) session.setCooperativePlayers(ids);
+      cooperativePlayerIds = ids;
       return Object.freeze({ playerCount: ids.length, playerIds: Object.freeze(ids.slice()), cooperative: ids.length > 1 });
     }
 
