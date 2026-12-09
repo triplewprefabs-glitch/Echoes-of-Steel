@@ -25,6 +25,7 @@
     var detachedParts = [];
     var bloodEffects = [];
     var enemyBehaviors = [];
+    var enemyBehaviorByActorId = Object.create(null);
     var activeRig = null;
     var originalRig = null;
     var lastCompletedInteractionPosition = null;
@@ -1331,6 +1332,7 @@
               callbacks: callbacks || {}
             });
             enemyBehaviors.push(behavior);
+            enemyBehaviorByActorId[actor.campaignActorId] = behavior;
             return behavior;
           };
           if (actor.campaignBehaviorConfig) {
@@ -1346,6 +1348,26 @@
           }
         }
       });
+    }
+
+    function removeEnemyActor(actorId) {
+      var removed = false;
+      var behavior = enemyBehaviorByActorId[actorId];
+      if (behavior) {
+        behavior.dispose();
+        delete enemyBehaviorByActorId[actorId];
+        var behaviorIndex = enemyBehaviors.indexOf(behavior);
+        if (behaviorIndex >= 0) enemyBehaviors.splice(behaviorIndex, 1);
+        removed = true;
+      }
+      for (var i = enemyPhysicsRoots.length - 1; i >= 0; i -= 1) {
+        var physicsRoot = enemyPhysicsRoots[i];
+        if (!physicsRoot || !physicsRoot.metadata || physicsRoot.metadata.campaignActorId !== actorId) continue;
+        if (typeof physicsRoot.isDisposed !== 'function' || !physicsRoot.isDisposed()) physicsRoot.dispose(false, true);
+        enemyPhysicsRoots.splice(i, 1);
+        removed = true;
+      }
+      return removed;
     }
 
     function profileFor(rig, side) {
@@ -1945,6 +1967,7 @@
       findNearestEnemyTarget: findNearestEnemyTarget,
       playerTargetId: PLAYER_TARGET_ID,
       createEnemyCombatAdapter: createEnemyCombatAdapter,
+      removeEnemyActor: removeEnemyActor,
       createEnemyBehavior: function (enemyActorId, config, callbacks) {
         var record = actorFactory.getActor(enemyActorId);
         if (!record || record.kind !== 'enemy') return null;
@@ -1975,6 +1998,8 @@
           callbacks: behaviorCallbacks
         });
         enemyBehaviors.push(behavior);
+        enemyBehaviorByActorId[enemyActorId] = behavior;
+        enemyRecord.instance.campaignCombat = createEnemyCombatAdapter(enemyActorId);
         return behavior;
       },
       dispose: dispose,
