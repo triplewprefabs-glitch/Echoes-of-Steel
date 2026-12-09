@@ -1465,3 +1465,18 @@ test("pilot collects a nearby hidden reward pickup once with the existing intera
   assert.deepEqual(pickups,["hidden-part"]);
   gameplay.dispose();
 });
+
+test("dynamic enemy removal disposes its AI behavior and campaign collider",async()=>{
+  const ctx=await load(),{gameplay,actors}=setup(ctx);
+  const behavior=gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:10,attackRange:2,attackCooldown:1,damage:5,chaseSpeed:2
+  });
+  const physics=actors.enemy1.instance.physicsRoot;
+  assert.ok(physics);
+  assert.equal(behavior.getSnapshot().disposed,false);
+  assert.equal(gameplay.removeEnemyActor("enemy1"),true);
+  assert.equal(behavior.getSnapshot().disposed,true);
+  assert.equal(physics.isDisposed(),true);
+  assert.equal(gameplay.removeEnemyActor("enemy1"),false);
+  gameplay.dispose();
+});
