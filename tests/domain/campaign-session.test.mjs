@@ -24,7 +24,7 @@ function setup(ctx, failLoad=false){
     load(stage){ctx.MWCampaignSceneSchema.validateStage(stage);calls.push("load:"+stage.id); if(failLoad)throw new Error("load failed");opts.actorFactory({id:"neutral"},{});(stage.structureEvents||[]).forEach(event=>opts.onStructureDestroyed(event));return {stageId:stage.id,actors:[],meshes:[{metadata:{sceneObjectId:"ship-core"},position:{x:12,y:4,z:2}},{metadata:{sceneObjectId:"ship-spawn"},position:{x:30,y:8,z:5}}],spawn:{x:1,y:0,z:0}};},
     dispose(){calls.push("runtime-dispose");}
   };}};
-  ctx.MWCampaignGameplay={create(opts){calls.push("gameplay-create:"+opts.stageId);calls.push("defeat-handler:"+typeof opts.onPlayerDefeated);return {
+  ctx.MWCampaignGameplay={create(opts){ctx.__campaignGameplayOptions=opts;calls.push("gameplay-create:"+opts.stageId);calls.push("defeat-handler:"+typeof opts.onPlayerDefeated);return {
     controller:{},update(dt){calls.push("update:"+dt);},setEnabled(v){calls.push("enabled:"+v);},
     createEnemyBehavior(id,config){calls.push("enemy-behavior:"+id);return {dispose(){calls.push("enemy-behavior-dispose:"+id);}};},
     removeEnemyActor(id){calls.push("enemy-remove:"+id);return true;},
@@ -103,6 +103,38 @@ test("campaign session spawns and despawns common encounters through the runtime
   assert.ok(calls.includes("enemy-remove:runtime-encounter-stage:encounter:1"));
   assert.ok(calls.includes("actor-dispose:runtime-encounter-stage:encounter:1"));
   assert.equal(session.getEncounterSnapshot().state,"victory");
+  session.dispose();
+});
+
+test("campaign session applies host-authoritative pickup claims before granting rewards",async()=>{
+  const ctx=await load();
+  setup(ctx);
+  const rewards=[];
+  const authorityRequests=[];
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},stage:{id:"authoritative-pickup-stage"},
+    cooperativePlayerIds:["pilot-host","pilot-guest"],
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
+    claimPickupAuthority(request){
+      authorityRequests.push(request);
+      return Promise.resolve({claimed:true,claim:request});
+    },
+    onPickup:event=>rewards.push(event)
+  });
+  const pending=ctx.__campaignGameplayOptions.onPickup({
+    actorId:"hidden-part",rewardId:"rare-part",playerId:"pilot-guest"
+  });
+  assert.equal(typeof pending.then,"function");
+  assert.equal(await pending,true);
+  assert.equal(authorityRequests.length,1);
+  assert.equal(authorityRequests[0].playerId,"pilot-guest");
+  assert.equal(rewards.length,1);
+  assert.equal(rewards[0].authoritative,true);
+  const competingClaim=session.claimSharedPickup("hidden-part","pilot-host","other-part");
+  assert.equal(competingClaim.claimed,false);
+  assert.equal(session.applySharedPickupClaim({
+    stageId:"authoritative-pickup-stage",pickupId:"hidden-part",playerId:"pilot-guest",rewardId:"rare-part"
+  }).claimed,true);
   session.dispose();
 });
 
