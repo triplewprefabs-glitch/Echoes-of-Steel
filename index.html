@@ -884,6 +884,7 @@
         campaignDirector = window.MWCampaignDirector.create({
           registry: campaignStageRegistry,
           progression: progression,
+          cooperativePlayerIds: adapters.cooperativePlayerIds,
           createSession: function (stage, context) {
             if (context.newCampaign) {
               try { window.localStorage.removeItem('metal-warriors.campaign-mech'); } catch (storageError) {}
@@ -903,6 +904,14 @@
                 stage: stage,
                 originalMech: originalMech,
                 progression: context.progression,
+                cooperativePlayerIds: context.cooperativePlayerIds || adapters.cooperativePlayerIds,
+                claimPickupAuthority: adapters.claimPickupAuthority,
+                resolvePlayerId: adapters.resolvePlayerId,
+                spawnEncounterEnemy: adapters.spawnEncounterEnemy,
+                despawnEncounterEnemy: adapters.despawnEncounterEnemy,
+                onEncounterWaveStart: adapters.onEncounterWaveStart,
+                onEncountersComplete: adapters.onEncountersComplete,
+                onEncounterDispose: adapters.onEncounterDispose,
                 resultContainer: document.body,
                 onRetryMission: function () {
                   if (context && typeof context.retryCurrent === 'function') context.retryCurrent();
@@ -1032,6 +1041,14 @@
                 reportWaveEnemyDefeated: activeSession.reportWaveEnemyDefeated,
                 waveEnemyReachedBase: activeSession.waveEnemyReachedBase,
                 getWaveDefenseSnapshot: activeSession.getWaveDefenseSnapshot,
+                getCooperativeSnapshot: activeSession.getCooperativeSnapshot,
+                getCooperativeScaling: activeSession.getCooperativeScaling,
+                setCooperativePlayers: activeSession.setCooperativePlayers,
+                claimSharedPickup: activeSession.claimSharedPickup,
+                applySharedPickupClaim: activeSession.applySharedPickupClaim,
+                getEncounterSnapshot: activeSession.getEncounterSnapshot,
+                startEncounters: activeSession.startEncounters,
+                reportEncounterEnemyDefeated: activeSession.reportEncounterEnemyDefeated,
                 dispose: function () {
                   try { activeSession.dispose(); }
                   finally { restoreTrainingWorld(); }
@@ -1153,6 +1170,18 @@
       window.MWResetCampaign = function () {
         if (!campaignDirector) throw new Error('O diretor da campanha ainda não foi configurado.');
         return campaignDirector.reset();
+      };
+      window.MWSetCampaignPlayers = function (players) {
+        if (!campaignDirector) throw new Error('O diretor da campanha ainda não foi configurado.');
+        return campaignDirector.setCooperativePlayers(players);
+      };
+      window.MWGetCampaignCooperativeSnapshot = function () {
+        return campaignDirector && campaignDirector.session && typeof campaignDirector.session.getCooperativeSnapshot === 'function'
+          ? campaignDirector.session.getCooperativeSnapshot() : null;
+      };
+      window.MWGetCampaignEncounterSnapshot = function () {
+        return campaignDirector && campaignDirector.session && typeof campaignDirector.session.getEncounterSnapshot === 'function'
+          ? campaignDirector.session.getEncounterSnapshot() : null;
       };
       window.MWGetCampaignSnapshot = function () {
         return campaignDirector ? campaignDirector.getSnapshot() : {
