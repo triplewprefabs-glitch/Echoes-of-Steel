@@ -42,7 +42,9 @@ test("campaign session wires stage runtime, actor factory, gameplay and progress
 });
 
 test("campaign session starts anchored common encounters, scales them, and tracks defeat",async()=>{
-  const ctx=await load(),calls=[];
+  const ctx=await load();
+  setup(ctx);
+  const calls=[];
   let encounterSequence=0;
   const session=ctx.MWCampaignSession.create({
     BABYLON:{},scene:{},
