@@ -447,6 +447,7 @@
           }
         }
         function consumeAcceptedPickup() {
+          if (disposed) return false;
           var currentRecord = actorFactory.getActor(pickupId);
           if (!currentRecord || currentRecord.instance !== nearestPickup || nearestPickup.collected === true) return false;
           nearestPickup.collected = true;
