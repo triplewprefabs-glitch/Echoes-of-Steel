@@ -138,6 +138,22 @@ test("campaign session applies host-authoritative pickup claims before granting 
   session.dispose();
 });
 
+test("campaign pickup defaults to the first configured local player when no resolver is supplied",async()=>{
+  const ctx=await load();
+  setup(ctx);
+  const rewards=[];
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},stage:{id:"local-roster-pickup"},
+    cooperativePlayerIds:["pilot-host","pilot-guest"],
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
+    onPickup:event=>rewards.push(event)
+  });
+  assert.equal(ctx.__campaignGameplayOptions.onPickup({actorId:"hidden-part",rewardId:"rare-part"}),true);
+  assert.equal(rewards[0].playerId,"pilot-host");
+  assert.equal(session.claimSharedPickup("hidden-part","pilot-guest","other-part").claimed,false);
+  session.dispose();
+});
+
 test("campaign session cleans up actor factory when stage construction fails",async()=>{
   const ctx=await load(),calls=setup(ctx,true);
   assert.throws(()=>ctx.MWCampaignSession.create({BABYLON:{},scene:{},stage:{id:"broken"},originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){}}),/load failed/);
