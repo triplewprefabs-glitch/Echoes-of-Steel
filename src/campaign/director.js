@@ -17,6 +17,7 @@
 
     var session = null;
     var activeStageId = null;
+    var cooperativePlayerIds = Array.isArray(options.cooperativePlayerIds) ? options.cooperativePlayerIds.slice() : null;
     var disposed = false;
 
     function snapshot() {
@@ -64,6 +65,7 @@
         previousStageId: Object.prototype.hasOwnProperty.call(lifecycle, 'previousStageId') ? lifecycle.previousStageId : activeStageId,
         newCampaign: lifecycle.newCampaign === true,
         restart: lifecycle.restart === true,
+        cooperativePlayerIds: cooperativePlayerIds ? cooperativePlayerIds.slice() : undefined,
         retryCurrent: function () { return restartCurrent(); },
         returnToCampaignMenu: function (result) {
           var snapshot = exit();
@@ -173,6 +175,25 @@
       return snapshot();
     }
 
+    function setCooperativePlayers(players) {
+      if (disposed) throw new Error('Campaign director is disposed');
+      if (!Array.isArray(players) || players.length < 1 || players.length > 8) {
+        throw new RangeError('Cooperative campaign supports 1 to 8 active players');
+      }
+      var ids = players.map(function (player) {
+        var id = typeof player === 'string' ? player : player && player.id;
+        if (typeof id !== 'string' || !id.trim()) throw new TypeError('each cooperative player requires a non-empty id');
+        return id.trim();
+      });
+      if (new Set(ids).size !== ids.length) throw new TypeError('cooperative player ids must be unique');
+      if (session && typeof session.setCooperativePlayers !== 'function') {
+        throw new Error('Active campaign session does not support cooperative roster updates');
+      }
+      cooperativePlayerIds = ids;
+      if (session) session.setCooperativePlayers(ids);
+      return Object.freeze({ playerCount: ids.length, playerIds: Object.freeze(ids.slice()), cooperative: ids.length > 1 });
+    }
+
     function exit() {
       if (!session) return snapshot();
       var old = session;
@@ -202,6 +223,7 @@
       update: update,
       completeCurrent: completeCurrent,
       restartCurrent: restartCurrent,
+      setCooperativePlayers: setCooperativePlayers,
       exit: exit,
       reset: reset,
       dispose: dispose,
