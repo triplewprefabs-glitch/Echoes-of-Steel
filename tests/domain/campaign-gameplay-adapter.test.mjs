@@ -1426,7 +1426,7 @@ test("rejected shared pickup claim leaves the pickup available",async()=>{
       root:new FakeNode("shared-pickup"),campaignActorId:"shared-part-01",campaignKind:"pickup",collected:false
     }};
     records["shared-part-01"].instance.root.position.set(0,1,0);
-  },{onPickup:event=>{attempts+=1;assert.equal(event.actorId,"shared-part-01");return false;}});
+  },{resolvePlayerId:()=> "player-2",onPickup:event=>{attempts+=1;assert.equal(event.actorId,"shared-part-01");assert.equal(event.playerId,"player-2");return false;}});
   gameplay.controller.exitMech({ eject: false });
   gameplay.pilot.physicsRoot.position.set(0,1,0);
   gameplay.setEnabled(true);
