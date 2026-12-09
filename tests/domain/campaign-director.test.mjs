@@ -239,3 +239,31 @@ test("director stops before creating the next session when the next stage is unc
   assert.throws(() => director.continueCampaign(), /blocked until calibrated/);
   director.dispose();
 });
+
+
+test("director passes the cooperative roster into sessions and forwards roster changes", async () => {
+  const ctx = await load(), registry = ctx.MWCampaignStageRegistry.create();
+  registry.register(stage("campaign-01", 1));
+  const progression = ctx.MWCampaignProgression.create({ stageIds: registry.ids(), storage: memoryStorage() });
+  const observed = [];
+  const director = ctx.MWCampaignDirector.create({
+    registry, progression, cooperativePlayerIds: ["pilot-a", "pilot-b"],
+    createSession(map, lifecycle) {
+      observed.push(lifecycle.cooperativePlayerIds);
+      let roster = lifecycle.cooperativePlayerIds.slice();
+      return {
+        update() {}, dispose() {}, saveForNextStage() {},
+        setCooperativePlayers(players) { roster = players.slice(); observed.push(roster); },
+        getRoster() { return roster.slice(); }
+      };
+    }
+  });
+  director.start();
+  assert.deepEqual(Array.from(observed[0]), ["pilot-a", "pilot-b"]);
+  const snapshot = director.setCooperativePlayers(["pilot-a", "pilot-b", "pilot-c"]);
+  assert.equal(snapshot.playerCount, 3);
+  assert.deepEqual(Array.from(director.session.getRoster()), ["pilot-a", "pilot-b", "pilot-c"]);
+  assert.throws(() => director.setCooperativePlayers(["pilot-a", "pilot-a"]), /unique/);
+  assert.throws(() => director.setCooperativePlayers([]), /1 to 8/);
+  director.dispose();
+});
