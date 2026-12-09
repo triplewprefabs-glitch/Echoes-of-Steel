@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 async function load(){
-  const ctx={Object,Array,Error,TypeError,Number};
+  const ctx={Object,Array,Error,TypeError,Number,Math,Set};
   ctx.window=ctx;
   vm.runInNewContext(await readFile(new URL("../../src/campaign/objectives.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/wave-defense.js",import.meta.url),"utf8"),ctx);
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/encounter-director.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/ship-damage-adapter.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/session.js",import.meta.url),"utf8"),ctx);
   return ctx;
@@ -39,6 +40,34 @@ test("campaign session wires stage runtime, actor factory, gameplay and progress
   assert.equal(session.active,false);
   assert.deepEqual(calls,["factory-create","runtime-create","validate","load:stage-1","actor:neutral","gameplay-create:stage-1","defeat-handler:function","enabled:true","update:0.016","save","save","complete:stage-1","gameplay-dispose","runtime-dispose","factory-dispose"]);
 });
+
+test("campaign session starts anchored common encounters, scales them, and tracks defeat",async()=>{
+  const ctx=await load(),calls=[];
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},
+    stage:{
+      id:"common-encounter-stage",
+      encounters:{
+        spawnPoints:[{id:"west-entry",anchorId:"ship-spawn",offset:{x:2,y:1,z:0}}],
+        waves:[{spawnInterval:0,units:[{enemyDefinitionId:"raider",count:1,spawnPointId:"west-entry"}]}]
+      }
+    },
+    cooperativePlayerIds:["pilot-a","pilot-b"],
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},
+    spawnEncounterEnemy(type,meta){calls.push({type,meta});return "encounter-enemy-1";}
+  });
+  assert.equal(session.getEncounterSnapshot().state,"active");
+  session.update(.016);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].type,"raider");
+  assert.equal(calls[0].meta.spawnAnchorId,"ship-spawn");
+  assert.deepEqual(calls[0].meta.spawnPosition,{x:32,y:9,z:5});
+  assert.equal(session.getEncounterSnapshot().alive,2);
+  assert.equal(session.reportEncounterEnemyDefeated("encounter-enemy-1"),true);
+  assert.equal(session.getEncounterSnapshot().state,"active");
+  session.dispose();
+});
+
 test("campaign session cleans up actor factory when stage construction fails",async()=>{
   const ctx=await load(),calls=setup(ctx,true);
   assert.throws(()=>ctx.MWCampaignSession.create({BABYLON:{},scene:{},stage:{id:"broken"},originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){}}),/load failed/);
