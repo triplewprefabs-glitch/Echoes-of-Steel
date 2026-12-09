@@ -25,7 +25,7 @@
       try { storage = root.localStorage || null; } catch (_) { storage = null; }
     }
     function countConfiguredEnemies() {
-      var total = stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length;
+      var total = (Array.isArray(stage.actors) ? stage.actors : []).filter(function (actor) { return actor.kind === 'enemy'; }).length;
       var encounters = stage.encounters;
       if (encounters && Array.isArray(encounters.waves)) {
         encounters.waves.forEach(function (wave) {
