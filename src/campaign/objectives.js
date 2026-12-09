@@ -3,8 +3,13 @@
 
   var TYPES = Object.freeze(['rescue', 'destroy', 'eliminate', 'defend', 'survive']);
 
-  function create(definitions) {
+  function create(definitions, options) {
     definitions = Array.isArray(definitions) ? definitions : [];
+    options = options || {};
+    var survivalMultiplier = options.survivalDurationMultiplier == null ? 1 : Number(options.survivalDurationMultiplier);
+    if (!Number.isFinite(survivalMultiplier) || survivalMultiplier < 1 || survivalMultiplier > 4) {
+      throw new RangeError('survivalDurationMultiplier must be between 1 and 4');
+    }
     var states = definitions.map(function (definition) {
       if (!definition || typeof definition.id !== 'string' || !definition.id.trim()) {
         throw new TypeError('campaign objective requires a non-empty id');
@@ -15,6 +20,7 @@
       }
       var target = definition.count == null ? 1 : Number(definition.count);
       if (!Number.isInteger(target) || target < 1) throw new TypeError('campaign objective count must be a positive integer');
+      if (definition.type === 'survive') target = Math.ceil(target * survivalMultiplier);
       return { id: definition.id, type: definition.type, description: definition.description,
         targetId: definition.targetId || null, target: target, progress: 0, complete: false };
     });
