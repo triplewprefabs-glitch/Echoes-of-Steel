@@ -1418,6 +1418,27 @@ test("human enemy death creates blood but non-human enemies do not", async () =>
 });
 
 
+test("rejected shared pickup claim leaves the pickup available",async()=>{
+  const ctx=await load();
+  let attempts=0;
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    records["shared-part-01"]={descriptor:{id:"shared-part-01",kind:"pickup",rewardId:"shared-part"},kind:"pickup",instance:{
+      root:new FakeNode("shared-pickup"),campaignActorId:"shared-part-01",campaignKind:"pickup",collected:false
+    }};
+    records["shared-part-01"].instance.root.position.set(0,1,0);
+  },{onPickup:event=>{attempts+=1;assert.equal(event.actorId,"shared-part-01");return false;}});
+  gameplay.controller.exitMech({ eject: false });
+  gameplay.pilot.physicsRoot.position.set(0,1,0);
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown",{code:"KeyE",preventDefault(){}});
+  gameplay.update(.016);
+  assert.equal(attempts,1);
+  assert.equal(actors["shared-part-01"].instance.collected,false);
+  assert.equal(actors["shared-part-01"].descriptor.collected,undefined);
+  assert.equal(actors["shared-part-01"].instance.root.enabled,true);
+  gameplay.dispose();
+});
+
 test("pilot collects a nearby hidden reward pickup once with the existing interaction key",async()=>{
   const ctx=await load();
   const pickups=[];
