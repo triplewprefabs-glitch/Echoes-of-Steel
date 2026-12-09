@@ -53,6 +53,16 @@ test('pickup claim is isolated by stage and rejects non-members', () => {
   assert.throws(() => coop.claimPickup('stage-03', 'hidden-part', 'outsider', 'part-c'), /active campaign player/);
 });
 
+test('pickup identifiers containing delimiters cannot collide across stages', () => {
+  const coop = Coop.create({ playerIds: ['host'] });
+  const first = coop.claimPickup('zone:alpha', 'hidden', 'host', 'part-a');
+  const second = coop.claimPickup('zone', 'alpha:hidden', 'host', 'part-b');
+  assert.equal(first.claimed, true);
+  assert.equal(second.claimed, true);
+  assert.equal(coop.getPickupClaim('zone:alpha', 'hidden').rewardId, 'part-a');
+  assert.equal(coop.getPickupClaim('zone', 'alpha:hidden').rewardId, 'part-b');
+});
+
 test('stage reset clears only that stage pickup claim', () => {
   const coop = Coop.create({ playerIds: ['host'] });
   coop.claimPickup('stage-01', 'pickup', 'host', 'part-a');
