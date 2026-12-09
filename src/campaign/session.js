@@ -137,8 +137,9 @@
       });
       function finalizeAuthorityClaim(result) {
         if (result === false || result == null) return false;
+        if (result !== true && result.claimed !== true) return false;
         var claim = result === true ? request : (result.claim && typeof result.claim === 'object' ? result.claim : result);
-        if (!claim || claim.claimed !== true && result !== true) return false;
+        if (!claim) return false;
         if (claim.stageId !== request.stageId || claim.pickupId !== request.pickupId ||
             claim.playerId !== request.playerId || claim.rewardId !== request.rewardId) return false;
         var accepted = cooperative ? cooperative.applyPickupClaim(claim) : { claimed: true };
