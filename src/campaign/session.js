@@ -115,7 +115,10 @@
         },
         onEnemyDestroyed: function (event) {
           if (objectives && event) objectives.reportMatching('eliminate', event.actorId);
-          if (encounterDirector && event) encounterDirector.reportEnemyDefeated(event.actorId);
+          if (encounterDirector && event && encounterDirector.reportEnemyDefeated(event.actorId)) {
+            var encounterIndex = spawnedEncounterEnemyIds.indexOf(event.actorId);
+            if (encounterIndex >= 0) spawnedEncounterEnemyIds.splice(encounterIndex, 1);
+          }
           if (typeof options.onEnemyDestroyed === 'function') options.onEnemyDestroyed(event);
         },
         resolvePlayerId: options.resolvePlayerId,
