@@ -174,7 +174,7 @@ window.MWStartCampaign();
 
 O módulo `src/campaign/cooperative-scaling.js` estabelece o contrato de balanceamento cooperativo da campanha, separado do Modo Treino e do Editor multiplayer.
 
-- O roster aceita de 1 a 8 jogadores ativos, com IDs não vazios e únicos.
+- O roster aceita de 1 a 8 jogadores ativos, com IDs não vazios e únicos. A entrada do jogo encaminha `cooperativePlayerIds` fornecido em `MWConfigureCampaignDirector(adapters)`; antes de iniciar a sessão, o roster também pode ser definido por `MWSetCampaignPlayers(ids)`. O estado pode ser consultado por `MWGetCampaignCooperativeSnapshot()` e `MWGetCampaignEncounterSnapshot()`.
 - A escala é calculada a partir do número de jogadores: orçamento de inimigos, multiplicador de encontros, extensão de fase e ondas de reforço.
 - O perfil de um jogador preserva os valores-base. Com mais jogadores, o orçamento cresce gradualmente; o runtime de inimigos deverá consumir esse orçamento ao montar encontros e reforços, sem presumir spawns simultâneos.
 - Cada pickup possui uma chave por fase e identidade do item. A primeira reivindicação válida registra jogador e recompensa; reivindicações seguintes da mesma peça são recusadas. A regra é de equipe, não uma cópia por participante.
