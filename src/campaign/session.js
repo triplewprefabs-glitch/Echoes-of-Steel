@@ -47,7 +47,9 @@
     var exitReached = false;
     var defenseOutcome = null;
     var missionResultView = null;
-    var objectives = root.MWCampaignObjectives ? root.MWCampaignObjectives.create(stage.objectives || []) : null;
+    var objectives = root.MWCampaignObjectives ? root.MWCampaignObjectives.create(stage.objectives || [], {
+      survivalDurationMultiplier: cooperativeScaling ? cooperativeScaling.phaseLengthMultiplier : 1
+    }) : null;
     var defenseConfig = options.waveDefense || stage.waveDefense || null;
     var checkpointStorageKey = 'metal-warriors.campaign.checkpoint.' + stage.id;
     var checkpoint = null;
