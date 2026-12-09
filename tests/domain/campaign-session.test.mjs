@@ -66,7 +66,7 @@ test("campaign session starts anchored common encounters, scales them, and track
   assert.equal(calls.length,2);
   assert.equal(calls[0].type,"raider");
   assert.equal(calls[0].meta.spawnAnchorId,"ship-spawn");
-  assert.deepEqual(calls[0].meta.spawnPosition,{x:32,y:9,z:5});
+  assert.deepEqual(JSON.parse(JSON.stringify(calls[0].meta.spawnPosition)),{x:32,y:9,z:5});
   assert.equal(session.getEncounterSnapshot().alive,2);
   assert.equal(session.reportEncounterEnemyDefeated("encounter-enemy-1"),true);
   assert.equal(session.getEncounterSnapshot().state,"active");
