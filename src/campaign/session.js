@@ -136,13 +136,15 @@
         stageId: stage.id, pickupId: event.actorId, playerId: playerId, rewardId: event.rewardId
       });
       function finalizeAuthorityClaim(result) {
-        if (result === false || result == null) return false;
+        if (disposed || result === false || result == null) return false;
         if (result !== true && result.claimed !== true) return false;
         var claim = result === true ? request : (result.claim && typeof result.claim === 'object' ? result.claim : result);
         if (!claim) return false;
         if (claim.stageId !== request.stageId || claim.pickupId !== request.pickupId ||
             claim.playerId !== request.playerId || claim.rewardId !== request.rewardId) return false;
-        var accepted = cooperative ? cooperative.applyPickupClaim(claim) : { claimed: true };
+        var accepted;
+        try { accepted = cooperative ? cooperative.applyPickupClaim(claim) : { claimed: true }; }
+        catch (_) { return false; }
         if (!accepted.claimed) return false;
         if (typeof options.onPickup === 'function') options.onPickup({
           stageId: stage.id, actorId: event.actorId, rewardId: event.rewardId,
@@ -151,14 +153,18 @@
         return true;
       }
       if (typeof options.claimPickupAuthority === 'function') {
-        var authorityResult = options.claimPickupAuthority(request);
+        var authorityResult;
+        try { authorityResult = options.claimPickupAuthority(request); }
+        catch (_) { return false; }
         if (authorityResult && typeof authorityResult.then === 'function') {
           return authorityResult.then(finalizeAuthorityClaim, function () { return false; });
         }
         return finalizeAuthorityClaim(authorityResult);
       }
-      var localClaim = cooperative ? cooperative.claimPickup(stage.id, event.actorId, playerId, event.rewardId) :
-        { claimed: true, alreadyClaimed: false };
+      var localClaim;
+      try { localClaim = cooperative ? cooperative.claimPickup(stage.id, event.actorId, playerId, event.rewardId) :
+        { claimed: true, alreadyClaimed: false }; }
+      catch (_) { return false; }
       if (!localClaim.claimed) return false;
       if (typeof options.onPickup === 'function') options.onPickup({
         stageId: stage.id, actorId: event.actorId, rewardId: event.rewardId,
