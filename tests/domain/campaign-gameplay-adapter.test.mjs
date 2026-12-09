@@ -69,6 +69,7 @@ function setup(ctx, campaignRuntime, configureActors, callbacks) {
     resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:(campaignRuntime && campaignRuntime.projectiles) || {right:{speed:12,damage:8,cooldown:.2}}}),
     campaignRuntime,
     onRescue: callbacks && callbacks.onRescue,
+    resolvePlayerId: callbacks && callbacks.resolvePlayerId,
     onPickup: callbacks && callbacks.onPickup,
     onCheckpointActivated: callbacks && callbacks.onCheckpointActivated
   });
