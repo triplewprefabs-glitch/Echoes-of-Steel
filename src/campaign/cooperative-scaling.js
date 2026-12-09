@@ -70,7 +70,8 @@
         throw new TypeError('stage, pickup, player and reward ids are required');
       }
       if (playerIds.indexOf(playerId) < 0) throw new Error('pickup claimant is not an active campaign player');
-      var key = stageId + ':' + pickupId;
+      // Encode the tuple instead of concatenating delimiters: IDs may contain colons.
+      var key = JSON.stringify([stageId, pickupId]);
       if (claimedPickups.has(key)) return Object.freeze({
         claimed: false,
         alreadyClaimed: true,
