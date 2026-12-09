@@ -58,6 +58,8 @@
     var waveDefense = null;
     var encounterDirector = null;
     var spawnedEncounterEnemyIds = [];
+    var spawnedEncounterActorHandles = Object.create(null);
+    var encounterActorSequence = 0;
     var shipDamageAdapter = null;
     var shipDamageVisuals = null;
     var missionResultScreen = null;
@@ -73,6 +75,58 @@
     var defenseConfig = options.waveDefense || stage.waveDefense || null;
     var checkpointStorageKey = 'metal-warriors.campaign.checkpoint.' + stage.id;
     var checkpoint = null;
+    function spawnRuntimeEncounterEnemy(enemyDefinitionId, meta) {
+      if (!actorFactory || typeof actorFactory.create !== 'function' || !gameplay ||
+          typeof gameplay.createEnemyBehavior !== 'function') {
+        throw new Error('Campaign runtime does not support dynamic encounter actors');
+      }
+      encounterActorSequence += 1;
+      var actorId = stage.id + ':encounter:' + encounterActorSequence;
+      var handle = actorFactory.create({
+        id: actorId,
+        kind: 'enemy',
+        enemyDefinitionId: enemyDefinitionId,
+        position: { x: meta.spawnPosition.x, y: meta.spawnPosition.y, z: meta.spawnPosition.z }
+      }, {
+        scene: scene,
+        parent: loadedStage.root,
+        stageId: loadedStage.stageId,
+        stageNumber: stage.referenceImage,
+        stage: stage,
+        generation: loadedStage.generation
+      });
+      try {
+        var actor = handle && handle.instance;
+        var behaviorConfig = actor && actor.campaignBehaviorConfig;
+        if (!actor || !behaviorConfig) {
+          throw new Error('Encounter enemy definition requires a registered AI behavior profile: ' + enemyDefinitionId);
+        }
+        gameplay.createEnemyBehavior(actorId, behaviorConfig, actor.campaignBehaviorCallbacks || {});
+        spawnedEncounterActorHandles[actorId] = handle;
+        return actorId;
+      } catch (error) {
+        if (handle && typeof handle.dispose === 'function') handle.dispose();
+        throw error;
+      }
+    }
+    function despawnEncounterEnemyRuntime(actorId) {
+      var handle = spawnedEncounterActorHandles[actorId];
+      if (handle) {
+        if (gameplay && typeof gameplay.removeEnemyActor === 'function') gameplay.removeEnemyActor(actorId);
+        delete spawnedEncounterActorHandles[actorId];
+        if (typeof handle.dispose === 'function') handle.dispose();
+        return true;
+      }
+      if (typeof options.despawnEncounterEnemy === 'function') {
+        options.despawnEncounterEnemy(actorId);
+        return true;
+      }
+      return false;
+    }
+    function forgetEncounterEnemy(actorId) {
+      var index = spawnedEncounterEnemyIds.indexOf(actorId);
+      if (index >= 0) spawnedEncounterEnemyIds.splice(index, 1);
+    }
     if (storage && typeof storage.getItem === 'function') {
       try {
         var savedCheckpoint = JSON.parse(storage.getItem(checkpointStorageKey) || 'null');
@@ -134,8 +188,8 @@
         onEnemyDestroyed: function (event) {
           if (objectives && event) objectives.reportMatching('eliminate', event.actorId);
           if (encounterDirector && event && encounterDirector.reportEnemyDefeated(event.actorId)) {
-            var encounterIndex = spawnedEncounterEnemyIds.indexOf(event.actorId);
-            if (encounterIndex >= 0) spawnedEncounterEnemyIds.splice(encounterIndex, 1);
+            forgetEncounterEnemy(event.actorId);
+            despawnEncounterEnemyRuntime(event.actorId);
           }
           if (typeof options.onEnemyDestroyed === 'function') options.onEnemyDestroyed(event);
         },
@@ -179,9 +233,6 @@
         if (!root.MWCampaignEncounterDirector || typeof root.MWCampaignEncounterDirector.create !== 'function') {
           throw new Error('Campaign encounter director module is not loaded');
         }
-        if (typeof options.spawnEncounterEnemy !== 'function') {
-          throw new TypeError('spawnEncounterEnemy adapter is required when common encounters are configured');
-        }
         var encounterSpawnPoints = Object.create(null);
         stage.encounters.spawnPoints.forEach(function (point) { encounterSpawnPoints[point.id] = point; });
         function resolveEncounterAnchor(id, offset) {
@@ -203,11 +254,14 @@
             var point = encounterSpawnPoints[meta.spawnPointId];
             if (!point) throw new Error('Unknown encounter spawn point: ' + meta.spawnPointId);
             var spawnPosition = resolveEncounterAnchor(point.anchorId, point.offset);
-            var id = options.spawnEncounterEnemy(enemyDefinitionId, Object.assign({}, meta, {
+            var spawnMeta = Object.assign({}, meta, {
               stageId: stage.id,
               spawnPosition: spawnPosition,
               spawnAnchorId: point.anchorId
-            }));
+            });
+            var id = typeof options.spawnEncounterEnemy === 'function'
+              ? options.spawnEncounterEnemy(enemyDefinitionId, spawnMeta)
+              : spawnRuntimeEncounterEnemy(enemyDefinitionId, spawnMeta);
             if (id != null) spawnedEncounterEnemyIds.push(id);
             return id;
           },
@@ -491,9 +545,7 @@
       try {
         var remainingEncounterEnemies = spawnedEncounterEnemyIds.slice();
         spawnedEncounterEnemyIds.length = 0;
-        if (typeof options.despawnEncounterEnemy === 'function') {
-          remainingEncounterEnemies.forEach(function (id) { options.despawnEncounterEnemy(id); });
-        }
+        remainingEncounterEnemies.forEach(function (id) { despawnEncounterEnemyRuntime(id); });
         if (typeof options.onEncounterDispose === 'function') options.onEncounterDispose(remainingEncounterEnemies);
       } catch (error) { if (!cleanupError) cleanupError = error; }
       try {
@@ -557,7 +609,7 @@
       reportEncounterEnemyDefeated: function (id) {
         if (disposed || !encounterDirector) return false;
         var handled = encounterDirector.reportEnemyDefeated(id);
-        if (handled) { var index = spawnedEncounterEnemyIds.indexOf(id); if (index >= 0) spawnedEncounterEnemyIds.splice(index, 1); }
+        if (handled) { forgetEncounterEnemy(id); despawnEncounterEnemyRuntime(id); }
         return handled;
       },
       reportWaveEnemyDefeated: reportWaveEnemyDefeated,
