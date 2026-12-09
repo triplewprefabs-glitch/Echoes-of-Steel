@@ -38,6 +38,8 @@
     var runtime = null;
     var gameplay = null;
     var waveDefense = null;
+    var encounterDirector = null;
+    var spawnedEncounterEnemyIds = [];
     var shipDamageAdapter = null;
     var shipDamageVisuals = null;
     var missionResultScreen = null;
@@ -113,6 +115,7 @@
         },
         onEnemyDestroyed: function (event) {
           if (objectives && event) objectives.reportMatching('eliminate', event.actorId);
+          if (encounterDirector && event) encounterDirector.reportEnemyDefeated(event.actorId);
           if (typeof options.onEnemyDestroyed === 'function') options.onEnemyDestroyed(event);
         },
         resolvePlayerId: options.resolvePlayerId,
@@ -151,6 +154,47 @@
         autoStart: options.autoStart
       });
       gameplay.setEnabled(options.enabled !== false);
+      if (stage.encounters) {
+        if (!root.MWCampaignEncounterDirector || typeof root.MWCampaignEncounterDirector.create !== 'function') {
+          throw new Error('Campaign encounter director module is not loaded');
+        }
+        if (typeof options.spawnEncounterEnemy !== 'function') {
+          throw new TypeError('spawnEncounterEnemy adapter is required when common encounters are configured');
+        }
+        var encounterSpawnPoints = Object.create(null);
+        stage.encounters.spawnPoints.forEach(function (point) { encounterSpawnPoints[point.id] = point; });
+        function resolveEncounterAnchor(id, offset) {
+          var mesh = loadedStage.meshes.find(function (candidate) {
+            return candidate && candidate.metadata && candidate.metadata.sceneObjectId === id;
+          });
+          if (!mesh) throw new Error('Encounter spawn anchor mesh is missing: ' + id);
+          var position = typeof mesh.getAbsolutePosition === 'function' ? mesh.getAbsolutePosition() : mesh.position;
+          if (!position || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(position[key]); })) {
+            throw new TypeError('Encounter spawn anchor has no finite world position: ' + id);
+          }
+          offset = offset || { x: 0, y: 0, z: 0 };
+          return { x: position.x + offset.x, y: position.y + offset.y, z: position.z + offset.z };
+        }
+        encounterDirector = root.MWCampaignEncounterDirector.create({
+          waves: stage.encounters.waves,
+          scaling: cooperativeScaling,
+          spawnEnemy: function (enemyDefinitionId, meta) {
+            var point = encounterSpawnPoints[meta.spawnPointId];
+            if (!point) throw new Error('Unknown encounter spawn point: ' + meta.spawnPointId);
+            var spawnPosition = resolveEncounterAnchor(point.anchorId, point.offset);
+            var id = options.spawnEncounterEnemy(enemyDefinitionId, Object.assign({}, meta, {
+              stageId: stage.id,
+              spawnPosition: spawnPosition,
+              spawnAnchorId: point.anchorId
+            }));
+            if (id != null) spawnedEncounterEnemyIds.push(id);
+            return id;
+          },
+          onComplete: options.onEncountersComplete,
+          onWaveStart: options.onEncounterWaveStart
+        });
+        if (stage.encounters.autoStart !== false) encounterDirector.start();
+      }
       if (defenseConfig) {
         if (root.MWCampaignShipDamageAdapter && typeof root.MWCampaignShipDamageAdapter.create === 'function') {
           shipDamageAdapter = root.MWCampaignShipDamageAdapter.create({
@@ -278,6 +322,7 @@
       if (disposed) return false;
       if (defenseOutcome !== 'defeat') gameplay.update(dt);
       if (objectives && defenseOutcome !== 'defeat' && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
+      if (encounterDirector) encounterDirector.update(dt);
       if (waveDefense) waveDefense.update(dt);
       if (shipDamageVisuals) shipDamageVisuals.update(dt);
       if (!exitReached) {
@@ -290,9 +335,10 @@
           var dz = position.z - loadedStage.exit.z;
           var withinExit = Math.abs(dx) <= 1.6 && Math.abs(dy) <= 1.5 && Math.abs(dz) <= 1.1;
           var defenseComplete = !waveDefense || waveDefense.getSnapshot().state === 'victory';
+          var encountersComplete = !encounterDirector || encounterDirector.getSnapshot().state === 'victory';
           var objectivesComplete = !objectives || objectives.isComplete();
           var pilotAlive = !gameplay.pilot || (gameplay.pilot.hp > 0 && !(gameplay.pilot.pilotVisual && gameplay.pilot.pilotVisual.dead));
-          if (withinExit && defenseComplete && objectivesComplete && pilotAlive) {
+          if (withinExit && defenseComplete && encountersComplete && objectivesComplete && pilotAlive) {
             exitReached = true;
             if (typeof options.onExitReached === 'function') options.onExitReached({
               stageId: stage.id, position: { x: position.x, y: position.y, z: position.z }
@@ -420,6 +466,15 @@
       disposed = true;
       var cleanupError = null;
       try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }
+      try { if (encounterDirector) encounterDirector.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
+      try {
+        var remainingEncounterEnemies = spawnedEncounterEnemyIds.slice();
+        spawnedEncounterEnemyIds.length = 0;
+        if (typeof options.despawnEncounterEnemy === 'function') {
+          remainingEncounterEnemies.forEach(function (id) { options.despawnEncounterEnemy(id); });
+        }
+        if (typeof options.onEncounterDispose === 'function') options.onEncounterDispose(remainingEncounterEnemies);
+      } catch (error) { if (!cleanupError) cleanupError = error; }
       try {
         var remainingWaveEnemies = spawnedWaveEnemyIds.slice();
         spawnedWaveEnemyIds.length = 0;
@@ -453,16 +508,16 @@
       getCooperativeScaling: function () { return cooperativeScaling; },
       setCooperativePlayers: function (players) {
         if (!cooperative || disposed) throw new Error('Cooperative campaign is unavailable');
-        if (waveDefense && waveDefense.getSnapshot().state !== 'ready') {
+        if ((waveDefense && waveDefense.getSnapshot().state !== 'ready') ||
+            (encounterDirector && encounterDirector.getSnapshot().state !== 'ready')) {
           throw new Error('Cooperative roster must be finalized before defense waves start');
         }
         cooperative.setPlayers(players);
         cooperativeScaling = cooperative.getScaling({
           baseEnemyCount: stage.actors.filter(function (actor) { return actor.kind === 'enemy'; }).length
         });
-        if (waveDefense && typeof waveDefense.setScaling === 'function') {
-          waveDefense.setScaling(cooperativeScaling);
-        }
+        if (waveDefense && typeof waveDefense.setScaling === 'function') waveDefense.setScaling(cooperativeScaling);
+        if (encounterDirector && typeof encounterDirector.setScaling === 'function') encounterDirector.setScaling(cooperativeScaling);
         return cooperative.getSnapshot();
       },
       claimSharedPickup: function (pickupId, playerId, rewardId) {
@@ -478,6 +533,14 @@
       pushDebris: pushDebris,
       getDebrisState: getDebrisState,
       startWaveDefense: startWaveDefense,
+      startEncounters: function () { return !disposed && encounterDirector ? encounterDirector.start() : false; },
+      getEncounterSnapshot: function () { return encounterDirector ? encounterDirector.getSnapshot() : null; },
+      reportEncounterEnemyDefeated: function (id) {
+        if (disposed || !encounterDirector) return false;
+        var handled = encounterDirector.reportEnemyDefeated(id);
+        if (handled) { var index = spawnedEncounterEnemyIds.indexOf(id); if (index >= 0) spawnedEncounterEnemyIds.splice(index, 1); }
+        return handled;
+      },
       reportWaveEnemyDefeated: reportWaveEnemyDefeated,
       waveEnemyReachedBase: waveEnemyReachedBase,
       getWaveDefenseSnapshot: getWaveDefenseSnapshot,
