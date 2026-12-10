@@ -2031,8 +2031,14 @@
           var enemyPhysics = ensureEnemyPhysics(actor);
           var p = enemyPhysics && enemyPhysics.position;
           if (!p || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(p[key]); })) return null;
+          var actorRecord = actorFactory.getActor(actor.campaignActorId);
+          var spawnPosition = actorRecord && actorRecord.descriptor && actorRecord.descriptor.position;
           return {
             actorId: actor.campaignActorId,
+            enemyDefinitionId: actorRecord && actorRecord.descriptor && actorRecord.descriptor.enemyDefinitionId || null,
+            spawnPosition: spawnPosition && ['x', 'y', 'z'].every(function (key) { return Number.isFinite(spawnPosition[key]); })
+              ? { x: spawnPosition.x, y: spawnPosition.y, z: spawnPosition.z }
+              : { x: p.x, y: p.y, z: p.z },
             position: { x: p.x, y: p.y, z: p.z },
             hp: Number.isFinite(actor.hp) ? actor.hp : null,
             maxHp: Number.isFinite(actor.maxHp) ? actor.maxHp : null,
