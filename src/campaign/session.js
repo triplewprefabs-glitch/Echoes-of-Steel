@@ -399,7 +399,7 @@
           onComplete: options.onEncountersComplete,
           onWaveStart: options.onEncounterWaveStart
         });
-        if (stage.encounters.autoStart !== false) encounterDirector.start();
+        if (stage.encounters.autoStart !== false && (!options.network || options.network.role !== 'client')) encounterDirector.start();
       }
       if (defenseConfig) {
         if (root.MWCampaignShipDamageAdapter && typeof root.MWCampaignShipDamageAdapter.create === 'function') {
