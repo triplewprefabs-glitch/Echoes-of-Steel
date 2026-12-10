@@ -27,6 +27,7 @@
     var pendingPickupClaims = Object.create(null);
     var enemyBehaviors = [];
     var enemyBehaviorByActorId = Object.create(null);
+    var enemyAuthority = options.enemyAuthority !== false;
     var activeRig = null;
     var originalRig = null;
     var lastCompletedInteractionPosition = null;
@@ -545,6 +546,7 @@
     }
 
     function damageEnemy(actorId, amount, source, hitPosition) {
+      if (!enemyAuthority) return { handled: false, ignored: true, reason: 'enemy-authority-is-remote', actorId: actorId };
       var record = actorFactory.getActor(actorId);
       if (!record || record.kind !== 'enemy' || !record.instance) {
         return { handled: false, ignored: true, reason: 'unknown-enemy', actorId: actorId };
@@ -1886,7 +1888,7 @@
       collideDebrisWithEnemies();
       updateDetachedParts(dt);
       updateBloodEffects(dt);
-      enemyBehaviors.forEach(function (behavior) { behavior.update(dt); });
+      if (enemyAuthority) enemyBehaviors.forEach(function (behavior) { behavior.update(dt); });
       if (activeRig && options.camera && typeof options.camera.setTarget === 'function') {
         var target = new B.Vector3(activeRig.physicsRoot.position.x, activeRig.physicsRoot.position.y + 0.5, 0);
         options.camera.setTarget(target);
@@ -1989,6 +1991,66 @@
       playerTargetId: PLAYER_TARGET_ID,
       createEnemyCombatAdapter: createEnemyCombatAdapter,
       removeEnemyActor: removeEnemyActor,
+      setEnemyAuthority: function (value) {
+        enemyAuthority = value !== false;
+        return enemyAuthority;
+      },
+      getNetworkSnapshot: function (playerId) {
+        if (typeof playerId !== 'string' || !playerId.trim()) throw new TypeError('Network player ID is required');
+        var rig = getPlayerRig();
+        var physics = rig && rig.physicsRoot;
+        var position = physics && physics.position;
+        if (!position || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(position[key]); })) {
+          throw new Error('Active campaign player has no valid network position');
+        }
+        var player = {
+          playerId: playerId,
+          position: { x: position.x, y: position.y, z: position.z },
+          velocityY: Number.isFinite(rig.velocityY) ? rig.velocityY : 0,
+          facing: rig.facing === -1 ? -1 : 1,
+          hp: Number.isFinite(rig.hp) ? rig.hp : 0,
+          maxHp: Number.isFinite(rig.maxHp) ? rig.maxHp : 0,
+          mode: controller && controller.mode === 'pilot' ? 'pilot' : 'mech',
+          mechDefinitionId: rig.mechDefinitionId || (rig.loadout && rig.loadout.mechDefinitionId) || null,
+          defeated: playerDefeated
+        };
+        var enemies = typeof actorFactory.getActors === 'function' ? actorFactory.getActors().filter(function (actor) {
+          return actor && actor.campaignKind === 'enemy' && actor.campaignActorId;
+        }).map(function (actor) {
+          var enemyPhysics = ensureEnemyPhysics(actor);
+          var p = enemyPhysics && enemyPhysics.position;
+          if (!p || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(p[key]); })) return null;
+          return {
+            actorId: actor.campaignActorId,
+            position: { x: p.x, y: p.y, z: p.z },
+            hp: Number.isFinite(actor.hp) ? actor.hp : null,
+            maxHp: Number.isFinite(actor.maxHp) ? actor.maxHp : null,
+            facing: actor.facing === -1 ? -1 : 1,
+            destroyed: actor.destroyed === true
+          };
+        }).filter(Boolean) : [];
+        return { player: player, enemies: enemies };
+      },
+      applyNetworkEnemyState: function (state) {
+        if (!state || typeof state.actorId !== 'string' ||
+            !state.position || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(state.position[key]); })) return false;
+        var record = actorFactory.getActor(state.actorId);
+        if (!record || record.kind !== 'enemy' || !record.instance) return false;
+        var enemy = record.instance;
+        var physics = ensureEnemyPhysics(enemy);
+        if (!physics || !physics.position) return false;
+        physics.position.set(state.position.x, state.position.y, state.position.z);
+        if (Number.isFinite(state.hp)) enemy.hp = Math.max(0, state.hp);
+        if (Number.isFinite(state.maxHp)) enemy.maxHp = Math.max(0, state.maxHp);
+        if (state.facing === -1 || state.facing === 1) enemy.facing = state.facing;
+        enemy.destroyed = state.destroyed === true;
+        record.descriptor.destroyed = enemy.destroyed;
+        if (enemy.destroyed) {
+          if (typeof physics.setEnabled === 'function') physics.setEnabled(false);
+          if (enemy.root && typeof enemy.root.setEnabled === 'function') enemy.root.setEnabled(false);
+        }
+        return true;
+      },
       createEnemyBehavior: function (enemyActorId, config, callbacks) {
         var record = actorFactory.getActor(enemyActorId);
         if (!record || record.kind !== 'enemy') return null;
