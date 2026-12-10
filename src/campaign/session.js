@@ -60,6 +60,7 @@
     var networkSync = null;
     var spawnedEncounterEnemyIds = [];
     var spawnedEncounterActorHandles = Object.create(null);
+    var spawnedNetworkEnemyActorHandles = Object.create(null);
     var encounterActorSequence = 0;
     var shipDamageAdapter = null;
     var shipDamageVisuals = null;
@@ -123,6 +124,44 @@
         return true;
       }
       return false;
+    }
+    function spawnRemoteNetworkEnemy(state) {
+      if (!state || typeof state.actorId !== 'string' || !state.actorId.trim() ||
+          typeof state.enemyDefinitionId !== 'string' || !state.enemyDefinitionId.trim() ||
+          !state.spawnPosition || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(state.spawnPosition[key]); }) ||
+          !actorFactory || typeof actorFactory.create !== 'function' || !loadedStage) return false;
+      if (actorFactory.getActor(state.actorId)) return true;
+      var handle = actorFactory.create({
+        id: state.actorId,
+        kind: 'enemy',
+        enemyDefinitionId: state.enemyDefinitionId,
+        position: {
+          x: state.spawnPosition.x,
+          y: state.spawnPosition.y,
+          z: state.spawnPosition.z
+        }
+      }, {
+        scene: scene,
+        parent: loadedStage.root,
+        stageId: loadedStage.stageId,
+        stageNumber: stage.referenceImage,
+        stage: stage,
+        generation: loadedStage.generation
+      });
+      if (!handle || !handle.instance) {
+        if (handle && typeof handle.dispose === 'function') handle.dispose();
+        return false;
+      }
+      spawnedNetworkEnemyActorHandles[state.actorId] = handle;
+      return true;
+    }
+    function despawnRemoteNetworkEnemy(actorId) {
+      var handle = spawnedNetworkEnemyActorHandles[actorId];
+      if (!handle) return false;
+      if (gameplay && typeof gameplay.removeEnemyActor === 'function') gameplay.removeEnemyActor(actorId);
+      delete spawnedNetworkEnemyActorHandles[actorId];
+      if (typeof handle.dispose === 'function') handle.dispose();
+      return true;
     }
     function forgetEncounterEnemy(actorId) {
       var index = spawnedEncounterEnemyIds.indexOf(actorId);
@@ -299,6 +338,14 @@
           onRemotePlayerState: function (state) {
             if (typeof options.applyRemotePlayerState === 'function') options.applyRemotePlayerState(state);
             if (typeof options.onRemotePlayerState === 'function') options.onRemotePlayerState(state);
+          },
+          onEnemySpawn: function (state) {
+            if (networkOptions.role === 'client') spawnRemoteNetworkEnemy(state);
+            if (typeof options.onNetworkEnemySpawn === 'function') options.onNetworkEnemySpawn(state);
+          },
+          onEnemyDespawn: function (actorId) {
+            if (networkOptions.role === 'client') despawnRemoteNetworkEnemy(actorId);
+            if (typeof options.onNetworkEnemyDespawn === 'function') options.onNetworkEnemyDespawn(actorId);
           },
           onEnemyState: function (state) {
             if (typeof gameplay.applyNetworkEnemyState === 'function') gameplay.applyNetworkEnemyState(state);
@@ -626,6 +673,9 @@
       disposed = true;
       var cleanupError = null;
       try { if (networkSync) networkSync.dispose(); } catch (error) { cleanupError = error; }
+      try {
+        Object.keys(spawnedNetworkEnemyActorHandles).forEach(function (id) { despawnRemoteNetworkEnemy(id); });
+      } catch (error) { if (!cleanupError) cleanupError = error; }
       try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }
       try { if (encounterDirector) encounterDirector.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try {
