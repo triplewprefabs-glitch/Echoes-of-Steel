@@ -1,0 +1,242 @@
+(function (root) {
+  'use strict';
+
+  var PROTOCOL = 'mw-campaign-sync';
+  var VERSION = 1;
+
+  function validId(value) {
+    return typeof value === 'string' && value.trim().length > 0;
+  }
+
+  function finiteVector(value) {
+    return !!value && Number.isFinite(value.x) && Number.isFinite(value.y) && Number.isFinite(value.z);
+  }
+
+  function copyVector(value) {
+    return { x: value.x, y: value.y, z: value.z };
+  }
+
+  function normalizePlayer(value, expectedId) {
+    if (!value || !validId(value.playerId) || value.playerId !== expectedId || !finiteVector(value.position)) return null;
+    return {
+      playerId: value.playerId,
+      position: copyVector(value.position),
+      velocityY: Number.isFinite(value.velocityY) ? value.velocityY : 0,
+      facing: value.facing === -1 ? -1 : 1,
+      hp: Number.isFinite(value.hp) ? Math.max(0, value.hp) : null,
+      maxHp: Number.isFinite(value.maxHp) ? Math.max(0, value.maxHp) : null,
+      mode: value.mode === 'pilot' ? 'pilot' : 'mech',
+      mechDefinitionId: validId(value.mechDefinitionId) ? value.mechDefinitionId : null,
+      defeated: value.defeated === true
+    };
+  }
+
+  function normalizeEnemy(value) {
+    if (!value || !validId(value.actorId) || !finiteVector(value.position)) return null;
+    return {
+      actorId: value.actorId,
+      position: copyVector(value.position),
+      hp: Number.isFinite(value.hp) ? Math.max(0, value.hp) : null,
+      maxHp: Number.isFinite(value.maxHp) ? Math.max(0, value.maxHp) : null,
+      facing: value.facing === -1 ? -1 : 1,
+      destroyed: value.destroyed === true
+    };
+  }
+
+  function interpolateVector(from, to, alpha) {
+    return {
+      x: from.x + (to.x - from.x) * alpha,
+      y: from.y + (to.y - from.y) * alpha,
+      z: from.z + (to.z - from.z) * alpha
+    };
+  }
+
+  function create(options) {
+    options = options || {};
+    var role = options.role;
+    if (role !== 'host' && role !== 'client') throw new TypeError('Campaign network role must be host or client');
+    if (!validId(options.sessionId)) throw new TypeError('Campaign network sessionId is required');
+    if (!validId(options.localPlayerId)) throw new TypeError('Campaign network localPlayerId is required');
+    if (!Array.isArray(options.playerIds) || options.playerIds.length < 1 || options.playerIds.length > 8) {
+      throw new RangeError('Campaign network roster must contain 1 to 8 players');
+    }
+    var playerIds = options.playerIds.map(function (id) {
+      if (!validId(id)) throw new TypeError('Campaign network player IDs must be non-empty');
+      return id.trim();
+    });
+    if (playerIds.indexOf(options.localPlayerId) < 0 || new Set(playerIds).size !== playerIds.length) {
+      throw new Error('Campaign network local player must belong to a unique active roster');
+    }
+    var hostPlayerId = options.hostPlayerId || playerIds[0];
+    if (playerIds.indexOf(hostPlayerId) < 0) throw new Error('Campaign network host must belong to the active roster');
+    var transport = options.transport;
+    if (!transport || typeof transport.subscribe !== 'function' || typeof transport.send !== 'function') {
+      throw new TypeError('Campaign transport must provide subscribe(handler) and send(message)');
+    }
+    if (role === 'host' && typeof transport.broadcast !== 'function') {
+      throw new TypeError('Host campaign transport must provide broadcast(message)');
+    }
+    if (typeof options.getLocalSnapshot !== 'function') throw new TypeError('Campaign local snapshot provider is required');
+
+    var tickInterval = Number.isFinite(options.tickInterval) && options.tickInterval > 0 ? options.tickInterval : 1 / 20;
+    var interpolationRate = Number.isFinite(options.interpolationRate) && options.interpolationRate > 0 ? options.interpolationRate : 12;
+    var elapsed = 0;
+    var sequence = 0;
+    var disposed = false;
+    var incomingSequences = Object.create(null);
+    var remotePlayers = Object.create(null);
+    var remoteEnemies = Object.create(null);
+    var unsubscribe = null;
+    var onRemotePlayerState = options.onRemotePlayerState;
+    var onEnemyState = options.onEnemyState;
+
+    function nextSequence(senderId) {
+      incomingSequences[senderId] = (incomingSequences[senderId] || 0) + 1;
+      return incomingSequences[senderId];
+    }
+
+    function makeEnvelope(type, payload) {
+      sequence += 1;
+      return {
+        protocol: PROTOCOL,
+        version: VERSION,
+        type: type,
+        sessionId: options.sessionId,
+        senderId: options.localPlayerId,
+        sequence: sequence,
+        payload: payload
+      };
+    }
+
+    function acceptPlayerState(value, expectedId) {
+      var player = normalizePlayer(value, expectedId);
+      if (!player) return false;
+      var current = remotePlayers[expectedId];
+      remotePlayers[expectedId] = {
+        current: current ? current.current : player,
+        target: player
+      };
+      return true;
+    }
+
+    function handleMessage(message) {
+      if (disposed || !message || message.protocol !== PROTOCOL || message.version !== VERSION ||
+          message.sessionId !== options.sessionId || !validId(message.senderId) ||
+          !Number.isInteger(message.sequence) || message.sequence < 1 || !message.payload) return false;
+      if (playerIds.indexOf(message.senderId) < 0 || message.senderId === options.localPlayerId) return false;
+      if (message.sequence <= (incomingSequences[message.senderId] || 0)) return false;
+
+      if (message.type === 'player-state' && role === 'host') {
+        if (message.senderId === hostPlayerId) return false;
+        var player = normalizePlayer(message.payload.player, message.senderId);
+        if (!player) return false;
+        incomingSequences[message.senderId] = message.sequence;
+        acceptPlayerState(player, message.senderId);
+        return true;
+      }
+
+      if (message.type === 'world-state' && role === 'client' && message.senderId === hostPlayerId) {
+        if (!Array.isArray(message.payload.players) || !Array.isArray(message.payload.enemies)) return false;
+        var nextPlayers = [];
+        var nextEnemies = [];
+        for (var i = 0; i < message.payload.players.length; i += 1) {
+          var playerId = message.payload.players[i] && message.payload.players[i].playerId;
+          if (playerIds.indexOf(playerId) < 0 || playerId === options.localPlayerId) continue;
+          var normalizedPlayer = normalizePlayer(message.payload.players[i], playerId);
+          if (!normalizedPlayer) return false;
+          nextPlayers.push(normalizedPlayer);
+        }
+        for (var j = 0; j < message.payload.enemies.length; j += 1) {
+          var enemy = normalizeEnemy(message.payload.enemies[j]);
+          if (!enemy) return false;
+          nextEnemies.push(enemy);
+        }
+        incomingSequences[message.senderId] = message.sequence;
+        nextPlayers.forEach(function (state) { acceptPlayerState(state, state.playerId); });
+        nextEnemies.forEach(function (state) {
+          var current = remoteEnemies[state.actorId];
+          remoteEnemies[state.actorId] = {
+            current: current ? current.current : state,
+            target: state
+          };
+        });
+        return true;
+      }
+      return false;
+    }
+
+    unsubscribe = transport.subscribe(handleMessage);
+    if (typeof unsubscribe !== 'function') unsubscribe = function () {};
+
+    function update(dt) {
+      if (disposed || !Number.isFinite(dt) || dt < 0) return false;
+      elapsed += dt;
+      Object.keys(remotePlayers).forEach(function (id) {
+        var entry = remotePlayers[id];
+        entry.current = Object.assign({}, entry.target, {
+          position: interpolateVector(entry.current.position, entry.target.position, Math.min(1, dt * interpolationRate))
+        });
+        if (typeof onRemotePlayerState === 'function') onRemotePlayerState(entry.current);
+      });
+      Object.keys(remoteEnemies).forEach(function (id) {
+        var entry = remoteEnemies[id];
+        entry.current = Object.assign({}, entry.target, {
+          position: interpolateVector(entry.current.position, entry.target.position, Math.min(1, dt * interpolationRate))
+        });
+        if (typeof onEnemyState === 'function') onEnemyState(entry.current);
+      });
+      if (elapsed < tickInterval) return true;
+      elapsed = 0;
+      var local = options.getLocalSnapshot();
+      if (!local || !local.player) return false;
+      var localPlayer = normalizePlayer(local.player, options.localPlayerId);
+      if (!localPlayer) return false;
+      if (role === 'client') {
+        transport.send(makeEnvelope('player-state', { player: localPlayer }));
+      } else {
+        var players = [localPlayer];
+        Object.keys(remotePlayers).forEach(function (id) { players.push(remotePlayers[id].target); });
+        transport.broadcast(makeEnvelope('world-state', {
+          players: players,
+          enemies: Array.isArray(local.enemies) ? local.enemies.map(normalizeEnemy).filter(Boolean) : []
+        }));
+      }
+      return true;
+    }
+
+    function getSnapshot() {
+      return Object.freeze({
+        role: role,
+        sessionId: options.sessionId,
+        localPlayerId: options.localPlayerId,
+        hostPlayerId: hostPlayerId,
+        playerCount: playerIds.length,
+        sequence: sequence,
+        remotePlayerIds: Object.freeze(Object.keys(remotePlayers)),
+        remoteEnemyIds: Object.freeze(Object.keys(remoteEnemies)),
+        disposed: disposed
+      });
+    }
+
+    function dispose() {
+      if (disposed) return;
+      disposed = true;
+      if (typeof unsubscribe === 'function') unsubscribe();
+      Object.keys(remotePlayers).forEach(function (id) { delete remotePlayers[id]; });
+      Object.keys(remoteEnemies).forEach(function (id) { delete remoteEnemies[id]; });
+    }
+
+    return Object.freeze({
+      update: update,
+      handleMessage: handleMessage,
+      getSnapshot: getSnapshot,
+      dispose: dispose
+    });
+  }
+
+  root.MWCampaignNetworkSync = Object.freeze({
+    create: create,
+    protocol: PROTOCOL,
+    version: VERSION
+  });
+})(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
