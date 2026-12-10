@@ -235,6 +235,9 @@
           if (objectives && event) objectives.reportMatching('destroy', event.actorId);
           if (typeof options.onActorDestroyed === 'function') options.onActorDestroyed(event);
         },
+        onEnemyDamageRequest: function (intent) {
+          return !!(networkSync && networkSync.sendCombatIntent(intent));
+        },
         onEnemyDestroyed: function (event) {
           if (objectives && event) objectives.reportMatching('eliminate', event.actorId);
           if (encounterDirector && event && encounterDirector.reportEnemyDefeated(event.actorId)) {
@@ -298,6 +301,13 @@
           onEnemyState: function (state) {
             if (typeof gameplay.applyNetworkEnemyState === 'function') gameplay.applyNetworkEnemyState(state);
             if (typeof options.onNetworkEnemyState === 'function') options.onNetworkEnemyState(state);
+          },
+          onCombatIntent: function (intent) {
+            var source = 'remote-player:' + intent.playerId;
+            if (intent.targetType === 'enemy-part') {
+              return gameplay.damageEnemyPart(intent.actorId, intent.partId, intent.damage, source, intent.hitPosition);
+            }
+            return gameplay.damageEnemy(intent.actorId, intent.damage, source, intent.hitPosition);
           }
         });
       }
@@ -657,6 +667,7 @@
       getNetworkSyncSnapshot: function () { return networkSync ? networkSync.getSnapshot() : null; },
       setCooperativePlayers: function (players) {
         if (!cooperative || disposed) throw new Error('Cooperative campaign is unavailable');
+        if (networkSync) throw new Error('Network roster is fixed when the campaign transport is connected');
         if ((waveDefense && waveDefense.getSnapshot().state !== 'ready') ||
             (encounterDirector && encounterDirector.getSnapshot().state !== 'ready')) {
           throw new Error('Cooperative roster must be finalized before defense waves start');
