@@ -72,6 +72,8 @@
         applyRemotePlayerState: options.applyRemotePlayerState,
         onRemotePlayerState: options.onRemotePlayerState,
         onNetworkEnemyState: options.onNetworkEnemyState,
+        onNetworkEnemySpawn: options.onNetworkEnemySpawn,
+        onNetworkEnemyDespawn: options.onNetworkEnemyDespawn,
         retryCurrent: function () { return restartCurrent(); },
         returnToCampaignMenu: function (result) {
           var snapshot = exit();
