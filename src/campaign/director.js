@@ -68,6 +68,7 @@
         cooperativePlayerIds: cooperativePlayerIds ? cooperativePlayerIds.slice() : undefined,
         network: options.network,
         authorizeCombatIntent: options.authorizeCombatIntent,
+        onNetworkError: options.onNetworkError,
         applyRemotePlayerState: options.applyRemotePlayerState,
         onRemotePlayerState: options.onRemotePlayerState,
         onNetworkEnemyState: options.onNetworkEnemyState,
