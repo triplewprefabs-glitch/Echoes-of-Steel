@@ -39,7 +39,16 @@
       hp: Number.isFinite(value.hp) ? Math.max(0, value.hp) : null,
       maxHp: Number.isFinite(value.maxHp) ? Math.max(0, value.maxHp) : null,
       facing: value.facing === -1 ? -1 : 1,
-      destroyed: value.destroyed === true
+      destroyed: value.destroyed === true,
+      parts: value.parts && typeof value.parts === 'object' ? Object.keys(value.parts).reduce(function (result, id) {
+        var part = value.parts[id];
+        if (part && typeof part === 'object') result[id] = {
+          hp: Number.isFinite(part.hp) ? Math.max(0, part.hp) : null,
+          maxHp: Number.isFinite(part.maxHp) ? Math.max(0, part.maxHp) : null,
+          destroyed: part.destroyed === true
+        };
+        return result;
+      }, {}) : {}
     };
   }
 
@@ -135,6 +144,25 @@
         return true;
       }
 
+      if (message.type === 'combat-intent' && role === 'host') {
+        var intent = message.payload;
+        if (!intent || !validId(intent.actorId) ||
+            (intent.targetType !== 'enemy' && intent.targetType !== 'enemy-part') ||
+            !Number.isFinite(intent.damage) || intent.damage <= 0 || intent.damage > 10000 ||
+            (intent.targetType === 'enemy-part' && !validId(intent.partId))) return false;
+        var hitPosition = finiteVector(intent.hitPosition) ? copyVector(intent.hitPosition) : null;
+        incomingSequences[message.senderId] = message.sequence;
+        if (typeof options.onCombatIntent === 'function') options.onCombatIntent({
+          playerId: message.senderId,
+          targetType: intent.targetType,
+          actorId: intent.actorId,
+          partId: intent.targetType === 'enemy-part' ? intent.partId : null,
+          damage: intent.damage,
+          hitPosition: hitPosition
+        });
+        return true;
+      }
+
       if (message.type === 'world-state' && role === 'client' && message.senderId === hostPlayerId) {
         if (!Array.isArray(message.payload.players) || !Array.isArray(message.payload.enemies)) return false;
         var nextPlayers = [];
@@ -204,6 +232,22 @@
       return true;
     }
 
+    function sendCombatIntent(intent) {
+      if (disposed || role !== 'client' || !intent || !validId(intent.actorId) ||
+          (intent.targetType !== 'enemy' && intent.targetType !== 'enemy-part') ||
+          !Number.isFinite(intent.damage) || intent.damage <= 0 || intent.damage > 10000 ||
+          (intent.targetType === 'enemy-part' && !validId(intent.partId))) return false;
+      var hitPosition = finiteVector(intent.hitPosition) ? copyVector(intent.hitPosition) : null;
+      transport.send(makeEnvelope('combat-intent', {
+        targetType: intent.targetType,
+        actorId: intent.actorId,
+        partId: intent.targetType === 'enemy-part' ? intent.partId : null,
+        damage: intent.damage,
+        hitPosition: hitPosition
+      }));
+      return true;
+    }
+
     function getSnapshot() {
       return Object.freeze({
         role: role,
@@ -229,6 +273,7 @@
     return Object.freeze({
       update: update,
       handleMessage: handleMessage,
+      sendCombatIntent: sendCombatIntent,
       getSnapshot: getSnapshot,
       dispose: dispose
     });
