@@ -172,7 +172,8 @@
         var nextEnemies = [];
         for (var i = 0; i < message.payload.players.length; i += 1) {
           var playerId = message.payload.players[i] && message.payload.players[i].playerId;
-          if (playerIds.indexOf(playerId) < 0 || playerId === options.localPlayerId) continue;
+          if (!validId(playerId) || playerIds.indexOf(playerId) < 0) return false;
+          if (playerId === options.localPlayerId) continue;
           var normalizedPlayer = normalizePlayer(message.payload.players[i], playerId);
           if (!normalizedPlayer) return false;
           nextPlayers.push(normalizedPlayer);
