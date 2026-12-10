@@ -151,15 +151,18 @@
             !Number.isFinite(intent.damage) || intent.damage <= 0 || intent.damage > 10000 ||
             (intent.targetType === 'enemy-part' && !validId(intent.partId))) return false;
         var hitPosition = finiteVector(intent.hitPosition) ? copyVector(intent.hitPosition) : null;
-        incomingSequences[message.senderId] = message.sequence;
-        if (typeof options.onCombatIntent === 'function') options.onCombatIntent({
+        var authorizedIntent = {
           playerId: message.senderId,
           targetType: intent.targetType,
           actorId: intent.actorId,
           partId: intent.targetType === 'enemy-part' ? intent.partId : null,
           damage: intent.damage,
           hitPosition: hitPosition
-        });
+        };
+        if (typeof options.authorizeCombatIntent !== 'function' ||
+            options.authorizeCombatIntent(authorizedIntent) !== true) return false;
+        incomingSequences[message.senderId] = message.sequence;
+        if (typeof options.onCombatIntent === 'function') options.onCombatIntent(authorizedIntent);
         return true;
       }
 
