@@ -30,6 +30,8 @@ function setup(ctx, failLoad=false){
     setEnemyAuthority(v){calls.push("enemy-authority:"+v);return v;},
     getNetworkSnapshot(id){return {player:{playerId:id,position:{x:1,y:2,z:0},hp:100,maxHp:100,mode:"mech"},enemies:[]};},
     applyNetworkEnemyState(state){calls.push("network-enemy:"+state.actorId);return true;},
+    damageEnemy(id,damage,source){calls.push("host-damage:"+id+":"+damage+":"+source);return {handled:true};},
+    damageEnemyPart(id,part,damage,source){calls.push("host-part-damage:"+id+":"+part+":"+damage+":"+source);return {handled:true};},
     createEnemyBehavior(id,config){calls.push("enemy-behavior:"+id);return {dispose(){calls.push("enemy-behavior-dispose:"+id);}};},
     removeEnemyActor(id){calls.push("enemy-remove:"+id);return true;},
     saveForNextStage(){calls.push("save");return {playerMode:"mech"};},dispose(){calls.push("gameplay-dispose");}
@@ -182,6 +184,34 @@ test("campaign session connects its cooperative roster to host state synchroniza
   assert.ok(calls.includes("enemy-authority:true"));
   session.dispose();
   assert.equal(listeners.length,0);
+});
+
+test("campaign host session validates and applies remote enemy damage intents",async()=>{
+  const ctx=await load(),calls=setup(ctx);
+  let receive;
+  const transport={
+    subscribe(handler){receive=handler;return ()=>{receive=null;};},
+    send(){},
+    broadcast(){}
+  };
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},stage:{id:"network-combat-stage"},
+    cooperativePlayerIds:["host","guest"],
+    network:{role:"host",sessionId:"network-combat-session",localPlayerId:"host",playerIds:["host","guest"],transport,tickInterval:.05},
+    authorizeCombatIntent:intent=>intent.damage<=20,
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){}
+  });
+  const message={
+    protocol:ctx.MWCampaignNetworkSync.protocol,version:ctx.MWCampaignNetworkSync.version,
+    type:"combat-intent",sessionId:"network-combat-session",senderId:"guest",sequence:1,
+    payload:{targetType:"enemy-part",actorId:"raider-1",partId:"left-arm",damage:12,hitPosition:{x:2,y:1,z:0}}
+  };
+  assert.equal(receive(message),true);
+  assert.ok(calls.includes("host-part-damage:raider-1:left-arm:12:remote-player:guest"));
+  const rejected={...message,sequence:2,payload:{...message.payload,damage:21}};
+  assert.equal(receive(rejected),false);
+  session.dispose();
+  assert.equal(receive,null);
 });
 
 test("campaign session cleans up actor factory when stage construction fails",async()=>{
