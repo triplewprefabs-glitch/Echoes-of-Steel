@@ -196,3 +196,57 @@ test("network sync enforces host transport, roster, role and player identity", a
   assert.throws(() => Network.create({ ...base, role: "client", playerIds: ["host", "host"] }), /unique/);
   assert.throws(() => Network.create({ ...base, role: "client", localPlayerId: "outsider" }), /roster/);
 });
+
+test("client receives idempotent dynamic enemy spawn metadata and despawns missing actors", async () => {
+  const Network = await load();
+  let handler;
+  const spawned = [];
+  const despawned = [];
+  const states = [];
+  const sync = Network.create({
+    role: "client",
+    sessionId: "dynamic-enemies",
+    localPlayerId: "guest",
+    hostPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: {
+      subscribe(callback) { handler = callback; return () => { handler = null; }; },
+      send() {}
+    },
+    getLocalSnapshot: () => ({ player: player("guest", 0), enemies: [] }),
+    onEnemySpawn: state => spawned.push(state),
+    onEnemyDespawn: actorId => despawned.push(actorId),
+    onEnemyState: state => states.push(state)
+  });
+  const message = (sequence, enemies) => ({
+    protocol: Network.protocol,
+    version: Network.version,
+    type: "world-state",
+    sessionId: "dynamic-enemies",
+    senderId: "host",
+    sequence,
+    payload: { players: [player("host", 0)], enemies }
+  });
+  const enemy = {
+    actorId: "stage-1:encounter:3",
+    enemyDefinitionId: "raider",
+    spawnPosition: { x: 8, y: 1, z: 0 },
+    position: { x: 9, y: 1, z: 0 },
+    hp: 70,
+    maxHp: 100,
+    facing: -1,
+    destroyed: false,
+    parts: {}
+  };
+  assert.equal(handler(message(1, [enemy])), true);
+  assert.equal(handler(message(2, [enemy])), true);
+  assert.equal(spawned.length, 1, "repeated snapshots do not respawn an existing actor");
+  assert.equal(spawned[0].enemyDefinitionId, "raider");
+  assert.deepEqual(spawned[0].spawnPosition, { x: 8, y: 1, z: 0 });
+  sync.update(0.05);
+  assert.ok(states.some(state => state.actorId === enemy.actorId));
+  assert.equal(handler(message(3, [])), true);
+  assert.deepEqual(despawned, [enemy.actorId]);
+  assert.deepEqual(sync.getSnapshot().remoteEnemyIds, []);
+  sync.dispose();
+});
