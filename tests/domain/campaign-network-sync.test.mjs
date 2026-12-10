@@ -149,6 +149,7 @@ test("clients send bounded enemy damage intents to the host authority", async ()
     playerIds: ["host", "guest"],
     transport: hostTransport,
     getLocalSnapshot: () => ({ player: player("host", 0), enemies: [] }),
+    authorizeCombatIntent: intent => intent.damage <= 25,
     onCombatIntent: intent => received.push(intent)
   });
   const client = Network.create({
