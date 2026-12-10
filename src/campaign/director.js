@@ -67,6 +67,7 @@
         restart: lifecycle.restart === true,
         cooperativePlayerIds: cooperativePlayerIds ? cooperativePlayerIds.slice() : undefined,
         network: options.network,
+        authorizeCombatIntent: options.authorizeCombatIntent,
         applyRemotePlayerState: options.applyRemotePlayerState,
         onRemotePlayerState: options.onRemotePlayerState,
         onNetworkEnemyState: options.onNetworkEnemyState,
