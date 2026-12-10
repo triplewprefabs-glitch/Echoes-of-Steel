@@ -1,0 +1,153 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+
+async function load() {
+  const context = { Object, Array, Error, TypeError, Number, String, Math, Set };
+  context.window = context;
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/network-sync.js", import.meta.url), "utf8"), context);
+  return context.MWCampaignNetworkSync;
+}
+
+function createBus() {
+  const listeners = [];
+  function endpoint() {
+    let active = true;
+    const handler = null;
+    return {
+      subscribe(callback) {
+        const entry = { callback, active: true };
+        listeners.push(entry);
+        return () => { entry.active = false; };
+      },
+      send(message) {
+        listeners.slice().forEach(entry => { if (entry.active) entry.callback(message); });
+      },
+      broadcast(message) {
+        listeners.slice().forEach(entry => { if (entry.active) entry.callback(message); });
+      }
+    };
+  }
+  return { endpoint };
+}
+
+function player(playerId, x) {
+  return {
+    playerId,
+    position: { x, y: 1, z: 0 },
+    velocityY: 0,
+    facing: 1,
+    hp: 100,
+    maxHp: 100,
+    mode: "mech",
+    mechDefinitionId: "starter",
+    defeated: false
+  };
+}
+
+test("host relays player states and enemy snapshots to clients with interpolation", async () => {
+  const Network = await load();
+  const bus = createBus();
+  const hostTransport = bus.endpoint();
+  const clientTransport = bus.endpoint();
+  const remotePlayers = [];
+  const remoteEnemies = [];
+  const host = Network.create({
+    role: "host",
+    sessionId: "mission-01",
+    localPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: hostTransport,
+    tickInterval: 0.05,
+    getLocalSnapshot: () => ({
+      player: player("host", 0),
+      enemies: [{
+        actorId: "raider-1",
+        position: { x: 9, y: 1, z: 0 },
+        hp: 40,
+        maxHp: 100,
+        facing: -1,
+        destroyed: false
+      }]
+    }),
+    onRemotePlayerState: state => remotePlayers.push(state)
+  });
+  const client = Network.create({
+    role: "client",
+    sessionId: "mission-01",
+    localPlayerId: "guest",
+    hostPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: clientTransport,
+    tickInterval: 0.05,
+    interpolationRate: 20,
+    getLocalSnapshot: () => ({ player: player("guest", 4), enemies: [] }),
+    onRemotePlayerState: state => remotePlayers.push(state),
+    onEnemyState: state => remoteEnemies.push(state)
+  });
+
+  client.update(0.05);
+  host.update(0.05);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds, ["guest"]);
+  host.update(0.05);
+  client.update(0.05);
+
+  assert.ok(remotePlayers.some(state => state.playerId === "guest"));
+  assert.ok(remotePlayers.some(state => state.playerId === "host"));
+  assert.ok(remoteEnemies.some(state => state.actorId === "raider-1" && state.hp === 40));
+  assert.equal(client.getSnapshot().role, "client");
+  host.dispose();
+  client.dispose();
+});
+
+test("network sync rejects foreign sessions, unknown players, malformed and stale packets", async () => {
+  const Network = await load();
+  let handler;
+  const transport = {
+    subscribe(callback) { handler = callback; return () => { handler = null; }; },
+    send() {}
+  };
+  const sync = Network.create({
+    role: "client",
+    sessionId: "mission-02",
+    localPlayerId: "guest",
+    hostPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport,
+    getLocalSnapshot: () => ({ player: player("guest", 0), enemies: [] })
+  });
+  const envelope = (overrides = {}) => ({
+    protocol: Network.protocol,
+    version: Network.version,
+    type: "world-state",
+    sessionId: "mission-02",
+    senderId: "host",
+    sequence: 1,
+    payload: { players: [player("host", 2)], enemies: [] },
+    ...overrides
+  });
+  assert.equal(handler(envelope({ sessionId: "other" })), false);
+  assert.equal(handler(envelope({ senderId: "intruder" })), false);
+  assert.equal(handler(envelope({ payload: { players: [{}], enemies: [] } })), false);
+  assert.equal(handler(envelope()), true);
+  assert.equal(handler(envelope()), false);
+  sync.dispose();
+  assert.equal(handler, null);
+});
+
+test("network sync enforces host transport, roster, role and player identity", async () => {
+  const Network = await load();
+  const transport = { subscribe() { return () => {}; }, send() {} };
+  const base = {
+    sessionId: "mission-03",
+    localPlayerId: "guest",
+    playerIds: ["host", "guest"],
+    transport,
+    getLocalSnapshot: () => ({ player: player("guest", 0), enemies: [] })
+  };
+  assert.throws(() => Network.create({ ...base, role: "spectator" }), /role/);
+  assert.throws(() => Network.create({ ...base, role: "host" }), /broadcast/);
+  assert.throws(() => Network.create({ ...base, role: "client", playerIds: ["host", "host"] }), /unique/);
+  assert.throws(() => Network.create({ ...base, role: "client", localPlayerId: "outsider" }), /roster/);
+});
