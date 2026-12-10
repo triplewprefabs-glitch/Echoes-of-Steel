@@ -66,6 +66,10 @@
         newCampaign: lifecycle.newCampaign === true,
         restart: lifecycle.restart === true,
         cooperativePlayerIds: cooperativePlayerIds ? cooperativePlayerIds.slice() : undefined,
+        network: options.network,
+        applyRemotePlayerState: options.applyRemotePlayerState,
+        onRemotePlayerState: options.onRemotePlayerState,
+        onNetworkEnemyState: options.onNetworkEnemyState,
         retryCurrent: function () { return restartCurrent(); },
         returnToCampaignMenu: function (result) {
           var snapshot = exit();
