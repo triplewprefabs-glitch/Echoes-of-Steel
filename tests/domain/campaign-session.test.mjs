@@ -8,6 +8,7 @@ async function load(){
   vm.runInNewContext(await readFile(new URL("../../src/campaign/objectives.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/wave-defense.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/cooperative-scaling.js",import.meta.url),"utf8"),ctx);
+  vm.runInNewContext(await readFile(new URL("../../src/campaign/network-sync.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/encounter-director.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/ship-damage-adapter.js",import.meta.url),"utf8"),ctx);
   vm.runInNewContext(await readFile(new URL("../../src/campaign/session.js",import.meta.url),"utf8"),ctx);
@@ -26,6 +27,9 @@ function setup(ctx, failLoad=false){
   };}};
   ctx.MWCampaignGameplay={create(opts){ctx.__campaignGameplayOptions=opts;calls.push("gameplay-create:"+opts.stageId);calls.push("defeat-handler:"+typeof opts.onPlayerDefeated);return {
     controller:{},update(dt){calls.push("update:"+dt);},setEnabled(v){calls.push("enabled:"+v);},
+    setEnemyAuthority(v){calls.push("enemy-authority:"+v);return v;},
+    getNetworkSnapshot(id){return {player:{playerId:id,position:{x:1,y:2,z:0},hp:100,maxHp:100,mode:"mech"},enemies:[]};},
+    applyNetworkEnemyState(state){calls.push("network-enemy:"+state.actorId);return true;},
     createEnemyBehavior(id,config){calls.push("enemy-behavior:"+id);return {dispose(){calls.push("enemy-behavior-dispose:"+id);}};},
     removeEnemyActor(id){calls.push("enemy-remove:"+id);return true;},
     saveForNextStage(){calls.push("save");return {playerMode:"mech"};},dispose(){calls.push("gameplay-dispose");}
@@ -152,6 +156,32 @@ test("campaign pickup defaults to the first configured local player when no reso
   assert.equal(rewards[0].playerId,"pilot-host");
   assert.equal(session.claimSharedPickup("hidden-part","pilot-guest","other-part").claimed,false);
   session.dispose();
+});
+
+test("campaign session connects its cooperative roster to host state synchronization",async()=>{
+  const ctx=await load(),calls=setup(ctx);
+  const sent=[];
+  const listeners=[];
+  const transport={
+    subscribe(handler){listeners.push(handler);return ()=>{const i=listeners.indexOf(handler);if(i>=0)listeners.splice(i,1);};},
+    send(message){sent.push(message);},
+    broadcast(message){sent.push(message);}
+  };
+  const session=ctx.MWCampaignSession.create({
+    BABYLON:{},scene:{},stage:{id:"network-stage"},
+    cooperativePlayerIds:["host","guest"],
+    network:{role:"host",sessionId:"network-stage-session",localPlayerId:"host",playerIds:["host","guest"],transport,tickInterval:.01},
+    originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){}
+  });
+  assert.equal(session.getNetworkSyncSnapshot().role,"host");
+  assert.equal(session.getNetworkSnapshot().player.playerId,"host");
+  session.update(.02);
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].type,"world-state");
+  assert.equal(sent[0].payload.players[0].playerId,"host");
+  assert.ok(calls.includes("enemy-authority:true"));
+  session.dispose();
+  assert.equal(listeners.length,0);
 });
 
 test("campaign session cleans up actor factory when stage construction fails",async()=>{
