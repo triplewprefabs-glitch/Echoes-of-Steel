@@ -35,6 +35,8 @@
     if (!value || !validId(value.actorId) || !finiteVector(value.position)) return null;
     return {
       actorId: value.actorId,
+      enemyDefinitionId: validId(value.enemyDefinitionId) ? value.enemyDefinitionId : null,
+      spawnPosition: finiteVector(value.spawnPosition) ? copyVector(value.spawnPosition) : copyVector(value.position),
       position: copyVector(value.position),
       hp: Number.isFinite(value.hp) ? Math.max(0, value.hp) : null,
       maxHp: Number.isFinite(value.maxHp) ? Math.max(0, value.maxHp) : null,
@@ -98,6 +100,8 @@
     var unsubscribe = null;
     var onRemotePlayerState = options.onRemotePlayerState;
     var onEnemyState = options.onEnemyState;
+    var onEnemySpawn = options.onEnemySpawn;
+    var onEnemyDespawn = options.onEnemyDespawn;
 
     function nextSequence(senderId) {
       incomingSequences[senderId] = (incomingSequences[senderId] || 0) + 1;
@@ -190,12 +194,26 @@
         }
         incomingSequences[message.senderId] = message.sequence;
         nextPlayers.forEach(function (state) { acceptPlayerState(state, state.playerId); });
+        var seenEnemyIds = Object.create(null);
         nextEnemies.forEach(function (state) {
+          seenEnemyIds[state.actorId] = true;
           var current = remoteEnemies[state.actorId];
+          if (!current && typeof onEnemySpawn === 'function') {
+            try { onEnemySpawn(state); }
+            catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+          }
           remoteEnemies[state.actorId] = {
             current: current ? current.current : state,
             target: state
           };
+        });
+        Object.keys(remoteEnemies).forEach(function (actorId) {
+          if (seenEnemyIds[actorId]) return;
+          if (typeof onEnemyDespawn === 'function') {
+            try { onEnemyDespawn(actorId); }
+            catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+          }
+          delete remoteEnemies[actorId];
         });
         return true;
       }
