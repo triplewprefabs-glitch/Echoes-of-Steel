@@ -136,6 +136,46 @@ test("network sync rejects foreign sessions, unknown players, malformed and stal
   assert.equal(handler, null);
 });
 
+test("clients send bounded enemy damage intents to the host authority", async () => {
+  const Network = await load();
+  const bus = createBus();
+  const hostTransport = bus.endpoint();
+  const clientTransport = bus.endpoint();
+  const received = [];
+  const host = Network.create({
+    role: "host",
+    sessionId: "combat-mission",
+    localPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: hostTransport,
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [] }),
+    onCombatIntent: intent => received.push(intent)
+  });
+  const client = Network.create({
+    role: "client",
+    sessionId: "combat-mission",
+    localPlayerId: "guest",
+    playerIds: ["host", "guest"],
+    transport: clientTransport,
+    getLocalSnapshot: () => ({ player: player("guest", 1), enemies: [] })
+  });
+  assert.equal(client.sendCombatIntent({
+    targetType: "enemy-part",
+    actorId: "raider-1",
+    partId: "left-arm",
+    damage: 12,
+    hitPosition: { x: 3, y: 2, z: 0 }
+  }), true);
+  assert.equal(received.length, 1);
+  assert.equal(received[0].playerId, "guest");
+  assert.equal(received[0].targetType, "enemy-part");
+  assert.equal(received[0].partId, "left-arm");
+  assert.equal(received[0].damage, 12);
+  assert.equal(client.sendCombatIntent({ targetType: "enemy", actorId: "raider-1", damage: 10001 }), false);
+  host.dispose();
+  client.dispose();
+});
+
 test("network sync enforces host transport, roster, role and player identity", async () => {
   const Network = await load();
   const transport = { subscribe() { return () => {}; }, send() {} };
