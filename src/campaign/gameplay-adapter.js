@@ -546,7 +546,12 @@
     }
 
     function damageEnemy(actorId, amount, source, hitPosition) {
-      if (!enemyAuthority) return { handled: false, ignored: true, reason: 'enemy-authority-is-remote', actorId: actorId };
+      if (!enemyAuthority) {
+        var request = { targetType: 'enemy', actorId: actorId, damage: Number(amount), source: source || null, hitPosition: hitPosition || null };
+        return typeof options.onEnemyDamageRequest === 'function' && options.onEnemyDamageRequest(request)
+          ? { handled: true, pending: true, actorId: actorId }
+          : { handled: false, ignored: true, reason: 'enemy-authority-is-remote', actorId: actorId };
+      }
       var record = actorFactory.getActor(actorId);
       if (!record || record.kind !== 'enemy' || !record.instance) {
         return { handled: false, ignored: true, reason: 'unknown-enemy', actorId: actorId };
@@ -711,6 +716,12 @@
     }
 
     function damageEnemyPart(actorId, partId, amount, source, hitPosition) {
+      if (!enemyAuthority) {
+        var request = { targetType: 'enemy-part', actorId: actorId, partId: partId, damage: Number(amount), source: source || null, hitPosition: hitPosition || null };
+        return typeof options.onEnemyDamageRequest === 'function' && options.onEnemyDamageRequest(request)
+          ? { handled: true, pending: true, actorId: actorId, partId: partId }
+          : { handled: false, ignored: true, reason: 'enemy-authority-is-remote', actorId: actorId, partId: partId };
+      }
       var record = actorFactory.getActor(actorId);
       if (!record || record.kind !== 'enemy' || !record.instance) {
         return { handled: false, ignored: true, reason: 'unknown-enemy', actorId: actorId, partId: partId };
@@ -2026,7 +2037,8 @@
             hp: Number.isFinite(actor.hp) ? actor.hp : null,
             maxHp: Number.isFinite(actor.maxHp) ? actor.maxHp : null,
             facing: actor.facing === -1 ? -1 : 1,
-            destroyed: actor.destroyed === true
+            destroyed: actor.destroyed === true,
+            parts: actor.campaignParts || actor.parts || {}
           };
         }).filter(Boolean) : [];
         return { player: player, enemies: enemies };
@@ -2043,6 +2055,19 @@
         if (Number.isFinite(state.hp)) enemy.hp = Math.max(0, state.hp);
         if (Number.isFinite(state.maxHp)) enemy.maxHp = Math.max(0, state.maxHp);
         if (state.facing === -1 || state.facing === 1) enemy.facing = state.facing;
+        var parts = enemy.campaignParts || enemy.parts || {};
+        Object.keys(state.parts || {}).forEach(function (partId) {
+          var part = parts[partId];
+          var partState = state.parts[partId];
+          if (!part || !partState) return;
+          if (Number.isFinite(partState.hp)) part.hp = partState.hp;
+          if (Number.isFinite(partState.maxHp)) part.maxHp = partState.maxHp;
+          part.destroyed = partState.destroyed === true;
+          if (part.destroyed) {
+            var partNode = part.mesh || part.root || part.node;
+            if (partNode && typeof partNode.setEnabled === 'function') partNode.setEnabled(false);
+          }
+        });
         enemy.destroyed = state.destroyed === true;
         record.descriptor.destroyed = enemy.destroyed;
         if (enemy.destroyed) {
