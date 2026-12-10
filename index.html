@@ -601,6 +601,7 @@
   <script src="./src/campaign/encounter-director.js"></script>
   <script src="./src/campaign/objectives.js"></script>
   <script src="./src/campaign/mission-result-screen.js"></script>
+  <script src="./src/campaign/network-sync.js"></script>
   <script src="./src/campaign/session.js"></script>
   <script src="./src/campaign/director.js"></script>
   <!-- Campaign player control is isolated from the training-mode controller. -->
@@ -905,6 +906,10 @@
                 originalMech: originalMech,
                 progression: context.progression,
                 cooperativePlayerIds: context.cooperativePlayerIds || adapters.cooperativePlayerIds,
+                network: adapters.network,
+                applyRemotePlayerState: adapters.applyRemotePlayerState,
+                onRemotePlayerState: adapters.onRemotePlayerState,
+                onNetworkEnemyState: adapters.onNetworkEnemyState,
                 claimPickupAuthority: adapters.claimPickupAuthority,
                 resolvePlayerId: adapters.resolvePlayerId,
                 spawnEncounterEnemy: adapters.spawnEncounterEnemy,
@@ -1043,6 +1048,8 @@
                 getWaveDefenseSnapshot: activeSession.getWaveDefenseSnapshot,
                 getCooperativeSnapshot: activeSession.getCooperativeSnapshot,
                 getCooperativeScaling: activeSession.getCooperativeScaling,
+                getNetworkSnapshot: activeSession.getNetworkSnapshot,
+                getNetworkSyncSnapshot: activeSession.getNetworkSyncSnapshot,
                 setCooperativePlayers: activeSession.setCooperativePlayers,
                 claimSharedPickup: activeSession.claimSharedPickup,
                 applySharedPickupClaim: activeSession.applySharedPickupClaim,
