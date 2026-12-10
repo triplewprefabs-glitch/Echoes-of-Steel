@@ -242,7 +242,9 @@ test("client receives idempotent dynamic enemy spawn metadata and despawns missi
   assert.equal(handler(message(2, [enemy])), true);
   assert.equal(spawned.length, 1, "repeated snapshots do not respawn an existing actor");
   assert.equal(spawned[0].enemyDefinitionId, "raider");
-  assert.deepEqual(spawned[0].spawnPosition, { x: 8, y: 1, z: 0 });
+  assert.equal(spawned[0].spawnPosition.x, 8);
+  assert.equal(spawned[0].spawnPosition.y, 1);
+  assert.equal(spawned[0].spawnPosition.z, 0);
   sync.update(0.05);
   assert.ok(states.some(state => state.actorId === enemy.actorId));
   assert.equal(handler(message(3, [])), true);
