@@ -159,10 +159,15 @@
           damage: intent.damage,
           hitPosition: hitPosition
         };
-        if (typeof options.authorizeCombatIntent !== 'function' ||
-            options.authorizeCombatIntent(authorizedIntent) !== true) return false;
+        var authorized = false;
+        try { authorized = typeof options.authorizeCombatIntent === 'function' &&
+          options.authorizeCombatIntent(authorizedIntent) === true; } catch (_) { authorized = false; }
+        if (!authorized) return false;
         incomingSequences[message.senderId] = message.sequence;
-        if (typeof options.onCombatIntent === 'function') options.onCombatIntent(authorizedIntent);
+        if (typeof options.onCombatIntent === 'function') {
+          try { options.onCombatIntent(authorizedIntent); }
+          catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+        }
         return true;
       }
 
@@ -223,15 +228,20 @@
       if (!local || !local.player) return false;
       var localPlayer = normalizePlayer(local.player, options.localPlayerId);
       if (!localPlayer) return false;
-      if (role === 'client') {
-        transport.send(makeEnvelope('player-state', { player: localPlayer }));
-      } else {
-        var players = [localPlayer];
-        Object.keys(remotePlayers).forEach(function (id) { players.push(remotePlayers[id].target); });
-        transport.broadcast(makeEnvelope('world-state', {
-          players: players,
-          enemies: Array.isArray(local.enemies) ? local.enemies.map(normalizeEnemy).filter(Boolean) : []
-        }));
+      try {
+        if (role === 'client') {
+          transport.send(makeEnvelope('player-state', { player: localPlayer }));
+        } else {
+          var players = [localPlayer];
+          Object.keys(remotePlayers).forEach(function (id) { players.push(remotePlayers[id].target); });
+          transport.broadcast(makeEnvelope('world-state', {
+            players: players,
+            enemies: Array.isArray(local.enemies) ? local.enemies.map(normalizeEnemy).filter(Boolean) : []
+          }));
+        }
+      } catch (error) {
+        if (typeof options.onTransportError === 'function') options.onTransportError(error);
+        return false;
       }
       return true;
     }
