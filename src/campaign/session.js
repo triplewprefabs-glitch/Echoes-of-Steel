@@ -57,6 +57,7 @@
     var gameplay = null;
     var waveDefense = null;
     var encounterDirector = null;
+    var networkSync = null;
     var spawnedEncounterEnemyIds = [];
     var spawnedEncounterActorHandles = Object.create(null);
     var encounterActorSequence = 0;
@@ -265,6 +266,41 @@
         autoStart: options.autoStart
       });
       gameplay.setEnabled(options.enabled !== false);
+      if (options.network) {
+        var networkOptions = options.network;
+        if (!root.MWCampaignNetworkSync || typeof root.MWCampaignNetworkSync.create !== 'function') {
+          throw new Error('Campaign network synchronization module is not loaded');
+        }
+        if (!networkOptions || !networkOptions.transport || !networkOptions.localPlayerId ||
+            !networkOptions.sessionId || !networkOptions.role) {
+          throw new TypeError('Campaign network requires role, sessionId, localPlayerId and transport');
+        }
+        if (!cooperative || cooperative.getSnapshot().playerIds.indexOf(networkOptions.localPlayerId) < 0) {
+          throw new Error('Network local player must belong to the cooperative campaign roster');
+        }
+        if (typeof gameplay.setEnemyAuthority === 'function') {
+          gameplay.setEnemyAuthority(networkOptions.role === 'host');
+        }
+        networkSync = root.MWCampaignNetworkSync.create({
+          role: networkOptions.role,
+          sessionId: networkOptions.sessionId,
+          localPlayerId: networkOptions.localPlayerId,
+          hostPlayerId: networkOptions.hostPlayerId,
+          playerIds: cooperative.getSnapshot().playerIds,
+          transport: networkOptions.transport,
+          tickInterval: networkOptions.tickInterval,
+          interpolationRate: networkOptions.interpolationRate,
+          getLocalSnapshot: function () { return gameplay.getNetworkSnapshot(networkOptions.localPlayerId); },
+          onRemotePlayerState: function (state) {
+            if (typeof options.applyRemotePlayerState === 'function') options.applyRemotePlayerState(state);
+            if (typeof options.onRemotePlayerState === 'function') options.onRemotePlayerState(state);
+          },
+          onEnemyState: function (state) {
+            if (typeof gameplay.applyNetworkEnemyState === 'function') gameplay.applyNetworkEnemyState(state);
+            if (typeof options.onNetworkEnemyState === 'function') options.onNetworkEnemyState(state);
+          }
+        });
+      }
       if (stage.encounters) {
         if (!root.MWCampaignEncounterDirector || typeof root.MWCampaignEncounterDirector.create !== 'function') {
           throw new Error('Campaign encounter director module is not loaded');
@@ -435,6 +471,7 @@
       if (objectives && defenseOutcome !== 'defeat' && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
       if (encounterDirector) encounterDirector.update(dt);
       if (waveDefense) waveDefense.update(dt);
+      if (networkSync) networkSync.update(dt);
       if (shipDamageVisuals) shipDamageVisuals.update(dt);
       if (!exitReached) {
         var activeRig = gameplay.controller && gameplay.controller.activeRig;
@@ -576,6 +613,7 @@
       if (disposed) return;
       disposed = true;
       var cleanupError = null;
+      try { if (networkSync) networkSync.dispose(); } catch (error) { cleanupError = error; }
       try { if (waveDefense) waveDefense.dispose(); } catch (error) { cleanupError = error; }
       try { if (encounterDirector) encounterDirector.dispose(); } catch (error) { if (!cleanupError) cleanupError = error; }
       try {
@@ -615,6 +653,8 @@
       getObjectiveSnapshot: getObjectiveSnapshot,
       getCooperativeSnapshot: function () { return cooperative ? cooperative.getSnapshot() : null; },
       getCooperativeScaling: function () { return cooperativeScaling; },
+      getNetworkSnapshot: function () { return gameplay && options.network ? gameplay.getNetworkSnapshot(options.network.localPlayerId) : null; },
+      getNetworkSyncSnapshot: function () { return networkSync ? networkSync.getSnapshot() : null; },
       setCooperativePlayers: function (players) {
         if (!cooperative || disposed) throw new Error('Cooperative campaign is unavailable');
         if ((waveDefense && waveDefense.getSnapshot().state !== 'ready') ||
