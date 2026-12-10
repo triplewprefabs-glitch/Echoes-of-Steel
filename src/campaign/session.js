@@ -295,6 +295,7 @@
           interpolationRate: networkOptions.interpolationRate,
           getLocalSnapshot: function () { return gameplay.getNetworkSnapshot(networkOptions.localPlayerId); },
           authorizeCombatIntent: options.authorizeCombatIntent || networkOptions.authorizeCombatIntent,
+          onTransportError: options.onNetworkError,
           onRemotePlayerState: function (state) {
             if (typeof options.applyRemotePlayerState === 'function') options.applyRemotePlayerState(state);
             if (typeof options.onRemotePlayerState === 'function') options.onRemotePlayerState(state);
