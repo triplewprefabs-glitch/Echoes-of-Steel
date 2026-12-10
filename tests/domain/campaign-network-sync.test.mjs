@@ -138,16 +138,15 @@ test("network sync rejects foreign sessions, unknown players, malformed and stal
 
 test("clients send bounded enemy damage intents to the host authority", async () => {
   const Network = await load();
-  const bus = createBus();
-  const hostTransport = bus.endpoint();
-  const clientTransport = bus.endpoint();
   const received = [];
+  let hostHandler;
+  let outgoing;
   const host = Network.create({
     role: "host",
     sessionId: "combat-mission",
     localPlayerId: "host",
     playerIds: ["host", "guest"],
-    transport: hostTransport,
+    transport: { subscribe(handler) { hostHandler = handler; return () => { hostHandler = null; }; }, send() {}, broadcast() {} },
     getLocalSnapshot: () => ({ player: player("host", 0), enemies: [] }),
     authorizeCombatIntent: intent => intent.damage <= 25,
     onCombatIntent: intent => received.push(intent)
@@ -157,7 +156,7 @@ test("clients send bounded enemy damage intents to the host authority", async ()
     sessionId: "combat-mission",
     localPlayerId: "guest",
     playerIds: ["host", "guest"],
-    transport: clientTransport,
+    transport: { subscribe() { return () => {}; }, send(message) { outgoing = message; } },
     getLocalSnapshot: () => ({ player: player("guest", 1), enemies: [] })
   });
   assert.equal(client.sendCombatIntent({
@@ -167,15 +166,20 @@ test("clients send bounded enemy damage intents to the host authority", async ()
     damage: 12,
     hitPosition: { x: 3, y: 2, z: 0 }
   }), true);
+  assert.equal(hostHandler(outgoing), true);
   assert.equal(received.length, 1);
   assert.equal(received[0].playerId, "guest");
   assert.equal(received[0].targetType, "enemy-part");
   assert.equal(received[0].partId, "left-arm");
   assert.equal(received[0].damage, 12);
+  assert.equal(client.sendCombatIntent({ targetType: "enemy", actorId: "raider-1", damage: 30 }), true);
+  assert.equal(hostHandler(outgoing), false);
+  assert.equal(received.length, 1);
   assert.equal(client.sendCombatIntent({ targetType: "enemy", actorId: "raider-1", damage: 10001 }), false);
   host.dispose();
   client.dispose();
 });
+
 
 test("network sync enforces host transport, roster, role and player identity", async () => {
   const Network = await load();
