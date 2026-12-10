@@ -1508,3 +1508,22 @@ test("pickup remains visible until an asynchronous host claim is accepted",async
   assert.equal(actors["network-pickup"].instance.root.enabled,false);
   gameplay.dispose();
 });
+
+test("campaign gameplay exports player and enemy network state and applies authoritative enemy transforms",async()=>{
+  const ctx=await load();
+  const {gameplay,actors}=setup(ctx);
+  const snapshot=gameplay.getNetworkSnapshot("pilot-01");
+  assert.equal(snapshot.player.playerId,"pilot-01");
+  assert.ok(Number.isFinite(snapshot.player.position.x));
+  assert.ok(snapshot.enemies.some(enemy=>enemy.actorId==="enemy1"));
+  assert.equal(gameplay.applyNetworkEnemyState({
+    actorId:"enemy1",position:{x:7,y:2,z:0},hp:35,maxHp:100,facing:-1,destroyed:false
+  }),true);
+  const updated=gameplay.getNetworkSnapshot("pilot-01").enemies.find(enemy=>enemy.actorId==="enemy1");
+  assert.equal(updated.position.x,7);
+  assert.equal(updated.hp,35);
+  assert.equal(updated.facing,-1);
+  assert.equal(gameplay.setEnemyAuthority(false),false);
+  assert.equal(gameplay.damageEnemy("enemy1",10,"client-shot").reason,"enemy-authority-is-remote");
+  gameplay.dispose();
+});
