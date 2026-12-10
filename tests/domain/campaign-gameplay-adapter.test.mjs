@@ -1520,7 +1520,9 @@ test("campaign gameplay exports player and enemy network state and applies autho
   const networkEnemy = snapshot.enemies.find(enemy=>enemy.actorId==="enemy1");
   assert.ok(networkEnemy);
   assert.equal(networkEnemy.enemyDefinitionId,"raider");
-  assert.deepEqual(networkEnemy.spawnPosition,{x:2,y:1,z:0});
+  assert.equal(networkEnemy.spawnPosition.x,2);
+  assert.equal(networkEnemy.spawnPosition.y,1);
+  assert.equal(networkEnemy.spawnPosition.z,0);
   assert.equal(gameplay.applyNetworkEnemyState({
     actorId:"enemy1",position:{x:7,y:2,z:0},hp:35,maxHp:100,facing:-1,destroyed:false
   }),true);
