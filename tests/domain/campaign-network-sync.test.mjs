@@ -545,3 +545,53 @@ test("host heartbeat timeout removes a silent player and rejects its stale packe
   host.dispose();
   guest.dispose();
 });
+
+
+test("host defense snapshots replicate wave progress and ship damage, rejecting malformed state", async () => {
+  const Network = await load();
+  let clientHandler;
+  let received;
+  let outgoing;
+  const defense = {
+    waveDefense: {
+      state: "active", wave: 1, totalWaves: 3, alive: 2, remainingSpawns: 3,
+      defeated: 1, baseHealth: 75, maxBaseHealth: 100, intermissionRemaining: 0
+    },
+    shipDamage: {
+      id: "damaged", ratio: 0.75, health: 75, maxHealth: 100,
+      effects: ["impact-marks", "darkened-hull"]
+    },
+    outcome: null
+  };
+  const host = Network.create({
+    role: "host", sessionId: "defense-sync", localPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: {
+      subscribe() { return () => {}; }, send() {},
+      broadcast(message) { outgoing = message; if (clientHandler) clientHandler(message); }
+    },
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [], defense })
+  });
+  const client = Network.create({
+    role: "client", sessionId: "defense-sync", localPlayerId: "guest",
+    hostPlayerId: "host", playerIds: ["host", "guest"],
+    transport: { subscribe(handler) { clientHandler = handler; return () => {}; }, send() {} },
+    getLocalSnapshot: () => ({ player: player("guest", 1), enemies: [] }),
+    onDefenseState: state => { received = state; }
+  });
+  host.update(0.05);
+  assert.equal(outgoing.type, "world-state");
+  assert.equal(received.waveDefense.wave, 1);
+  assert.equal(received.waveDefense.baseHealth, 75);
+  assert.equal(received.shipDamage.id, "damaged");
+  const invalid = {
+    ...outgoing, sequence: outgoing.sequence + 1,
+    payload: { ...outgoing.payload, defense: {
+      ...defense, shipDamage: { ...defense.shipDamage, health: 20 }
+    } }
+  };
+  assert.equal(clientHandler(invalid), false);
+  assert.equal(received.shipDamage.health, 75);
+  host.dispose();
+  client.dispose();
+});
