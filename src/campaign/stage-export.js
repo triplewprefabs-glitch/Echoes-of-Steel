@@ -17,6 +17,23 @@
     return calibration.point(pixel.x, pixel.y, z);
   }
 
+  function validatePixelRect(rect, imageWidth, imageHeight, index) {
+    var label = 'Geometry selection ' + (index + 1);
+    if (!rect || typeof rect !== 'object') throw new TypeError(label + ' must be an object');
+    ['x', 'y', 'width', 'height'].forEach(function (key) {
+      if (typeof rect[key] !== 'number' || !Number.isFinite(rect[key])) {
+        throw new TypeError(label + '.' + key + ' must be finite');
+      }
+    });
+    if (rect.width <= 0 || rect.height <= 0) {
+      throw new RangeError(label + ' dimensions must be positive');
+    }
+    if (rect.x < 0 || rect.y < 0 ||
+        rect.x + rect.width > imageWidth || rect.y + rect.height > imageHeight) {
+      throw new RangeError(label + ' must stay inside the reference image');
+    }
+  }
+
   function convertActors(actors, calibration, options) {
     if (!Array.isArray(actors)) throw new TypeError('Stage actors must be an array');
     return actors.map(function (actor, index) {
@@ -59,6 +76,7 @@
       worldHeight: options.worldHeight
     });
     var geometry = calibration.geometry(options.selections.map(function (selection, index) {
+      validatePixelRect(selection, options.imageWidth, options.imageHeight, index);
       var item = Object.assign({}, selection, {
         id: selection.id || 'stage-' + String(options.referenceImage).padStart(2, '0') +
           '-region-' + String(index + 1).padStart(2, '0')
