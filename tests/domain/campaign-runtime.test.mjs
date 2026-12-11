@@ -160,6 +160,8 @@ test("campaign runtime disposes previous stage geometry and actors before loadin
   const previous = BABYLON.created.slice();
   assert.equal(first.generation, 1);
   assert.equal(previousActors.length, 2);
+  assert.equal(previousActors[0].descriptor.kind, "enemy");
+  assert.equal(previousActors[1].descriptor.kind, "pickup");
   const second = runtime.load({ ...makeStage(), id: "campaign-02" });
   assert.equal(previous.every(mesh => mesh.disposed), true);
   assert.equal(previousActors[0].disposed, true);
