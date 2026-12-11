@@ -47,6 +47,54 @@ function player(playerId, x) {
   };
 }
 
+
+test("host objective snapshots replicate authoritative progress and reject malformed state", async () => {
+  const Network = await load();
+  let hostHandler;
+  let clientHandler;
+  let received;
+  let broadcast;
+  const objectives = {
+    complete: false,
+    objectives: [{
+      id: "destroy-relay", type: "destroy", description: "Destroy the relay",
+      targetId: "relay", progress: 1, target: 3, complete: false
+    }]
+  };
+  const host = Network.create({
+    role: "host", sessionId: "objective-sync", localPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: {
+      subscribe(callback) { hostHandler = callback; return () => {}; },
+      send() {},
+      broadcast(message) { broadcast = message; if (clientHandler) clientHandler(message); }
+    },
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [], objectives })
+  });
+  const client = Network.create({
+    role: "client", sessionId: "objective-sync", localPlayerId: "guest",
+    hostPlayerId: "host", playerIds: ["host", "guest"],
+    transport: {
+      subscribe(callback) { clientHandler = callback; return () => {}; },
+      send() {}
+    },
+    getLocalSnapshot: () => ({ player: player("guest", 1), enemies: [] }),
+    onObjectiveState: state => { received = state; }
+  });
+  host.update(0.05);
+  assert.equal(broadcast.type, "world-state");
+  assert.deepEqual(received.objectives[0].id, "destroy-relay");
+  assert.equal(received.objectives[0].progress, 1);
+  const malformed = {
+    ...broadcast, sequence: broadcast.sequence + 1,
+    payload: { ...broadcast.payload, objectives: { complete: true, objectives: [{ id: "bad", type: "destroy", description: "x", target: 1, progress: 0, complete: true }] } }
+  };
+  assert.equal(clientHandler(malformed), false);
+  assert.equal(received.objectives[0].progress, 1);
+  host.dispose();
+  client.dispose();
+});
+
 test("host relays player states and enemy snapshots to clients with interpolation", async () => {
   const Network = await load();
   const bus = createBus();
