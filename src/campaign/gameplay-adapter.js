@@ -192,32 +192,38 @@
       return mesh;
     }
 
-    function attachVisual(physicsRoot, visualRoot, halfHeight, isPilot) {
+    function attachVisual(physicsRoot, visualRoot, centerOffset, isPilot) {
       if (!visualRoot) return;
+      var offset = centerOffset || { x: 0, y: 0, z: 0 };
       var world = typeof visualRoot.getAbsolutePosition === 'function'
         ? visualRoot.getAbsolutePosition().clone() : visualRoot.position.clone();
       visualRoot.parent = physicsRoot;
       visualRoot.position.set(0, 0, 0);
-      world.y += halfHeight;
+      world.x += offset.x; world.y += offset.y; world.z += offset.z;
       physicsRoot.position.copyFrom(world);
-      visualRoot.position.set(0, isPilot ? -0.22 : -halfHeight, 0);
+      visualRoot.position.set(-offset.x, isPilot ? -0.22 : -offset.y, -offset.z);
     }
 
     function makeRig(descriptor, visualRoot, isPilot) {
       var stats = options.resolveMechStats(descriptor, { pilot: !!isPilot }) || {};
-      var halfWidth = isPilot ? 0.20 : (Number(stats.colliderHalfWidth) || 0.42);
-      var halfHeight = isPilot ? 0.48 : (Number(stats.colliderHalfHeight) || 0.92);
-      var halfDepth = Number(stats.colliderHalfDepth) || 0.34;
+      var bounds = !isPilot && descriptor.collisionBounds ? descriptor.collisionBounds : null;
+      var halfWidth = bounds ? bounds.size.width * 0.5 : (isPilot ? 0.20 : (Number(stats.colliderHalfWidth) || 0.42));
+      var halfHeight = bounds ? bounds.size.height * 0.5 : (isPilot ? 0.48 : (Number(stats.colliderHalfHeight) || 0.92));
+      var halfDepth = bounds ? bounds.size.depth * 0.5 : (Number(stats.colliderHalfDepth) || 0.34);
+      var centerOffset = bounds ? bounds.offset : { x: 0, y: halfHeight, z: 0 };
       var initial = descriptor.position || stageSpawn;
       var maxHp = Number(stats.maxHp);
       if (!Number.isFinite(maxHp) || maxHp <= 0) throw new TypeError('Campaign mech stats must provide a positive maxHp');
       var position = new B.Vector3(
-        Number(initial.x) || 0,
-        (Number(initial.y) || 0) + halfHeight,
-        Number(initial.z) || 0
+        (Number(initial.x) || 0) + centerOffset.x,
+        (Number(initial.y) || 0) + centerOffset.y,
+        (Number(initial.z) || 0) + centerOffset.z
       );
       var physicsRoot = createCollider('campaign-collider-' + descriptor.id, position, halfWidth, halfHeight, halfDepth);
-      if (visualRoot) attachVisual(physicsRoot, visualRoot, halfHeight, isPilot);
+      if (bounds) {
+        physicsRoot.metadata = { campaignActorId: descriptor.id, campaignCollisionBounds: JSON.parse(JSON.stringify(bounds)) };
+      }
+      if (visualRoot) attachVisual(physicsRoot, visualRoot, centerOffset, isPilot);
       return {
         id: descriptor.id,
         root: visualRoot || physicsRoot,
@@ -225,6 +231,7 @@
         position: physicsRoot.position,
         loadout: descriptor.loadout || null,
         mechDefinitionId: descriptor.mechDefinitionId || null,
+        campaignCollisionBounds: bounds ? JSON.parse(JSON.stringify(bounds)) : null,
         source: descriptor.source || 'original',
         sourceActorId: descriptor.sourceActorId || null,
         hp: Number.isFinite(Number(descriptor.hp)) ? Number(descriptor.hp) : maxHp,
@@ -1172,18 +1179,22 @@
       if (!visualRoot || !visualRoot.position || typeof visualRoot.dispose !== 'function') return null;
       var definition = actor.campaignEnemyDefinition || {};
       var stats = definition.stats || {};
-      var halfWidth = Number(stats.colliderHalfWidth) > 0 ? Number(stats.colliderHalfWidth) : 0.38;
-      var halfHeight = Number(stats.colliderHalfHeight) > 0 ? Number(stats.colliderHalfHeight) : 0.78;
-      var halfDepth = Number(stats.colliderHalfDepth) > 0 ? Number(stats.colliderHalfDepth) : 0.32;
+      var bounds = actor.campaignCollisionBounds || null;
+      var halfWidth = bounds ? bounds.size.width * 0.5 : (Number(stats.colliderHalfWidth) > 0 ? Number(stats.colliderHalfWidth) : 0.38);
+      var halfHeight = bounds ? bounds.size.height * 0.5 : (Number(stats.colliderHalfHeight) > 0 ? Number(stats.colliderHalfHeight) : 0.78);
+      var halfDepth = bounds ? bounds.size.depth * 0.5 : (Number(stats.colliderHalfDepth) > 0 ? Number(stats.colliderHalfDepth) : 0.32);
+      var centerOffset = bounds ? bounds.offset : { x: 0, y: halfHeight, z: 0 };
+      var enemyPosition = visualRoot.getAbsolutePosition ? visualRoot.getAbsolutePosition().clone() : visualRoot.position.clone();
+      enemyPosition.x += centerOffset.x; enemyPosition.y += centerOffset.y; enemyPosition.z += centerOffset.z;
       var physicsRoot = createCollider('campaign-enemy-collider-' + actor.campaignActorId,
-        visualRoot.getAbsolutePosition ? visualRoot.getAbsolutePosition().clone() : visualRoot.position.clone(),
-        halfWidth, halfHeight, halfDepth);
+        enemyPosition, halfWidth, halfHeight, halfDepth);
       try {
-        attachVisual(physicsRoot, visualRoot, halfHeight, false);
+        attachVisual(physicsRoot, visualRoot, centerOffset, false);
         physicsRoot.metadata = {
           campaignActorId: actor.campaignActorId,
           campaignStageId: actor.campaignStageId || options.stageId || null,
-          campaignKind: 'enemy'
+          campaignKind: 'enemy',
+          campaignCollisionBounds: bounds ? JSON.parse(JSON.stringify(bounds)) : null
         };
         visualRoot.metadata = Object.assign({}, visualRoot.metadata || {}, physicsRoot.metadata);
         actor.physicsRoot = physicsRoot;
