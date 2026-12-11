@@ -858,6 +858,12 @@
       if (destroyed) {
         part.destroyed = true;
         var mesh = part.mesh || part.root || part.node;
+        var hitboxProxy = mesh && mesh.metadata && mesh.metadata.campaignPartHitboxProxy;
+        if (hitboxProxy) {
+          hitboxProxy.checkCollisions = false;
+          hitboxProxy.isPickable = false;
+          if (typeof hitboxProxy.setEnabled === 'function') hitboxProxy.setEnabled(false);
+        }
         var detached = detachEnemyPart(mesh, event);
         if (typeof callbacks.onPartDestroyed === 'function') callbacks.onPartDestroyed(event);
         if (detached && typeof callbacks.onPartDetached === 'function') callbacks.onPartDetached(detached);
@@ -1166,6 +1172,7 @@
         if (!mesh || !mesh.position || typeof mesh.position.x !== 'number') return;
         var definition = actor.campaignEnemyDefinition || {};
         var partBounds = definition.partCollisionBounds && definition.partCollisionBounds[partId];
+        var partHitboxProxy = mesh.metadata && mesh.metadata.campaignPartHitboxProxy;
         if (partBounds) {
           var partHalfWidth = partBounds.size.width * 0.5;
           var partHalfHeight = partBounds.size.height * 0.5;
@@ -1180,16 +1187,50 @@
           } else {
             mesh.ellipsoidOffset = new B.Vector3(partBounds.offset.x, partBounds.offset.y, partBounds.offset.z);
           }
+          // Projectile raycasts use mesh geometry, not the collision ellipsoid.
+          // A child box makes the calibrated dimensions authoritative for hits
+          // while inheriting the part's complete parent/rotation/scale transform.
+          if (!partHitboxProxy || (typeof partHitboxProxy.isDisposed === 'function' && partHitboxProxy.isDisposed())) {
+            partHitboxProxy = B.MeshBuilder.CreateBox('campaign-part-hitbox-' + actor.campaignActorId + '-' + partId, {
+              width: partBounds.size.width, height: partBounds.size.height, depth: partBounds.size.depth
+            }, scene);
+            partHitboxProxy.parent = mesh;
+            partHitboxProxy.visibility = 0;
+            partHitboxProxy.isVisible = true;
+            partHitboxProxy.isPickable = true;
+            partHitboxProxy.checkCollisions = true;
+          } else {
+            if (typeof partHitboxProxy.setParent === 'function') partHitboxProxy.setParent(mesh);
+            partHitboxProxy.scaling.set(1, 1, 1);
+            partHitboxProxy.position.set(partBounds.offset.x, partBounds.offset.y, partBounds.offset.z);
+            if (partHitboxProxy.setEnabled) partHitboxProxy.setEnabled(true);
+          }
+          partHitboxProxy.position.set(partBounds.offset.x, partBounds.offset.y, partBounds.offset.z);
+          if (partHitboxProxy.scaling) partHitboxProxy.scaling.set(1, 1, 1);
+          if (typeof partHitboxProxy.getBoundingInfo === 'function' && typeof partHitboxProxy.refreshBoundingInfo === 'function') {
+            partHitboxProxy.refreshBoundingInfo();
+          }
+          partHitboxProxy.metadata = Object.assign({}, partHitboxProxy.metadata || {}, {
+            campaignActorId: actor.campaignActorId,
+            campaignStageId: actor.campaignStageId || options.stageId || null,
+            campaignKind: 'enemy',
+            campaignPartId: partId,
+            campaignPartCollisionBounds: JSON.parse(JSON.stringify(partBounds)),
+            campaignPartHitboxProxy: true
+          });
+          partHitboxProxy.checkCollisions = true;
+          partHitboxProxy.isPickable = true;
         }
         mesh.metadata = Object.assign({}, mesh.metadata || {}, {
           campaignActorId: actor.campaignActorId,
           campaignStageId: actor.campaignStageId || options.stageId || null,
           campaignKind: 'enemy',
           campaignPartId: partId,
-          campaignPartCollisionBounds: partBounds ? JSON.parse(JSON.stringify(partBounds)) : null
+          campaignPartCollisionBounds: partBounds ? JSON.parse(JSON.stringify(partBounds)) : null,
+          campaignPartHitboxProxy: partHitboxProxy || null
         });
         mesh.checkCollisions = true;
-        mesh.isPickable = true;
+        mesh.isPickable = !partBounds;
         registered += 1;
       });
       return registered;
