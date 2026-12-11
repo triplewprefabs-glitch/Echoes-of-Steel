@@ -1534,3 +1534,33 @@ test("campaign gameplay exports player and enemy network state and applies autho
   assert.equal(gameplay.damageEnemy("enemy1",10,"client-shot").reason,"enemy-authority-is-remote");
   gameplay.dispose();
 });
+
+
+test("destroyed ship sectors apply command lock and reduced player mobility", async () => {
+  const ctx = await load();
+  const { gameplay } = setup(ctx, {});
+  gameplay.controller.exitMech({ eject: false });
+  const pilot = gameplay.pilot;
+  pilot.gravity = 0;
+  pilot.grounded = true;
+  pilot.velocityY = 0;
+  gameplay.setEnabled(true);
+  const startX = pilot.physicsRoot.position.x;
+  gameplay.setDefenseConsequence("reduce-mobility", true);
+  ctx.dispatch("keydown", { code: "ArrowRight", preventDefault() {} });
+  gameplay.update(0.1);
+  const reducedDistance = pilot.physicsRoot.position.x - startX;
+  gameplay.setDefenseConsequence("reduce-mobility", false);
+  pilot.physicsRoot.position.x = startX;
+  gameplay.update(0.1);
+  const normalDistance = pilot.physicsRoot.position.x - startX;
+  assert.ok(reducedDistance > 0 && reducedDistance < normalDistance);
+  gameplay.setDefenseConsequence("disable-command", true);
+  pilot.physicsRoot.position.x = startX;
+  gameplay.update(0.1);
+  assert.equal(pilot.physicsRoot.position.x, startX);
+  assert.deepEqual(gameplay.getDefenseConsequences(), ["disable-command"]);
+  gameplay.setDefenseConsequence("disable-command", false);
+  assert.deepEqual(gameplay.getDefenseConsequences(), []);
+  gameplay.dispose();
+});
