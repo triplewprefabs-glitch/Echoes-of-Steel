@@ -188,6 +188,13 @@
       if (!sector || typeof sector !== 'object') throw new TypeError(label + ' must be an object');
       requireText(sector.id, label + '.id');
       requireText(sector.targetId, label + '.targetId');
+      if (sector.maxHealth != null && (!isFiniteNumber(sector.maxHealth) || sector.maxHealth <= 0)) {
+        throw new TypeError(label + '.maxHealth must be positive');
+      }
+      if (sector.health != null && (!isFiniteNumber(sector.health) || sector.health < 0 ||
+          sector.health > (sector.maxHealth == null ? config.baseHealth : sector.maxHealth))) {
+        throw new TypeError(label + '.health must be between zero and maxHealth');
+      }
       if (sector.offset != null) validateTransform(sector.offset, label + '.offset');
       if (sectorIds.has(sector.id)) throw new TypeError('duplicate wave defense sector id: ' + sector.id);
       sectorIds.add(sector.id);
