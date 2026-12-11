@@ -55,6 +55,31 @@
     };
   }
 
+  function normalizeObjectiveSnapshot(value) {
+    if (!value || typeof value.complete !== 'boolean' || !Array.isArray(value.objectives) ||
+        value.objectives.length > 128) return null;
+    var seen = Object.create(null);
+    var objectives = [];
+    for (var i = 0; i < value.objectives.length; i += 1) {
+      var item = value.objectives[i];
+      if (!item || !validId(item.id) || seen[item.id] ||
+          ['rescue', 'destroy', 'eliminate', 'defend', 'survive'].indexOf(item.type) < 0 ||
+          typeof item.description !== 'string' ||
+          !(item.targetId == null || typeof item.targetId === 'string') ||
+          !Number.isFinite(item.progress) || !Number.isFinite(item.target) ||
+          item.target < 1 || item.progress < 0 || item.progress > item.target ||
+          typeof item.complete !== 'boolean' || item.complete !== (item.progress >= item.target)) return null;
+      seen[item.id] = true;
+      objectives.push({
+        id: item.id, type: item.type, description: item.description,
+        targetId: item.targetId || null, progress: item.progress,
+        target: item.target, complete: item.complete
+      });
+    }
+    if (value.complete !== objectives.every(function (item) { return item.complete; })) return null;
+    return { complete: value.complete, objectives: objectives };
+  }
+
   function interpolateVector(from, to, alpha) {
     return {
       x: from.x + (to.x - from.x) * alpha,
@@ -111,6 +136,7 @@
     var onEnemyState = options.onEnemyState;
     var onEnemySpawn = options.onEnemySpawn;
     var onEnemyDespawn = options.onEnemyDespawn;
+    var onObjectiveState = options.onObjectiveState;
 
     function nextSequence(senderId) {
       incomingSequences[senderId] = (incomingSequences[senderId] || 0) + 1;
@@ -243,6 +269,8 @@
 
       if (message.type === 'world-state' && role === 'client' && message.senderId === hostPlayerId) {
         if (!Array.isArray(message.payload.players) || !Array.isArray(message.payload.enemies)) return false;
+        var objectiveState = message.payload.objectives == null ? null : normalizeObjectiveSnapshot(message.payload.objectives);
+        if (message.payload.objectives != null && !objectiveState) return false;
         var nextPlayers = [];
         var nextEnemies = [];
         for (var i = 0; i < message.payload.players.length; i += 1) {
@@ -259,6 +287,10 @@
           nextEnemies.push(enemy);
         }
         incomingSequences[message.senderId] = message.sequence;
+        if (objectiveState && typeof onObjectiveState === 'function') {
+          try { onObjectiveState(objectiveState); }
+          catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+        }
         var seenPlayerIds = Object.create(null);
         nextPlayers.forEach(function (state) {
           seenPlayerIds[state.playerId] = true;
@@ -350,7 +382,8 @@
           Object.keys(remotePlayers).forEach(function (id) { players.push(remotePlayers[id].target); });
           transport.broadcast(makeEnvelope('world-state', {
             players: players,
-            enemies: Array.isArray(local.enemies) ? local.enemies.map(normalizeEnemy).filter(Boolean) : []
+            enemies: Array.isArray(local.enemies) ? local.enemies.map(normalizeEnemy).filter(Boolean) : [],
+            objectives: local.objectives == null ? null : normalizeObjectiveSnapshot(local.objectives)
           }));
         }
       } catch (error) {
