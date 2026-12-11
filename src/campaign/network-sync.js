@@ -102,6 +102,7 @@
     var pendingPickupClaims = Object.create(null);
     var unsubscribe = null;
     var onRemotePlayerState = options.onRemotePlayerState;
+    var onRemotePlayerDespawn = options.onRemotePlayerDespawn;
     var onEnemyState = options.onEnemyState;
     var onEnemySpawn = options.onEnemySpawn;
     var onEnemyDespawn = options.onEnemyDespawn;
@@ -251,7 +252,19 @@
           nextEnemies.push(enemy);
         }
         incomingSequences[message.senderId] = message.sequence;
-        nextPlayers.forEach(function (state) { acceptPlayerState(state, state.playerId); });
+        var seenPlayerIds = Object.create(null);
+        nextPlayers.forEach(function (state) {
+          seenPlayerIds[state.playerId] = true;
+          acceptPlayerState(state, state.playerId);
+        });
+        Object.keys(remotePlayers).forEach(function (remoteId) {
+          if (seenPlayerIds[remoteId]) return;
+          if (typeof onRemotePlayerDespawn === 'function') {
+            try { onRemotePlayerDespawn(remoteId); }
+            catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+          }
+          delete remotePlayers[remoteId];
+        });
         var seenEnemyIds = Object.create(null);
         nextEnemies.forEach(function (state) {
           seenEnemyIds[state.actorId] = true;
@@ -362,6 +375,15 @@
       return true;
     }
 
+    function removePlayer(playerId) {
+      if (disposed || role !== 'host' || !validId(playerId) ||
+          playerId === options.localPlayerId || playerIds.indexOf(playerId) < 0 ||
+          !remotePlayers[playerId]) return false;
+      delete remotePlayers[playerId];
+      delete incomingSequences[playerId];
+      return true;
+    }
+
     function sendPickupClaim(request) {
       if (disposed || role !== 'client' || !request || !validId(request.stageId) ||
           !validId(request.pickupId) || !validId(request.rewardId)) return Promise.resolve(false);
@@ -412,6 +434,7 @@
       handleMessage: handleMessage,
       sendCombatIntent: sendCombatIntent,
       claimPickup: claimPickup,
+      removePlayer: removePlayer,
       sendPickupClaim: sendPickupClaim,
       getSnapshot: getSnapshot,
       dispose: dispose
