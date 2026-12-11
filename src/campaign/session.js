@@ -66,6 +66,7 @@
     var shipDamageVisuals = null;
     var missionResultScreen = null;
     var spawnedWaveEnemyIds = [];
+    var waveEnemySectorById = Object.create(null);
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
@@ -488,6 +489,10 @@
         if (root.MWCampaignShipDamageAdapter && typeof root.MWCampaignShipDamageAdapter.create === 'function') {
           shipDamageAdapter = root.MWCampaignShipDamageAdapter.create({
             maxHealth: defenseConfig.baseHealth,
+            sectors: defenseConfig.sectors,
+            onSectorStageChange: options.onDefenseSectorStage,
+            onSectorDamaged: options.onDefenseSectorDamaged,
+            applySectorVisualStage: options.applyDefenseSectorVisualStage,
             applyVisualStage: function (damageStage, event) {
               if (shipDamageVisuals) shipDamageVisuals.applyStage(damageStage);
               if (typeof options.applyShipDamageVisualStage === 'function') options.applyShipDamageVisualStage(damageStage, event);
@@ -538,7 +543,10 @@
           spawnEnemy: function (type, meta) {
             if (!defenseConfig.spawnPoints || !defenseConfig.sectors) {
               var directEnemyId = options.spawnWaveEnemy(type, meta);
-              if (directEnemyId != null) spawnedWaveEnemyIds.push(directEnemyId);
+              if (directEnemyId != null) {
+                spawnedWaveEnemyIds.push(directEnemyId);
+                if (meta.targetSector) waveEnemySectorById[directEnemyId] = meta.targetSector;
+              }
               return directEnemyId;
             }
             var spawnPoint = spawnPointsByLane[meta.spawnLane];
@@ -553,7 +561,10 @@
               spawnAnchorId: spawnPoint.anchorId,
               targetAnchorId: targetSector.targetId
             }));
-            if (enemyId != null) spawnedWaveEnemyIds.push(enemyId);
+            if (enemyId != null) {
+              spawnedWaveEnemyIds.push(enemyId);
+              waveEnemySectorById[enemyId] = meta.targetSector;
+            }
             return enemyId;
           },
           callbacks: Object.assign({}, defenseConfig.callbacks || {}, {
@@ -570,7 +581,11 @@
               presentDefenseResult();
             },
             onBaseDamaged: function (event) {
-              if (shipDamageAdapter) shipDamageAdapter.update(event);
+              if (shipDamageAdapter) {
+                shipDamageAdapter.update(event);
+                var sectorId = waveEnemySectorById[event.id];
+                if (sectorId) shipDamageAdapter.damageSector(sectorId, event.applied);
+              }
               if (typeof defenseConfig.callbacks?.onBaseDamaged === 'function') defenseConfig.callbacks.onBaseDamaged(event);
               if (typeof options.onBaseDamaged === 'function') options.onBaseDamaged(event);
             },
@@ -690,6 +705,7 @@
     function forgetWaveEnemy(id) {
       var index = spawnedWaveEnemyIds.indexOf(id);
       if (index >= 0) spawnedWaveEnemyIds.splice(index, 1);
+      delete waveEnemySectorById[id];
     }
     function reportWaveEnemyDefeated(id) {
       if (disposed || !waveDefense || (networkSync && options.network.role !== 'host')) return false;
@@ -771,6 +787,7 @@
       try {
         var remainingWaveEnemies = spawnedWaveEnemyIds.slice();
         spawnedWaveEnemyIds.length = 0;
+        waveEnemySectorById = Object.create(null);
         if (typeof options.despawnWaveEnemy === 'function') {
           remainingWaveEnemies.forEach(function (id) { options.despawnWaveEnemy(id); });
         }
