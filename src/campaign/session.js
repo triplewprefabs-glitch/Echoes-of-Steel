@@ -494,14 +494,20 @@
             onSectorStageChange: options.onDefenseSectorStage,
             onSectorConsequenceChange: function (event) {
               if (!event || typeof event.effect !== 'string') return;
-              if (event.active) activeDefenseConsequences[event.effect] = event.sectorId;
-              else delete activeDefenseConsequences[event.effect];
+              var activeSectors = activeDefenseConsequences[event.effect] ||
+                (activeDefenseConsequences[event.effect] = Object.create(null));
+              var wasActive = Object.keys(activeSectors).length > 0;
+              if (event.active) activeSectors[event.sectorId] = true;
+              else delete activeSectors[event.sectorId];
+              var isActive = Object.keys(activeSectors).length > 0;
+              if (!isActive) delete activeDefenseConsequences[event.effect];
               if (gameplay && typeof gameplay.setDefenseConsequence === 'function') {
-                gameplay.setDefenseConsequence(event.effect, event.active === true);
+                gameplay.setDefenseConsequence(event.effect, isActive);
               }
-              if (event.effect === 'disable-support' && typeof options.onDefenseSupportAvailability === 'function') {
-                options.onDefenseSupportAvailability({ available: event.active !== true,
-                  sectorId: event.sectorId, restored: event.restored === true });
+              if (event.effect === 'disable-support' && wasActive !== isActive &&
+                  typeof options.onDefenseSupportAvailability === 'function') {
+                options.onDefenseSupportAvailability({ available: !isActive,
+                  sectorId: event.sectorId, restored: event.restored === true, repaired: event.repaired === true });
               }
               if (event.effect === 'critical-core' && event.active === true && !event.restored &&
                   (!networkSync || options.network.role !== 'client') && waveDefense &&
@@ -786,6 +792,10 @@
       }
       if (typeof options.onMissionResult === 'function') options.onMissionResult(result);
     }
+    function repairShipSector(id, amount) {
+      if (disposed || !shipDamageAdapter || (networkSync && options.network.role !== 'host')) return null;
+      return shipDamageAdapter.repairSector(id, amount);
+    }
     function getShipDamageSnapshot() {
       return shipDamageAdapter ? shipDamageAdapter.getSnapshot() : null;
     }
@@ -888,7 +898,10 @@
       getWaveDefenseSnapshot: getWaveDefenseSnapshot,
       getDefenseResult: getDefenseResult,
       getShipDamageSnapshot: getShipDamageSnapshot,
-      getDefenseConsequences: function () { return Object.keys(activeDefenseConsequences); },
+      repairShipSector: repairShipSector,
+      getDefenseConsequences: function () { return Object.keys(activeDefenseConsequences).filter(function (effect) {
+        return Object.keys(activeDefenseConsequences[effect]).length > 0;
+      }); },
       isSupportAvailable: function () { return !activeDefenseConsequences['disable-support']; },
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
