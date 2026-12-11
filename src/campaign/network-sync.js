@@ -96,6 +96,7 @@
     var sequence = 0;
     var disposed = false;
     var incomingSequences = Object.create(null);
+    var departedPlayers = Object.create(null);
     var remotePlayers = Object.create(null);
     var remoteEnemies = Object.create(null);
     var pickupClaims = Object.create(null);
@@ -144,7 +145,7 @@
       if (message.sequence <= (incomingSequences[message.senderId] || 0)) return false;
 
       if (message.type === 'player-state' && role === 'host') {
-        if (message.senderId === hostPlayerId) return false;
+        if (message.senderId === hostPlayerId || departedPlayers[message.senderId]) return false;
         var player = normalizePlayer(message.payload.player, message.senderId);
         if (!player) return false;
         incomingSequences[message.senderId] = message.sequence;
@@ -180,6 +181,7 @@
       }
 
       if (message.type === 'pickup-claim' && role === 'host') {
+        if (departedPlayers[message.senderId]) return false;
         var incomingClaim = message.payload;
         if (!incomingClaim || !validId(incomingClaim.requestId) ||
             !validId(incomingClaim.stageId) || !validId(incomingClaim.pickupId) ||
@@ -381,6 +383,7 @@
           !remotePlayers[playerId]) return false;
       delete remotePlayers[playerId];
       delete incomingSequences[playerId];
+      departedPlayers[playerId] = true;
       return true;
     }
 
