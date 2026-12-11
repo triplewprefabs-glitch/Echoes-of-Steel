@@ -149,7 +149,7 @@ test("campaign runtime disposes previous stage geometry and actors before loadin
   const runtime = Runtime.create({
     BABYLON, scene: {},
     actorFactory(descriptor) {
-      const actor = { id: descriptor.id, disposed: false, dispose() { this.disposed = true; } };
+      const actor = { id: descriptor.id, descriptor, disposed: false, dispose() { this.disposed = true; } };
       previousActors.push(actor);
       return actor;
     }
