@@ -320,11 +320,11 @@
       }
       try {
         var rig = makeRig(descriptor, visual && visual.root, false);
-        rig.physicsRoot.metadata = {
+        rig.physicsRoot.metadata = Object.assign({}, rig.physicsRoot.metadata || {}, {
           campaignActorId: descriptor.source === 'abandoned' && descriptor.sourceActorId ? descriptor.sourceActorId : PLAYER_TARGET_ID,
           campaignStageId: options.stageId || null,
           campaignKind: descriptor.source === 'abandoned' && descriptor.sourceActorId ? 'neutral-mech' : 'campaign-player'
-        };
+        });
         if (visual && visual.root) {
           visual.root.metadata = Object.assign({}, visual.root.metadata || {}, rig.physicsRoot.metadata);
         }
@@ -354,11 +354,11 @@
         hp: rig.hp
       };
       var wrapped = makeRig(descriptor, visualRoot, false);
-      wrapped.physicsRoot.metadata = {
+      wrapped.physicsRoot.metadata = Object.assign({}, wrapped.physicsRoot.metadata || {}, {
         campaignActorId: descriptor.source === 'abandoned' && descriptor.sourceActorId ? descriptor.sourceActorId : PLAYER_TARGET_ID,
         campaignStageId: options.stageId || null,
         campaignKind: descriptor.source === 'abandoned' && descriptor.sourceActorId ? 'neutral-mech' : 'campaign-player'
-      };
+      });
       if (visualRoot) visualRoot.metadata = Object.assign({}, visualRoot.metadata || {}, wrapped.physicsRoot.metadata);
       Object.keys(rig).forEach(function (key) {
         if (key !== 'root' && key !== 'position' && key !== 'dispose') wrapped[key] = rig[key];
