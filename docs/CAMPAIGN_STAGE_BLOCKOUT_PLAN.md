@@ -220,3 +220,19 @@ A sequência obrigatória para cada mapa é:
 - A sequência e os nomes das fases estão documentados em `docs/CAMPAIGN_REFERENCE_MAPS.md`.
 - Este documento registra a análise de blocagem e os riscos por fase.
 - Ainda não foram adicionados arquivos de imagem ao repositório, não há blocagens oficiais completas e nenhuma das 12 fases deve ser considerada jogável.
+## Procedimento de calibração — primeira fase (Mission One)
+
+A ferramenta já está acessível pelo menu da campanha em **Ferramenta de calibração dos mapas**. O procedimento abaixo deve ser concluído com a referência oficial carregada; não preencher medidas por estimativa visual.
+
+1. Selecione **01 · Mission One: Rescue On Axis 5** e aguarde a imagem carregar. Registre as dimensões em pixels exibidas pela ferramenta; elas vêm do arquivo de referência.
+2. Defina largura e altura de mundo usando uma escala previamente aferida com um elemento de dimensão conhecida no jogo (por exemplo, altura real do piloto/mech em unidades do motor). Registre a origem e o método dessa aferição no pacote/revisão. Não adote números arbitrários só para satisfazer o validador.
+3. Defina a profundidade total e marque entrada e saída nos pontos correspondentes ao percurso da referência. As coordenadas devem ficar dentro da imagem.
+4. Marque regiões retangulares para pisos, plataformas, paredes, tetos, estruturas, elevadores e perigos. Cada região deve guardar espessura 3D, camada Z e colisão próprias. Divida o percurso em setores; não transforme o mapa inteiro em um único piso.
+5. Posicione inimigos e mechs apenas quando suas definições existirem no catálogo do jogo. Para cada ator, use o ID de definição correspondente.
+6. Posicione **uma única** peça da campanha e informe seu rewardId real. Não use ator genérico ou recompensa inventada. O exportador/validador rejeita zero ou mais de uma peça.
+7. Confira a saída JSON: ela só se torna um pacote completo quando dimensões, profundidade, entrada, saída, geometria colidível e peça única estiverem válidas. Copie o pacote validado e importe-o pelo seletor de JSON para registrar a fase.
+8. Após importar, valide no runtime: spawn e saída acessíveis, colisão contínua, profundidade correta, ator de recompensa instanciado uma única vez e ausência de colisões de decoração.
+
+**Critério de aceite da Mission One:** pacote com procedência VGMaps correspondente à referência 1; dimensões aferidas e documentadas; caminho principal e salas/poços representados por geometria 3D colidível; entrada/saída corretas; exatamente uma peça com rewardId existente; importação no registro e teste de navegação sem bloqueios ou quedas involuntárias.
+
+**Estado:** o fluxo de calibração/exportação/importação está implementado, mas a fase ainda não está calibrada. Nenhum valor de escala, coordenada, posição de inimigo ou geometria deve ser considerado aprovado até ser medido e testado.
