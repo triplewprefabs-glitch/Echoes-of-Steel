@@ -15,6 +15,28 @@
     return { x: left, y: top, width: right - left, height: bottom - top };
   }
 
+  function createActorCollisionBounds(size, offset) {
+    size = size || {};
+    offset = offset || {};
+    var keys = ['width', 'height', 'depth'];
+    var values = {};
+    var provided = keys.filter(function (key) { return size[key] != null && String(size[key]).trim() !== ''; });
+    if (!provided.length) return null;
+    if (provided.length !== keys.length) throw new RangeError('Actor collision size requires width, height and depth');
+    keys.forEach(function (key) {
+      var value = Number(size[key]);
+      if (!Number.isFinite(value) || value <= 0) throw new RangeError('Actor collision ' + key + ' must be positive and finite');
+      values[key] = value;
+    });
+    var resultOffset = {};
+    ['x', 'y', 'z'].forEach(function (key) {
+      var raw = offset[key] == null || String(offset[key]).trim() === '' ? 0 : Number(offset[key]);
+      if (!Number.isFinite(raw)) throw new RangeError('Actor collision offset ' + key + ' must be finite');
+      resultOffset[key] = raw;
+    });
+    return { size: values, offset: resultOffset };
+  }
+
   function createRegionSelection(rect, settings) {
     if (!rect || !settings) throw new TypeError('Region rectangle and settings are required');
     var kinds = ['platform', 'wall', 'ceiling', 'structure', 'hazard', 'elevator'];
@@ -238,15 +260,49 @@
       actorListNode.textContent = '';
       if (!actors.length) { actorListNode.appendChild(el('p', 'Nenhum ator marcado ainda.')); return; }
       actors.forEach(function (actor, index) {
-        var row = styled(el('div'), 'display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #334155;');
-        row.appendChild(el('span', (index + 1) + '. ' + actor.kind + ' · ' +
+        var row = styled(el('div'), 'display:flex;flex-direction:column;gap:6px;padding:8px 0;border-bottom:1px solid #334155;');
+        var heading = styled(el('div'), 'display:flex;align-items:center;justify-content:space-between;gap:8px;');
+        heading.appendChild(el('span', (index + 1) + '. ' + actor.kind + ' · ' +
           (actor.enemyDefinitionId || actor.mechDefinitionId || actor.rewardId || actor.id) +
           ' · x:' + actor.pixel.x + ' y:' + actor.pixel.y + ' px'));
         var remove = el('button', 'Remover'); remove.type = 'button'; remove.className = 'btn';
         remove.addEventListener('click', function () {
           actors.splice(index, 1); refreshActorList(); draw(); updateOutput(); saveDraft();
         });
-        row.appendChild(remove); actorListNode.appendChild(row);
+        heading.appendChild(remove); row.appendChild(heading);
+        var boundsTitle = el('small', 'Colisão do ator (unidades de mundo; deixe o tamanho vazio até medir)');
+        boundsTitle.style.color = '#cbd5e1'; row.appendChild(boundsTitle);
+        var boundsGrid = styled(el('div'), 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;');
+        var fields = {};
+        [['width','Largura'],['height','Altura'],['depth','Profundidade'],['offsetX','Offset X'],['offsetY','Offset Y'],['offsetZ','Offset Z']].forEach(function (entry) {
+          var label = styled(el('label'), 'display:flex;flex-direction:column;gap:2px;font-size:10px;color:#cbd5e1;');
+          label.appendChild(el('span', entry[1]));
+          var inputNode = el('input'); inputNode.type = 'number'; inputNode.step = 'any';
+          inputNode.placeholder = entry[0].indexOf('offset') === 0 ? '0' : 'Medir';
+          inputNode.style.cssText = 'width:100%;min-width:0;box-sizing:border-box;background:#020617;color:#e2e8f0;border:1px solid #475569;border-radius:5px;padding:5px;';
+          var existing = actor.collisionBounds || {};
+          var existingValue = entry[0].indexOf('offset') === 0
+            ? (existing.offset || {})[entry[0].slice(6).toLowerCase()]
+            : (existing.size || {})[entry[0]];
+          inputNode.value = existingValue == null ? '' : String(existingValue);
+          fields[entry[0]] = inputNode;
+          inputNode.addEventListener('change', function () {
+            try {
+              var bounds = createActorCollisionBounds(
+                {width:fields.width.value,height:fields.height.value,depth:fields.depth.value},
+                {x:fields.offsetX.value,y:fields.offsetY.value,z:fields.offsetZ.value}
+              );
+              if (bounds) actor.collisionBounds = bounds;
+              else delete actor.collisionBounds;
+              updateOutput(); saveDraft();
+              setStatus(bounds ? 'Bounds de colisão do ator atualizados.' : 'Bounds opcionais removidos; ator sem dimensões calibradas.');
+            } catch (error) {
+              setStatus(error.message, true); updateOutput(); saveDraft();
+            }
+          });
+          label.appendChild(inputNode); boundsGrid.appendChild(label);
+        });
+        row.appendChild(boundsGrid); actorListNode.appendChild(row);
       });
     }
     function refreshList() {
@@ -592,6 +648,7 @@
     create: create,
     createDraftStore: createDraftStore,
     createRegionSelection: createRegionSelection,
+    createActorCollisionBounds: createActorCollisionBounds,
     pixelRectFromDrag: pixelRectFromDrag
   });
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));
