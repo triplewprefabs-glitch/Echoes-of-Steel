@@ -15,7 +15,7 @@ function stage(id, referenceImage, overrides = {}){
   return {version:1,id,title:"Fase "+referenceImage,mode:"side-2.5d",referenceImage,
     bounds:{width:20,height:8,depth:6},spawn:{x:0,y:1,z:0},exit:{x:18,y:1,z:0},
     geometry:[{id:"calibrated-floor",kind:"platform",position:{x:10,y:0,z:0},
-      size:{width:20,height:1,depth:6},collidable:true}],actors:[],...overrides};
+      size:{width:20,height:1,depth:6},collidable:true}],actors:[{id:"campaign-pickup",kind:"pickup",position:{x:17,y:1,z:0},rewardId:"campaign-reward"}],...overrides};
 }
 function memoryStorage(){
   const values=new Map();
