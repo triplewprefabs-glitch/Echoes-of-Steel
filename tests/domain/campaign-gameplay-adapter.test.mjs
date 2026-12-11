@@ -1597,6 +1597,40 @@ test("calibrated enemy bounds define the runtime collider size and origin offset
   gameplay.dispose();
 });
 
+test("calibrated enemy bounds update a prefab-provided physics collider", async () => {
+  const ctx = await load();
+  const bounds = {
+    size: { width: 1.4, height: 2.6, depth: 0.9 },
+    offset: { x: -0.2, y: 1.4, z: 0.15 }
+  };
+  const existingPhysicsRoot = new FakeMesh("prefab-enemy-physics");
+  existingPhysicsRoot.position.set(2, 1, 0);
+  existingPhysicsRoot.metadata = { prefabCollider: true };
+  const { gameplay, actors } = setup(ctx, null, records => {
+    records.enemy1.instance.campaignCollisionBounds = bounds;
+    records.enemy1.instance.physicsRoot = existingPhysicsRoot;
+    records.enemy1.instance.campaignEnemyDefinition = { stats: { maxHp: 40 } };
+  });
+  const behavior = gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+  }, { moveToward() {} });
+  const enemy = actors.enemy1.instance;
+  assert.equal(enemy.physicsRoot, existingPhysicsRoot);
+  assert.deepEqual(
+    [existingPhysicsRoot.ellipsoid.x, existingPhysicsRoot.ellipsoid.y, existingPhysicsRoot.ellipsoid.z],
+    [0.7, 1.3, 0.45]
+  );
+  assert.deepEqual(
+    [existingPhysicsRoot.ellipsoidOffset.x, existingPhysicsRoot.ellipsoidOffset.y, existingPhysicsRoot.ellipsoidOffset.z],
+    [-0.2, 1.4, 0.15]
+  );
+  assert.equal(existingPhysicsRoot.metadata.prefabCollider, true);
+  assert.deepEqual(JSON.parse(JSON.stringify(existingPhysicsRoot.metadata.campaignCollisionBounds)), bounds);
+  behavior.dispose();
+  gameplay.dispose();
+  assert.equal(existingPhysicsRoot.isDisposed(), true);
+});
+
 test("calibrated neutral mech bounds survive activation and size its physics collider", async () => {
   const ctx = await load();
   const bounds = {
