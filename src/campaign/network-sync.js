@@ -102,24 +102,27 @@
   function normalizeDefenseSnapshot(value) {
     if (!value || !value.waveDefense || !value.shipDamage ||
         !['ready', 'active', 'intermission', 'victory', 'defeat'].includes(value.waveDefense.state) ||
-        !Number.isInteger(value.waveDefense.wave) || value.waveDefense.wave < 0 ||
-        !Number.isInteger(value.waveDefense.totalWaves) || value.waveDefense.totalWaves < 1 ||
+        !Number.isInteger(value.waveDefense.wave) || value.waveDefense.wave < 0 || value.waveDefense.wave > 1024 ||
+        !Number.isInteger(value.waveDefense.totalWaves) || value.waveDefense.totalWaves < 1 || value.waveDefense.totalWaves > 1024 ||
         value.waveDefense.wave > value.waveDefense.totalWaves ||
-        !Number.isInteger(value.waveDefense.alive) || value.waveDefense.alive < 0 ||
-        !Number.isInteger(value.waveDefense.remainingSpawns) || value.waveDefense.remainingSpawns < 0 ||
-        !Number.isInteger(value.waveDefense.defeated) || value.waveDefense.defeated < 0 ||
+        !Number.isInteger(value.waveDefense.alive) || value.waveDefense.alive < 0 || value.waveDefense.alive > 10000 ||
+        !Number.isInteger(value.waveDefense.remainingSpawns) || value.waveDefense.remainingSpawns < 0 || value.waveDefense.remainingSpawns > 10000 ||
+        !Number.isInteger(value.waveDefense.defeated) || value.waveDefense.defeated < 0 || value.waveDefense.defeated > 1000000 ||
         !Number.isFinite(value.waveDefense.baseHealth) || value.waveDefense.baseHealth < 0 ||
         !Number.isFinite(value.waveDefense.maxBaseHealth) || value.waveDefense.maxBaseHealth <= 0 ||
         value.waveDefense.baseHealth > value.waveDefense.maxBaseHealth ||
-        !Number.isFinite(value.waveDefense.intermissionRemaining) || value.waveDefense.intermissionRemaining < 0 ||
+        !Number.isFinite(value.waveDefense.intermissionRemaining) || value.waveDefense.intermissionRemaining < 0 || value.waveDefense.intermissionRemaining > 3600 ||
         !['intact', 'damaged', 'critical', 'severe', 'destroyed'].includes(value.shipDamage.id) ||
         !Number.isFinite(value.shipDamage.ratio) || value.shipDamage.ratio < 0 || value.shipDamage.ratio > 1 ||
         !Number.isFinite(value.shipDamage.health) || value.shipDamage.health < 0 ||
         !Number.isFinite(value.shipDamage.maxHealth) || value.shipDamage.maxHealth <= 0 ||
         value.shipDamage.health > value.shipDamage.maxHealth ||
         !Array.isArray(value.shipDamage.effects) || value.shipDamage.effects.length > 8 ||
+        value.shipDamage.effects.some(function (effect) { return ['impact-marks', 'darkened-hull', 'smoke', 'fire', 'wreckage'].indexOf(effect) < 0; }) ||
         !(value.outcome == null || value.outcome === 'victory' || value.outcome === 'defeat')) return null;
-    if (Math.abs(value.shipDamage.health / value.shipDamage.maxHealth - value.shipDamage.ratio) > 0.0001 ||
+    if (value.waveDefense.wave > value.waveDefense.totalWaves ||
+        (value.waveDefense.state === 'defeat' && value.waveDefense.baseHealth !== 0) ||
+        Math.abs(value.shipDamage.health / value.shipDamage.maxHealth - value.shipDamage.ratio) > 0.0001 ||
         Math.abs(value.shipDamage.health - value.waveDefense.baseHealth) > 0.0001 ||
         Math.abs(value.shipDamage.maxHealth - value.waveDefense.maxBaseHealth) > 0.0001) return null;
     if ((value.outcome === 'victory' && value.waveDefense.state !== 'victory') ||
