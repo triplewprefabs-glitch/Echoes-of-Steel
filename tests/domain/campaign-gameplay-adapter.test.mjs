@@ -34,7 +34,10 @@ class FakeMesh extends FakeNode {
 }
 const B={
   Vector3,
-  MeshBuilder:{CreateBox:(n)=>new FakeMesh(n),CreateSphere:(n)=>new FakeMesh(n)},
+  MeshBuilder:{
+    CreateBox:(n,options)=>{const mesh=new FakeMesh(n);mesh.geometryOptions=options||{};return mesh;},
+    CreateSphere:(n,options)=>{const mesh=new FakeMesh(n);mesh.geometryOptions=options||{};return mesh;}
+  },
   TransformNode:FakeNode,
   StandardMaterial:class {constructor(name){this.name=name;}},
   Color3:class {constructor(r,g,b){this.r=r;this.g=g;this.b=b;} static FromHexString(){return new this(0,1,1);}},
@@ -1665,7 +1668,17 @@ test("enemy part collision bounds configure individual prefab hitboxes", async (
     [-0.08, 0.12, 0.03]
   );
   assert.equal(armMesh.checkCollisions, true);
-  assert.equal(armMesh.isPickable, true);
+  assert.equal(armMesh.isPickable, false,
+    "the visual mesh must not compete with its calibrated raycast hitbox");
+  const hitbox = armMesh.metadata.campaignPartHitboxProxy;
+  assert.ok(hitbox, "a dedicated raycast proxy is created for calibrated bounds");
+  assert.equal(hitbox.parent, armMesh, "the hitbox follows the part's full transform hierarchy");
+  assert.deepEqual(hitbox.geometryOptions, { width: 0.42, height: 0.86, depth: 0.28 });
+  assert.deepEqual([hitbox.position.x, hitbox.position.y, hitbox.position.z], [-0.08, 0.12, 0.03]);
+  assert.equal(hitbox.checkCollisions, true);
+  assert.equal(hitbox.isPickable, true);
+  assert.equal(hitbox.metadata.campaignActorId, "enemy1");
+  assert.equal(hitbox.metadata.campaignPartId, "leftArm");
   assert.equal(armMesh.metadata.prefabPart, "leftArm");
   assert.equal(armMesh.metadata.campaignPartId, "leftArm");
   assert.deepEqual(JSON.parse(JSON.stringify(armMesh.metadata.campaignPartCollisionBounds)), bounds);
