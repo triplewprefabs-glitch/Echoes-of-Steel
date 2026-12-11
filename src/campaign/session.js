@@ -526,6 +526,8 @@
             },
             onStageChange: options.onShipDamageStage
           });
+          // Apply configured sector states immediately, including sectors that start destroyed.
+          shipDamageAdapter.restore(shipDamageAdapter.getSnapshot());
           var visualTargetIds = [defenseConfig.targetId].concat((defenseConfig.sectors || []).map(function (sector) { return sector.targetId; }));
           var visualTargets = loadedStage.meshes.filter(function (mesh) {
             return mesh && mesh.metadata && visualTargetIds.indexOf(mesh.metadata.sceneObjectId) >= 0;
