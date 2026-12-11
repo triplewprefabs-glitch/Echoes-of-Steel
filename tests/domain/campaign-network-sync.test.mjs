@@ -366,36 +366,48 @@ test("host departure removes remote player state and clients despawn the remote 
     role: "host",
     sessionId: "player-departure",
     localPlayerId: "host",
-    playerIds: ["host", "guest"],
+    playerIds: ["host", "guest-a", "guest-b"],
     transport: bus.endpoint(),
     tickInterval: 0.05,
     getLocalSnapshot: () => ({ player: player("host", 0), enemies: [] })
   });
-  const client = Network.create({
+  const guestA = Network.create({
     role: "client",
     sessionId: "player-departure",
-    localPlayerId: "guest",
+    localPlayerId: "guest-a",
     hostPlayerId: "host",
-    playerIds: ["host", "guest"],
+    playerIds: ["host", "guest-a", "guest-b"],
     transport: bus.endpoint(),
     tickInterval: 0.05,
-    getLocalSnapshot: () => ({ player: player("guest", 2), enemies: [] }),
+    getLocalSnapshot: () => ({ player: player("guest-a", 1), enemies: [] })
+  });
+  const guestB = Network.create({
+    role: "client",
+    sessionId: "player-departure",
+    localPlayerId: "guest-b",
+    hostPlayerId: "host",
+    playerIds: ["host", "guest-a", "guest-b"],
+    transport: bus.endpoint(),
+    tickInterval: 0.05,
+    getLocalSnapshot: () => ({ player: player("guest-b", 2), enemies: [] }),
     onRemotePlayerDespawn: id => despawned.push(id)
   });
 
-  client.update(0.05);
-  assert.deepEqual(host.getSnapshot().remotePlayerIds, ["guest"]);
+  guestA.update(0.05);
+  guestB.update(0.05);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds.sort(), ["guest-a", "guest-b"]);
   host.update(0.05);
-  assert.ok(client.getSnapshot().remotePlayerIds.includes("host"));
+  assert.ok(guestB.getSnapshot().remotePlayerIds.includes("guest-a"));
 
-  assert.equal(host.removePlayer("guest"), true);
-  assert.deepEqual(host.getSnapshot().remotePlayerIds, []);
+  assert.equal(host.removePlayer("guest-a"), true);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds, ["guest-b"]);
   host.update(0.05);
-  assert.deepEqual(client.getSnapshot().remotePlayerIds, []);
-  assert.deepEqual(despawned, ["host"]);
-  assert.equal(host.removePlayer("guest"), false);
+  assert.deepEqual(guestB.getSnapshot().remotePlayerIds, ["host"]);
+  assert.deepEqual(despawned, ["guest-a"]);
+  assert.equal(host.removePlayer("guest-a"), false);
   assert.equal(host.removePlayer("host"), false);
 
   host.dispose();
-  client.dispose();
+  guestA.dispose();
+  guestB.dispose();
 });
