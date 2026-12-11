@@ -35,6 +35,11 @@ function validStage(overrides = {}) {
       position: { x: 24, y: 1, z: 0 },
       mechDefinitionId: "mech-biped-abandoned",
       pilotable: true
+    }, {
+      id: "campaign-piece-01",
+      kind: "pickup",
+      position: { x: 90, y: 1, z: 0 },
+      rewardId: "campaign-hidden-part"
     }],
     ...overrides
   };
@@ -390,4 +395,20 @@ test("campaign playable-stage validation rejects empty or decoration-only placeh
     position: { x: 5, y: 2, z: 0 }, size: { width: 4, height: 3, depth: 1 },
     collidable: false
   }] })), /solid collidable structure/);
+});
+
+
+test("campaign playable-stage validation requires exactly one campaign pickup", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  assert.equal(stage.actors.filter(actor => actor.kind === "pickup").length, 1);
+  assert.equal(schema.validatePlayableStage(stage), true);
+  const missing = validStage({ actors: validStage().actors.filter(actor => actor.kind !== "pickup") });
+  assert.throws(() => schema.validatePlayableStage(missing), /exactly one campaign pickup/);
+  const duplicated = validStage();
+  duplicated.actors.push({
+    id: "campaign-piece-02", kind: "pickup",
+    position: { x: 100, y: 1, z: 0 }, rewardId: "campaign-hidden-part"
+  });
+  assert.throws(() => schema.validatePlayableStage(duplicated), /exactly one campaign pickup/);
 });
