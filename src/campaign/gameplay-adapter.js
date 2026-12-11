@@ -350,6 +350,7 @@
         mechDefinitionId: rig.mechDefinitionId,
         source: rig.source,
         sourceActorId: rig.sourceActorId,
+        collisionBounds: rig.campaignCollisionBounds || null,
         hp: rig.hp
       };
       var wrapped = makeRig(descriptor, visualRoot, false);
