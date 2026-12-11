@@ -111,3 +111,32 @@ test("calibration drafts preserve actor markers independently for each stage",as
   assert.deepEqual(JSON.parse(JSON.stringify(store.load(1).actors)),actors);
   assert.equal(store.load(2),null);
 });
+
+
+test("actor collision bounds require measured positive dimensions and finite offsets",async()=>{
+  const tool=await loadTool();
+  assert.equal(tool.createActorCollisionBounds({width:"",height:"",depth:""},{}),null);
+  assert.deepEqual(JSON.parse(JSON.stringify(tool.createActorCollisionBounds(
+    {width:"2.5",height:"4",depth:"1.25"},{x:"",y:"-0.5",z:"2"}
+  ))),{
+    size:{width:2.5,height:4,depth:1.25},
+    offset:{x:0,y:-0.5,z:2}
+  });
+  assert.throws(()=>tool.createActorCollisionBounds({width:"2",height:"",depth:"1"},{}),/requires width, height and depth/);
+  assert.throws(()=>tool.createActorCollisionBounds({width:"0",height:"2",depth:"1"},{}),/positive and finite/);
+  assert.throws(()=>tool.createActorCollisionBounds({width:"2",height:"2",depth:"1"},{x:"Infinity"}),/must be finite/);
+});
+
+test("calibration drafts preserve actor collision bounds without filling missing measurements",async()=>{
+  const tool=await loadTool();
+  const values=new Map();
+  const storage={getItem(key){return values.has(key)?values.get(key):null;},setItem(key,value){values.set(key,String(value));}};
+  const store=tool.createDraftStore(storage);
+  const actors=[
+    {id:"stage-01-actor-01",kind:"enemy",enemyDefinitionId:"enemy-grunt",
+      pixel:{x:120,y:80},z:0,
+      collisionBounds:{size:{width:2,height:3,depth:1},offset:{x:0,y:0.25,z:0}}}
+  ];
+  assert.equal(store.save({version:1,stageIndex:1,selections:[],actors}),true);
+  assert.deepEqual(JSON.parse(JSON.stringify(store.load(1).actors)),actors);
+});
