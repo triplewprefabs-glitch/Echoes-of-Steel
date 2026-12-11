@@ -165,6 +165,27 @@
     if (item.kind === 'rescue-target' && item.rescuable === false) throw new TypeError(label + ' rescue target cannot be disabled');
   }
 
+  function pointInsideSolidGeometry(point, geometry) {
+    return geometry.some(function (item) {
+      if (item.collidable !== true || item.kind === 'decoration') return false;
+      var halfWidth = item.size.width / 2;
+      var halfHeight = item.size.height / 2;
+      var halfDepth = item.size.depth / 2;
+      return point.x > item.position.x - halfWidth &&
+        point.x < item.position.x + halfWidth &&
+        point.y > item.position.y - halfHeight &&
+        point.y < item.position.y + halfHeight &&
+        point.z > item.position.z - halfDepth &&
+        point.z < item.position.z + halfDepth;
+    });
+  }
+
+  function validateSpawnClearance(point, geometry, label) {
+    if (pointInsideSolidGeometry(point, geometry)) {
+      throw new RangeError(label + ' is inside collidable stage geometry');
+    }
+  }
+
   function validateWaveDefense(config) {
     if (!config || typeof config !== 'object' || Array.isArray(config)) {
       throw new TypeError('stage.waveDefense must be an object');
@@ -381,6 +402,10 @@
       validateActor(item, index);
       if (ids.has(item.id)) throw new TypeError('duplicate scene object id: ' + item.id);
       ids.add(item.id);
+    });
+    validateSpawnClearance(stage.spawn, stage.geometry, 'stage.spawn');
+    stage.actors.forEach(function (actor, index) {
+      validateSpawnClearance(actor.position, stage.geometry, 'actors[' + index + '].position');
     });
     var actorsById = new Map(stage.actors.map(function (item) { return [item.id, item]; }));
     var geometryById = new Map(stage.geometry.map(function (item) { return [item.id, item]; }));
