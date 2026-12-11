@@ -14,6 +14,9 @@
     var actors = Object.create(null);
     var controlled = null;
     function createActor(descriptor, context) {
+      context = Object.assign({}, context || {}, {
+        collisionBounds: clone(descriptor.collisionBounds || null)
+      });
       var instance;
       if (descriptor.kind === 'neutral-mech') {
         var resolvedLoadout = descriptor.loadout || (typeof options.resolveMechLoadout === 'function'
@@ -34,6 +37,17 @@
         instance = options.spawnOther(descriptor, context);
       }
       if (!instance || typeof instance !== 'object') throw new TypeError('Actor adapter failed for ' + descriptor.id);
+      if (descriptor.collisionBounds) {
+        var collisionBounds = clone(descriptor.collisionBounds);
+        instance.campaignCollisionBounds = collisionBounds;
+        [instance.physicsRoot, instance.root].forEach(function (node) {
+          if (!node || typeof node !== 'object') return;
+          node.metadata = Object.assign({}, node.metadata || {}, {
+            campaignActorId: descriptor.id,
+            campaignCollisionBounds: clone(collisionBounds)
+          });
+        });
+      }
       var record = {
         descriptor: clone(descriptor), instance: instance, kind: descriptor.kind, stageId: context.stageId,
         enemyDefinition: descriptor.kind === 'enemy' ? clone(enemyDefinition) : null
