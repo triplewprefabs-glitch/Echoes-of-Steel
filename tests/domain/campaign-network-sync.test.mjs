@@ -413,3 +413,48 @@ test("host departure removes remote player state and clients despawn the remote 
   guestA.dispose();
   guestB.dispose();
 });
+
+
+test("host heartbeat timeout removes a silent player and rejects its stale packets", async () => {
+  const Network = await load();
+  const bus = createBus();
+  const despawned = [];
+  const timedOut = [];
+  const host = Network.create({
+    role: "host",
+    sessionId: "heartbeat-timeout",
+    localPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: bus.endpoint(),
+    tickInterval: 0.05,
+    playerTimeout: 0.2,
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [] }),
+    onRemotePlayerDespawn: id => despawned.push(id),
+    onPlayerTimeout: id => timedOut.push(id)
+  });
+  const guest = Network.create({
+    role: "client",
+    sessionId: "heartbeat-timeout",
+    localPlayerId: "guest",
+    hostPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: bus.endpoint(),
+    tickInterval: 0.05,
+    getLocalSnapshot: () => ({ player: player("guest", 1), enemies: [] })
+  });
+
+  guest.update(0.05);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds, ["guest"]);
+  host.update(0.1);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds, ["guest"]);
+  host.update(0.11);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds, []);
+  assert.deepEqual(despawned, ["guest"]);
+  assert.deepEqual(timedOut, ["guest"]);
+
+  guest.update(0.05);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds, [], "a timed-out player cannot silently rejoin");
+  assert.equal(host.removePlayer("guest"), false);
+  host.dispose();
+  guest.dispose();
+});
