@@ -404,6 +404,8 @@ test("host departure removes remote player state and clients despawn the remote 
   host.update(0.05);
   assert.deepEqual(guestB.getSnapshot().remotePlayerIds, ["host"]);
   assert.deepEqual(despawned, ["guest-a"]);
+  guestA.update(0.05);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds, ["guest-b"], "a departed client cannot rejoin by sending another state packet");
   assert.equal(host.removePlayer("guest-a"), false);
   assert.equal(host.removePlayer("host"), false);
 
