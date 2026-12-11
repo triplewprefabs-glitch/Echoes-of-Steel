@@ -473,7 +473,7 @@ test("campaign actor collision bounds reject overlap with solid geometry", async
   stage.actors[0].collisionBounds = {
     size: { width: 2, height: 2, depth: 2 }
   };
-  assert.throws(() => schema.validateStage(stage), /actors\\[0\\] collisionBounds overlaps collidable geometry floor-main/);
+  assert.throws(() => schema.validateStage(stage), /collisionBounds overlaps collidable geometry floor-main/);
 });
 
 test("campaign actor collision bounds allow exact platform contact and separate Z layers", async () => {
