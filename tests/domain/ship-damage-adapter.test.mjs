@@ -141,3 +141,30 @@ test("ship damage adapter restores validated health and visual damage stage", as
   }), false);
   assert.equal(damage.getSnapshot().health, 50);
 });
+
+
+test("ship damage adapter tracks independent sector health and rejects invalid restores", async () => {
+  const adapter = await load();
+  const sectorStages = [];
+  const damage = adapter.create({
+    maxHealth: 100,
+    sectors: [
+      { id: "bridge", maxHealth: 60 },
+      { id: "hangar", maxHealth: 40, health: 30 }
+    ],
+    onSectorStageChange: sector => sectorStages.push([sector.id, sector.stage])
+  });
+  assert.equal(damage.getSnapshot().sectors[0].health, 60);
+  assert.equal(damage.getSnapshot().sectors[1].ratio, 0.75);
+  const damaged = damage.damageSector("bridge", 35);
+  assert.equal(damaged.health, 25);
+  assert.equal(damaged.stage, "critical");
+  assert.equal(damage.getSnapshot().health, 100);
+  assert.deepEqual(sectorStages, [["bridge", "critical"]]);
+  const snapshot = damage.getSnapshot();
+  assert.equal(damage.restore(snapshot), true);
+  const invalid = JSON.parse(JSON.stringify(snapshot));
+  invalid.sectors[0].health = 100;
+  assert.equal(damage.restore(invalid), false);
+  assert.equal(damage.getSnapshot().sectors[0].health, 25);
+});
