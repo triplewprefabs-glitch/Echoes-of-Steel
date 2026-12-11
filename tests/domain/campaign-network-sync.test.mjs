@@ -595,3 +595,47 @@ test("host defense snapshots replicate wave progress and ship damage, rejecting 
   host.dispose();
   client.dispose();
 });
+
+
+test("defense network snapshots preserve sector integrity and reject inconsistent sectors", async () => {
+  const Network = await load();
+  let handler;
+  let received;
+  const defense = {
+    waveDefense: {
+      state: "active", wave: 1, totalWaves: 2, alive: 1, remainingSpawns: 0,
+      defeated: 0, baseHealth: 100, maxBaseHealth: 100, intermissionRemaining: 0
+    },
+    shipDamage: {
+      id: "intact", ratio: 1, health: 100, maxHealth: 100, effects: [],
+      sectors: [{ id: "bridge", health: 20, maxHealth: 80, ratio: 0.25, stage: "critical",
+        effects: ["impact-marks", "darkened-hull", "smoke"] }]
+    },
+    outcome: null
+  };
+  const host = Network.create({
+    role: "host", sessionId: "sector-sync", localPlayerId: "host", playerIds: ["host", "guest"],
+    transport: { subscribe() { return () => {}; }, send() {}, broadcast(message) { handler(message); } },
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [], defense })
+  });
+  const client = Network.create({
+    role: "client", sessionId: "sector-sync", localPlayerId: "guest", hostPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: { subscribe(fn) { handler = fn; return () => {}; }, send() {} },
+    getLocalSnapshot: () => ({ player: player("guest", 1), enemies: [] }),
+    onDefenseState: value => { received = value; }
+  });
+  host.update(0.05);
+  assert.equal(received.shipDamage.sectors[0].id, "bridge");
+  assert.equal(received.shipDamage.sectors[0].health, 20);
+  const bad = {
+    type: "world-state", sessionId: "sector-sync", senderId: "host", sequence: 2,
+    payload: { player: player("host", 0), enemies: [], defense: {
+      ...defense, shipDamage: { ...defense.shipDamage,
+        sectors: [{ ...defense.shipDamage.sectors[0], ratio: 0.9 }] }
+    } }
+  };
+  assert.equal(handler(bad), false);
+  assert.equal(received.shipDamage.sectors[0].health, 20);
+  host.dispose(); client.dispose();
+});
