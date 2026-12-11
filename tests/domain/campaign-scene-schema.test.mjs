@@ -411,4 +411,10 @@ test("campaign playable-stage validation requires exactly one campaign pickup", 
     position: { x: 100, y: 1, z: 0 }, rewardId: "campaign-hidden-part"
   });
   assert.throws(() => schema.validatePlayableStage(duplicated), /exactly one campaign pickup/);
+  const missingReward = validStage();
+  delete missingReward.actors.find(actor => actor.kind === "pickup").rewardId;
+  assert.throws(() => schema.validatePlayableStage(missingReward), /pickup.rewardId must be a non-empty string/);
+  const blankReward = validStage();
+  blankReward.actors.find(actor => actor.kind === "pickup").rewardId = "   ";
+  assert.throws(() => schema.validatePlayableStage(blankReward), /pickup.rewardId must be a non-empty string/);
 });
