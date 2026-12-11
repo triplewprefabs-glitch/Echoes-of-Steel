@@ -385,6 +385,10 @@
             if (typeof options.applyRemotePlayerState === 'function') options.applyRemotePlayerState(state);
             if (typeof options.onRemotePlayerState === 'function') options.onRemotePlayerState(state);
           },
+          onRemotePlayerDespawn: function (playerId) {
+            if (typeof gameplay.removeRemotePlayer === 'function') gameplay.removeRemotePlayer(playerId);
+            if (typeof options.onRemotePlayerDespawn === 'function') options.onRemotePlayerDespawn(playerId);
+          },
           onEnemySpawn: function (state) {
             if (networkOptions.role === 'client') spawnRemoteNetworkEnemy(state);
             if (typeof options.onNetworkEnemySpawn === 'function') options.onNetworkEnemySpawn(state);
@@ -763,6 +767,10 @@
       getCooperativeScaling: function () { return cooperativeScaling; },
       getNetworkSnapshot: function () { return gameplay && options.network ? gameplay.getNetworkSnapshot(options.network.localPlayerId) : null; },
       getNetworkSyncSnapshot: function () { return networkSync ? networkSync.getSnapshot() : null; },
+      removeNetworkPlayer: function (playerId) {
+        if (disposed || !networkSync || options.network.role !== 'host') return false;
+        return networkSync.removePlayer(playerId);
+      },
       setCooperativePlayers: function (players) {
         if (!cooperative || disposed) throw new Error('Cooperative campaign is unavailable');
         if (networkSync) throw new Error('Network roster is fixed when the campaign transport is connected');
