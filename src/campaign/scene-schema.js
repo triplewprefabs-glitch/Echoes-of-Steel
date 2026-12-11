@@ -460,6 +460,10 @@
     })) {
       throw new TypeError('playable campaign stage must contain at least one solid collidable structure');
     }
+    var pickupCount = stage.actors.filter(function (actor) { return actor.kind === 'pickup'; }).length;
+    if (pickupCount !== 1) {
+      throw new TypeError('playable campaign stage must contain exactly one campaign pickup');
+    }
     return true;
   }
 
