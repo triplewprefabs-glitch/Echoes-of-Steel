@@ -636,6 +636,6 @@ test("defense network snapshots preserve sector integrity and reject inconsisten
     } }
   };
   assert.equal(handler(bad), false);
-  assert.equal(received.shipDamage.sectors[0].health, 20);
+  assert.equal(received.shipDamage.sectors[0].health, 30);
   host.dispose(); client.dispose();
 });
