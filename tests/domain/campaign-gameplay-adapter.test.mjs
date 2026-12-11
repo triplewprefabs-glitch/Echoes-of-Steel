@@ -1564,3 +1564,59 @@ test("destroyed ship sectors apply command lock and reduced player mobility", as
   assert.deepEqual(gameplay.getDefenseConsequences(), []);
   gameplay.dispose();
 });
+
+
+test("calibrated enemy bounds define the runtime collider size and origin offset", async () => {
+  const ctx = await load();
+  const bounds = {
+    size: { width: 1.2, height: 2.2, depth: 0.8 },
+    offset: { x: 0.25, y: 1.25, z: -0.1 }
+  };
+  const { gameplay, actors } = setup(ctx, null, records => {
+    records.enemy1.instance.campaignCollisionBounds = bounds;
+    records.enemy1.instance.campaignEnemyDefinition = { stats: { maxHp: 40 } };
+  });
+  const behavior = gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+  }, { moveToward() {} });
+  const enemy = actors.enemy1.instance;
+  assert.deepEqual(
+    [enemy.physicsRoot.ellipsoid.x, enemy.physicsRoot.ellipsoid.y, enemy.physicsRoot.ellipsoid.z],
+    [0.6, 1.1, 0.4]
+  );
+  assert.deepEqual(
+    [enemy.physicsRoot.position.x, enemy.physicsRoot.position.y, enemy.physicsRoot.position.z],
+    [2.25, 2.25, -0.1]
+  );
+  assert.deepEqual(
+    [enemy.root.position.x, enemy.root.position.y, enemy.root.position.z],
+    [-0.25, -1.25, 0.1]
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(enemy.physicsRoot.metadata.campaignCollisionBounds)), bounds);
+  behavior.dispose();
+  gameplay.dispose();
+});
+
+test("calibrated neutral mech bounds survive activation and size its physics collider", async () => {
+  const ctx = await load();
+  const bounds = {
+    size: { width: 1.6, height: 2.4, depth: 1.0 },
+    offset: { x: -0.1, y: 1.3, z: 0.15 }
+  };
+  const { gameplay, actors } = setup(ctx, null, records => {
+    records.wreck.instance.campaignCollisionBounds = bounds;
+    records.wreck.instance.root.position.set(4, 1, 0);
+  });
+  gameplay.controller.enterMech("wreck");
+  const rig = gameplay.controller.activeRig;
+  assert.deepEqual(
+    [rig.physicsRoot.ellipsoid.x, rig.physicsRoot.ellipsoid.y, rig.physicsRoot.ellipsoid.z],
+    [0.8, 1.2, 0.5]
+  );
+  assert.deepEqual(
+    [rig.physicsRoot.position.x, rig.physicsRoot.position.y, rig.physicsRoot.position.z],
+    [3.9, 2.3, 0.15]
+  );
+  assert.deepEqual(JSON.parse(JSON.stringify(rig.physicsRoot.metadata.campaignCollisionBounds)), bounds);
+  gameplay.dispose();
+});
