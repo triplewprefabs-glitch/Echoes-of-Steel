@@ -132,6 +132,33 @@ test("stage exporter converts placed enemy, neutral mech and pickup markers from
   assert.equal("pixel" in stage.actors[0], false);
 });
 
+test("stage exporter rejects world-space actors outside calibrated horizontal and vertical bounds", async () => {
+  const exporter = await loadExporter();
+  for (const position of [
+    { x: -0.1, y: 10, z: 0 },
+    { x: 100.1, y: 10, z: 0 },
+    { x: 10, y: -0.1, z: 0 },
+    { x: 10, y: 50.1, z: 0 }
+  ]) {
+    const options = baseOptions();
+    options.actors = [{ id: "placed-enemy", kind: "enemy", position, enemyDefinitionId: "enemy-grunt" }];
+    assert.throws(() => exporter.createStage(options), /must stay inside the calibrated world bounds/);
+  }
+});
+
+test("stage exporter rejects non-finite world-space actor coordinates", async () => {
+  const exporter = await loadExporter();
+  for (const position of [
+    { x: NaN, y: 10, z: 0 },
+    { x: 10, y: Infinity, z: 0 },
+    { x: 10, y: 10, z: -Infinity }
+  ]) {
+    const options = baseOptions();
+    options.actors = [{ id: "placed-enemy", kind: "enemy", position, enemyDefinitionId: "enemy-grunt" }];
+    assert.throws(() => exporter.createStage(options), /world coordinates must be finite/);
+  }
+});
+
 test("stage exporter rejects actor markers outside the reference image", async () => {
   const exporter = await loadExporter();
   const options = baseOptions();
