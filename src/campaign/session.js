@@ -347,7 +347,11 @@
           transport: networkOptions.transport,
           tickInterval: networkOptions.tickInterval,
           interpolationRate: networkOptions.interpolationRate,
-          getLocalSnapshot: function () { return gameplay.getNetworkSnapshot(networkOptions.localPlayerId); },
+          getLocalSnapshot: function () {
+            var snapshot = gameplay.getNetworkSnapshot(networkOptions.localPlayerId);
+            snapshot.objectives = objectives ? objectives.getSnapshot() : { complete: true, objectives: [] };
+            return snapshot;
+          },
           authorizeCombatIntent: options.authorizeCombatIntent || networkOptions.authorizeCombatIntent,
           authorizePickupClaim: function (claim) {
             if (claim.stageId !== stage.id ||
@@ -400,6 +404,11 @@
           onEnemyState: function (state) {
             if (typeof gameplay.applyNetworkEnemyState === 'function') gameplay.applyNetworkEnemyState(state);
             if (typeof options.onNetworkEnemyState === 'function') options.onNetworkEnemyState(state);
+          },
+          onObjectiveState: function (snapshot) {
+            if (networkOptions.role !== 'client' || !objectives || !snapshot) return;
+            objectives.restore(snapshot);
+            if (typeof options.onObjectiveState === 'function') options.onObjectiveState(objectives.getSnapshot());
           },
           onCombatIntent: function (intent) {
             var source = 'remote-player:' + intent.playerId;
@@ -577,7 +586,8 @@
     function update(dt) {
       if (disposed) return false;
       if (defenseOutcome !== 'defeat') gameplay.update(dt);
-      if (objectives && defenseOutcome !== 'defeat' && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
+      if (objectives && (!networkSync || options.network.role === 'host') &&
+          defenseOutcome !== 'defeat' && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
       if (encounterDirector) encounterDirector.update(dt);
       if (waveDefense) waveDefense.update(dt);
       if (networkSync) networkSync.update(dt);
@@ -607,7 +617,7 @@
     }
     function isExitReached() { return exitReached; }
     function reportObjectiveProgress(id, amount) {
-      if (disposed || !objectives) return false;
+      if (disposed || !objectives || (networkSync && options.network.role !== 'host')) return false;
       return objectives.report(id, amount);
     }
     function clearCheckpoint() {
