@@ -350,6 +350,7 @@
           getLocalSnapshot: function () {
             var snapshot = gameplay.getNetworkSnapshot(networkOptions.localPlayerId);
             snapshot.objectives = objectives ? objectives.getSnapshot() : { complete: true, objectives: [] };
+            snapshot.encounter = encounterDirector ? encounterDirector.getSnapshot() : null;
             return snapshot;
           },
           authorizeCombatIntent: options.authorizeCombatIntent || networkOptions.authorizeCombatIntent,
@@ -404,6 +405,11 @@
           onEnemyState: function (state) {
             if (typeof gameplay.applyNetworkEnemyState === 'function') gameplay.applyNetworkEnemyState(state);
             if (typeof options.onNetworkEnemyState === 'function') options.onNetworkEnemyState(state);
+          },
+          onEncounterState: function (snapshot) {
+            if (networkOptions.role !== 'client' || !encounterDirector || !snapshot || typeof encounterDirector.restore !== 'function') return;
+            encounterDirector.restore(snapshot);
+            if (typeof options.onEncounterState === 'function') options.onEncounterState(encounterDirector.getSnapshot());
           },
           onObjectiveState: function (snapshot) {
             if (networkOptions.role !== 'client' || !objectives || !snapshot) return;
@@ -588,7 +594,7 @@
       if (defenseOutcome !== 'defeat') gameplay.update(dt);
       if (objectives && (!networkSync || options.network.role === 'host') &&
           defenseOutcome !== 'defeat' && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
-      if (encounterDirector) encounterDirector.update(dt);
+      if (encounterDirector && (!networkSync || options.network.role === 'host')) encounterDirector.update(dt);
       if (waveDefense) waveDefense.update(dt);
       if (networkSync) networkSync.update(dt);
       if (shipDamageVisuals) shipDamageVisuals.update(dt);
@@ -813,10 +819,10 @@
       pushDebris: pushDebris,
       getDebrisState: getDebrisState,
       startWaveDefense: startWaveDefense,
-      startEncounters: function () { return !disposed && encounterDirector ? encounterDirector.start() : false; },
+      startEncounters: function () { return !disposed && encounterDirector && (!networkSync || options.network.role === 'host') ? encounterDirector.start() : false; },
       getEncounterSnapshot: function () { return encounterDirector ? encounterDirector.getSnapshot() : null; },
       reportEncounterEnemyDefeated: function (id) {
-        if (disposed || !encounterDirector) return false;
+        if (disposed || !encounterDirector || (networkSync && options.network.role !== 'host')) return false;
         var handled = encounterDirector.reportEnemyDefeated(id);
         if (handled) { forgetEncounterEnemy(id); despawnEncounterEnemyRuntime(id); }
         return handled;
