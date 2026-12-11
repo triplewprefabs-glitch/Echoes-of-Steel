@@ -181,7 +181,7 @@
       if (disposed || state === 'defeat' || state === 'victory') return false;
       health = 0;
       state = 'defeat';
-      notify('onDefeat', Object.assign(snapshot(), { reason: reason || 'core-destroyed' }));
+      notify('onDefeat', Object.assign({}, snapshot(), { reason: reason || 'core-destroyed' }));
       return true;
     }
     function restore(value) {
