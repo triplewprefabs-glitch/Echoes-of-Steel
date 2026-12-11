@@ -1697,6 +1697,46 @@ test("enemy part collision bounds configure individual prefab hitboxes", async (
   gameplay.dispose();
 });
 
+test("re-registering enemy parts rebuilds a hitbox when calibrated dimensions change", async () => {
+  const ctx = await load();
+  const firstBounds = {
+    size: { width: 0.42, height: 0.86, depth: 0.28 },
+    offset: { x: -0.08, y: 0.12, z: 0.03 }
+  };
+  const secondBounds = {
+    size: { width: 0.64, height: 1.1, depth: 0.36 },
+    offset: { x: 0.04, y: 0.2, z: -0.02 }
+  };
+  const armMesh = new FakeMesh("enemy-resizable-arm");
+  const { gameplay, actors } = setup(ctx, null, records => {
+    records.enemy1.instance.campaignParts = { leftArm: { mesh: armMesh, hp: 25, maxHp: 25 } };
+    records.enemy1.instance.campaignEnemyDefinition = {
+      stats: { maxHp: 40 }, partCollisionBounds: { leftArm: firstBounds }
+    };
+  });
+  const firstBehavior = gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+  }, { moveToward() {} });
+  const firstProxy = armMesh.metadata.campaignPartHitboxProxy;
+  assert.deepEqual(JSON.parse(JSON.stringify(firstProxy.geometryOptions)),
+    { width: 0.42, height: 0.86, depth: 0.28 });
+  actors.enemy1.instance.campaignEnemyDefinition.partCollisionBounds.leftArm = secondBounds;
+  const secondBehavior = gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+  }, { moveToward() {} });
+  const secondProxy = armMesh.metadata.campaignPartHitboxProxy;
+  assert.notEqual(secondProxy, firstProxy, "stale geometry is replaced instead of silently reused");
+  assert.equal(firstProxy.isDisposed(), true);
+  assert.deepEqual(JSON.parse(JSON.stringify(secondProxy.geometryOptions)),
+    { width: 0.64, height: 1.1, depth: 0.36 });
+  assert.deepEqual([secondProxy.position.x, secondProxy.position.y, secondProxy.position.z],
+    [0.04, 0.2, -0.02]);
+  assert.deepEqual(JSON.parse(JSON.stringify(secondProxy.metadata.campaignPartCollisionBounds)), secondBounds);
+  firstBehavior.dispose();
+  secondBehavior.dispose();
+  gameplay.dispose();
+});
+
 test("calibrated neutral mech bounds survive activation and size its physics collider", async () => {
   const ctx = await load();
   const bounds = {
