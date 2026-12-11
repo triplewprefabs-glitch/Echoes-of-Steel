@@ -1159,11 +1159,29 @@
         if (!part || typeof part !== 'object') return;
         var mesh = part.mesh || part.root || part.node;
         if (!mesh || !mesh.position || typeof mesh.position.x !== 'number') return;
+        var definition = actor.campaignEnemyDefinition || {};
+        var partBounds = definition.partCollisionBounds && definition.partCollisionBounds[partId];
+        if (partBounds) {
+          var partHalfWidth = partBounds.size.width * 0.5;
+          var partHalfHeight = partBounds.size.height * 0.5;
+          var partHalfDepth = partBounds.size.depth * 0.5;
+          if (mesh.ellipsoid && typeof mesh.ellipsoid.set === 'function') {
+            mesh.ellipsoid.set(partHalfWidth, partHalfHeight, partHalfDepth);
+          } else {
+            mesh.ellipsoid = new B.Vector3(partHalfWidth, partHalfHeight, partHalfDepth);
+          }
+          if (mesh.ellipsoidOffset && typeof mesh.ellipsoidOffset.set === 'function') {
+            mesh.ellipsoidOffset.set(partBounds.offset.x, partBounds.offset.y, partBounds.offset.z);
+          } else {
+            mesh.ellipsoidOffset = new B.Vector3(partBounds.offset.x, partBounds.offset.y, partBounds.offset.z);
+          }
+        }
         mesh.metadata = Object.assign({}, mesh.metadata || {}, {
           campaignActorId: actor.campaignActorId,
           campaignStageId: actor.campaignStageId || options.stageId || null,
           campaignKind: 'enemy',
-          campaignPartId: partId
+          campaignPartId: partId,
+          campaignPartCollisionBounds: partBounds ? JSON.parse(JSON.stringify(partBounds)) : null
         });
         mesh.checkCollisions = true;
         mesh.isPickable = true;
