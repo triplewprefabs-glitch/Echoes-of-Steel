@@ -178,23 +178,32 @@
       });
       function finalizeAuthorityClaim(result) {
         if (disposed || result === false || result == null) return false;
-        if (result !== true && result.claimed !== true) return false;
-        var claim = result === true ? request : (result.claim && typeof result.claim === 'object' ? result.claim : result);
+        var claim = result === true ? request :
+          (result.claim && typeof result.claim === 'object' ? result.claim : result);
         if (!claim) return false;
         var claimantId = claim.playerId || claim.firstPlayerId;
         if (claim.stageId !== request.stageId || claim.pickupId !== request.pickupId ||
             claimantId !== request.playerId || claim.rewardId !== request.rewardId) return false;
         var accepted;
         try { accepted = cooperative ? cooperative.applyPickupClaim({
-          stageId: claim.stageId, pickupId: claim.pickupId, playerId: claimantId, rewardId: claim.rewardId
+          stageId: claim.stageId, pickupId: claim.pickupId,
+          playerId: claimantId, rewardId: claim.rewardId
         }) : { claimed: true }; }
         catch (_) { return false; }
         if (!accepted.claimed) return false;
         if (typeof options.onPickup === 'function') options.onPickup({
           stageId: stage.id, actorId: event.actorId, rewardId: event.rewardId,
-          playerId: playerId, shared: !!cooperative, authoritative: true
+          playerId: claimantId, shared: !!cooperative, authoritative: true
         });
         return true;
+      }
+      if (networkSync) {
+        if (options.network.role === 'client') {
+          if (playerId !== options.network.localPlayerId) return false;
+          return networkSync.sendPickupClaim(request).then(finalizeAuthorityClaim);
+        }
+        var hostAccepted = networkSync.claimPickup(request);
+        return hostAccepted === true;
       }
       if (typeof options.claimPickupAuthority === 'function') {
         var authorityResult;
@@ -334,6 +343,26 @@
           interpolationRate: networkOptions.interpolationRate,
           getLocalSnapshot: function () { return gameplay.getNetworkSnapshot(networkOptions.localPlayerId); },
           authorizeCombatIntent: options.authorizeCombatIntent || networkOptions.authorizeCombatIntent,
+          authorizePickupClaim: function (claim) {
+            if (claim.stageId !== stage.id ||
+                cooperative.getSnapshot().playerIds.indexOf(claim.playerId) < 0) return false;
+            if (typeof options.authorizePickupClaim === 'function' &&
+                options.authorizePickupClaim(claim) !== true) return false;
+            var result;
+            try { result = cooperative.claimPickup(claim.stageId, claim.pickupId, claim.playerId, claim.rewardId); }
+            catch (_) { return false; }
+            return result.claimed === true;
+          },
+          onPickupClaim: function (claim) {
+            if (!claim || claim.stageId !== stage.id) return;
+            var result;
+            try { result = cooperative.applyPickupClaim(claim); } catch (_) { return; }
+            if (!result.claimed || result.alreadyClaimed) return;
+            if (typeof options.onPickup === 'function') options.onPickup({
+              stageId: claim.stageId, actorId: claim.pickupId, rewardId: claim.rewardId,
+              playerId: claim.playerId, shared: true, authoritative: true
+            });
+          },
           onTransportError: options.onNetworkError,
           onRemotePlayerState: function (state) {
             if (typeof options.applyRemotePlayerState === 'function') options.applyRemotePlayerState(state);
