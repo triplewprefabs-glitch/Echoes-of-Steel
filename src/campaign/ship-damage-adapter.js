@@ -20,7 +20,8 @@
       effects: STAGES[0].effects
     });
     var disposed = false;
-    var sectors = Object.create(null);\n    var sectorConsequences = ["disable-command","disable-support","reduce-mobility","critical-core"];
+    var sectors = Object.create(null);
+    var sectorConsequences = ["disable-command","disable-support","reduce-mobility","critical-core"];
     (Array.isArray(options.sectors) ? options.sectors : []).forEach(function (sector) {
       if (!sector || typeof sector.id !== 'string' || !sector.id || sectors[sector.id]) {
         throw new TypeError('ship damage sectors require unique non-empty ids');
@@ -30,9 +31,13 @@
       var sectorHealth = Number.isFinite(sector.health) ? Math.max(0, Math.min(sectorMax, sector.health)) : sectorMax;
       var sectorRatio = sectorHealth / sectorMax;
       var sectorStage = resolveStage(sectorRatio);
+      var consequences = Array.isArray(sector.consequences) ? sector.consequences.slice() : [];
+      if (consequences.some(function (effect, index) {
+        return sectorConsequences.indexOf(effect) < 0 || consequences.indexOf(effect) !== index;
+      })) throw new TypeError('sector consequences contain an unsupported or duplicate effect');
       sectors[sector.id] = {
         id: sector.id, health: sectorHealth, maxHealth: sectorMax,
-        ratio: sectorRatio, stage: sectorStage.id
+        ratio: sectorRatio, stage: sectorStage.id, consequences: consequences
       };
     });
 
