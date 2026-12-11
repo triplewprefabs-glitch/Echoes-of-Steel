@@ -252,3 +252,71 @@ test("client receives idempotent dynamic enemy spawn metadata and despawns missi
   assert.deepEqual(sync.getSnapshot().remoteEnemyIds, []);
   sync.dispose();
 });
+
+
+test("host accepts only the first cooperative pickup claimant and rejects competing players", async () => {
+  const Network = await load();
+  const bus = createBus();
+  const granted = [];
+  const host = Network.create({
+    role: "host",
+    sessionId: "pickup-race",
+    localPlayerId: "host",
+    playerIds: ["host", "guest-a", "guest-b"],
+    transport: bus.endpoint(),
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [] }),
+    authorizePickupClaim: claim => claim.stageId === "stage-1" && claim.rewardId === "part-alpha",
+    onPickupClaim: claim => granted.push(claim)
+  });
+  function makeClient(id) {
+    return Network.create({
+      role: "client",
+      sessionId: "pickup-race",
+      localPlayerId: id,
+      hostPlayerId: "host",
+      playerIds: ["host", "guest-a", "guest-b"],
+      transport: bus.endpoint(),
+      getLocalSnapshot: () => ({ player: player(id, 1), enemies: [] })
+    });
+  }
+  const first = makeClient("guest-a");
+  const second = makeClient("guest-b");
+  const accepted = await first.sendPickupClaim({
+    stageId: "stage-1", pickupId: "single-piece", rewardId: "part-alpha"
+  });
+  const rejected = await second.sendPickupClaim({
+    stageId: "stage-1", pickupId: "single-piece", rewardId: "part-alpha"
+  });
+  assert.equal(accepted.playerId, "guest-a");
+  assert.equal(rejected, false);
+  assert.equal(granted.length, 1);
+  assert.equal(granted[0].playerId, "guest-a");
+  assert.equal(granted[0].pickupId, "single-piece");
+  first.dispose();
+  second.dispose();
+  host.dispose();
+});
+
+test("client pickup claim remains pending until host result and resolves false on disconnect", async () => {
+  const Network = await load();
+  let sent;
+  const client = Network.create({
+    role: "client",
+    sessionId: "pickup-pending",
+    localPlayerId: "guest",
+    hostPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: { subscribe() { return () => {}; }, send(message) { sent = message; } },
+    getLocalSnapshot: () => ({ player: player("guest", 0), enemies: [] })
+  });
+  const pending = client.sendPickupClaim({
+    stageId: "stage-1", pickupId: "piece", rewardId: "part"
+  });
+  let settled = false;
+  pending.then(() => { settled = true; });
+  await Promise.resolve();
+  assert.equal(settled, false);
+  assert.equal(sent.type, "pickup-claim");
+  client.dispose();
+  assert.equal(await pending, false);
+});
