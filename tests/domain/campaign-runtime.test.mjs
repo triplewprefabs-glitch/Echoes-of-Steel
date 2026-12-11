@@ -43,7 +43,7 @@ function makeStage(actors = []) {
 test("campaign runtime loads isolated stage and routes solid projectile hits to destruction", async () => {
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
-  const runtime = Runtime.create({ BABYLON, scene: {} });
+  const runtime = Runtime.create({ BABYLON, scene: {}, actorFactory: descriptor => ({ descriptor, dispose() {} }) });
   const loaded = runtime.load(makeStage());
   assert.equal(runtime.active, true);
   assert.equal(runtime.stageId, "campaign-01");
@@ -86,7 +86,7 @@ test("loaded campaign stage exposes shared physics registration for external fra
 test("campaign runtime exposes area damage and safely ignores calls without an active stage", async () => {
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
-  const runtime = Runtime.create({ BABYLON, scene: {} });
+  const runtime = Runtime.create({ BABYLON, scene: {}, actorFactory: descriptor => ({ descriptor, dispose() {} }) });
   assert.equal(runtime.applyAreaDamage({}).length, 0);
   runtime.load(makeStage());
   const result = runtime.applyAreaDamage({
@@ -124,8 +124,9 @@ test("campaign runtime delegates enemy and neutral mech creation to actor factor
     { id: "enemy-1", kind: "enemy", position: { x: 10, y: 1, z: 0 }, enemyDefinitionId: "grunt" },
     { id: "abandoned-1", kind: "neutral-mech", position: { x: 12, y: 1, z: 0 }, mechDefinitionId: "biped", pilotable: true }
   ]));
-  assert.equal(created.length, 2);
-  assert.equal(runtime.actors.length, 2);
+  assert.equal(created.length, 3);
+  assert.equal(runtime.actors.length, 3);
+  assert.equal(created.filter(actor => actor.descriptor.kind === "pickup").length, 1);
   runtime.dispose();
   assert.equal(created.every(actor => actor.disposed), true);
 });
@@ -158,13 +159,14 @@ test("campaign runtime disposes previous stage geometry and actors before loadin
   ]));
   const previous = BABYLON.created.slice();
   assert.equal(first.generation, 1);
-  assert.equal(previousActors.length, 1);
+  assert.equal(previousActors.length, 2);
   const second = runtime.load({ ...makeStage(), id: "campaign-02" });
   assert.equal(previous.every(mesh => mesh.disposed), true);
   assert.equal(previousActors[0].disposed, true);
   assert.equal(second.generation, 2);
   assert.equal(runtime.stageId, "campaign-02");
-  assert.equal(runtime.actors.length, 0);
+  assert.equal(runtime.actors.length, 1);
+  assert.equal(runtime.actors[0].descriptor.kind, "pickup");
   runtime.dispose();
 });
 
@@ -172,7 +174,7 @@ test("campaign runtime rejects uncalibrated placeholder stages without unloading
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
   const runtime = Runtime.create({ BABYLON, scene: {} });
-  runtime.load(makeStage());
+  runtime.load(makeStage(), { actorFactory: descriptor => ({ descriptor, dispose() {} }) });
   const activeMeshes = BABYLON.created.slice();
   assert.throws(() => runtime.load({ ...makeStage(), id: "placeholder", geometry: [] }), /calibrated 3D geometry/);
   assert.equal(runtime.stageId, "campaign-01");
