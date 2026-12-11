@@ -51,3 +51,36 @@ test("campaign actor factory requires adapters and does not mutate garage", asyn
   const ctx = await load();
   assert.throws(() => ctx.MWCampaignActorFactory.create({}), /spawnMech adapter/);
 });
+
+
+test("campaign actor factory propagates measured collision bounds to adapters and runtime roots", async () => {
+  const ctx = await load();
+  const bounds = {
+    size: { width: 1.4, height: 2.2, depth: 0.8 },
+    offset: { x: 0.1, y: 1.1, z: -0.05 }
+  };
+  let receivedContext;
+  const collider = { metadata: { existing: true } };
+  const visualRoot = { metadata: { visual: true } };
+  const factory = ctx.MWCampaignActorFactory.create({
+    mechState: ctx.MWCampaignMechState.create(),
+    spawnMech(descriptor, context) {
+      receivedContext = context;
+      return { id: descriptor.id, physicsRoot: collider, root: visualRoot, dispose() {} };
+    },
+    spawnEnemy() { return { id: "enemy" }; },
+    resolveMechLoadout() { return { bodyType: "biped", headId: "h", rightArmId: "r", leftArmId: "l" }; }
+  });
+  const record = factory.create({
+    id: "mech-calibrated", kind: "neutral-mech", mechDefinitionId: "spider",
+    pilotable: true, collisionBounds: bounds
+  }, { stageId: "stage-calibrated" });
+  assert.deepEqual(JSON.parse(JSON.stringify(receivedContext.collisionBounds)), bounds);
+  assert.deepEqual(JSON.parse(JSON.stringify(record.instance.campaignCollisionBounds)), bounds);
+  assert.deepEqual(JSON.parse(JSON.stringify(collider.metadata.campaignCollisionBounds)), bounds);
+  assert.deepEqual(JSON.parse(JSON.stringify(visualRoot.metadata.campaignCollisionBounds)), bounds);
+  assert.equal(collider.metadata.existing, true);
+  assert.equal(visualRoot.metadata.visual, true);
+  assert.equal(collider.metadata.campaignActorId, "mech-calibrated");
+  factory.dispose();
+});
