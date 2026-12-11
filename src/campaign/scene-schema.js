@@ -156,6 +156,15 @@
     requireText(item.id, label + '.id');
     if (ACTOR_KINDS.indexOf(item.kind) === -1) throw new TypeError(label + '.kind is invalid');
     validateTransform(item.position, label);
+    if (item.collisionBounds != null) {
+      if (!item.collisionBounds || typeof item.collisionBounds !== 'object' || Array.isArray(item.collisionBounds)) {
+        throw new TypeError(label + '.collisionBounds must be an object');
+      }
+      if (!item.collisionBounds.size || !['width', 'height', 'depth'].every(function (key) {
+        return isFiniteNumber(item.collisionBounds.size[key]) && item.collisionBounds.size[key] > 0;
+      })) throw new TypeError(label + '.collisionBounds.size must contain positive width, height and depth');
+      if (item.collisionBounds.offset != null) validateTransform(item.collisionBounds.offset, label + '.collisionBounds.offset');
+    }
     if (item.kind === 'neutral-mech') {
       requireText(item.mechDefinitionId, label + '.mechDefinitionId');
       if (item.pilotable !== true) throw new TypeError(label + ' neutral mech must be pilotable');
@@ -187,6 +196,34 @@
     if (pointInsideSolidGeometry(point, geometry)) {
       throw new RangeError(label + ' is inside collidable stage geometry');
     }
+  }
+
+  function validateActorClearance(actor, geometry, label) {
+    if (!actor.collisionBounds) return;
+    var offset = actor.collisionBounds.offset || { x: 0, y: 0, z: 0 };
+    var center = {
+      x: actor.position.x + offset.x,
+      y: actor.position.y + offset.y,
+      z: actor.position.z + offset.z
+    };
+    var actorHalf = {
+      x: actor.collisionBounds.size.width / 2,
+      y: actor.collisionBounds.size.height / 2,
+      z: actor.collisionBounds.size.depth / 2
+    };
+    geometry.forEach(function (item) {
+      if (item.collidable !== true || item.kind === 'decoration') return;
+      if (item.rotation && (item.rotation.x !== 0 || item.rotation.y !== 0 || item.rotation.z !== 0)) return;
+      var geometryHalf = {
+        x: item.size.width / 2,
+        y: item.size.height / 2,
+        z: item.size.depth / 2
+      };
+      var overlaps = Math.abs(center.x - item.position.x) < actorHalf.x + geometryHalf.x &&
+        Math.abs(center.y - item.position.y) < actorHalf.y + geometryHalf.y &&
+        Math.abs(center.z - item.position.z) < actorHalf.z + geometryHalf.z;
+      if (overlaps) throw new RangeError(label + ' collisionBounds overlaps collidable geometry ' + item.id);
+    });
   }
 
   function validateWaveDefense(config) {
@@ -405,6 +442,9 @@
       validateActor(item, index);
       if (ids.has(item.id)) throw new TypeError('duplicate scene object id: ' + item.id);
       ids.add(item.id);
+    });
+    stage.actors.forEach(function (item, index) {
+      validateActorClearance(item, stage.geometry, 'actors[' + index + ']');
     });
     validateSpawnClearance(stage.spawn, stage.geometry, 'stage.spawn');
     var actorsById = new Map(stage.actors.map(function (item) { return [item.id, item]; }));
