@@ -24,7 +24,12 @@ function stageFor(reference, overrides = {}) {
     spawn: { x: 1, y: 1, z: 0 },
     exit: { x: 99, y: 1, z: 0 },
     geometry: [],
-    actors: [],
+    actors: [{
+      id: "campaign-piece-" + String(reference.index).padStart(2, "0"),
+      kind: "pickup",
+      position: { x: 90, y: 1, z: 0 },
+      rewardId: "campaign-hidden-part"
+    }],
     ...overrides
   };
 }
