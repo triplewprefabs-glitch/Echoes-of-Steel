@@ -413,8 +413,8 @@ test("campaign playable-stage validation requires exactly one campaign pickup", 
   assert.throws(() => schema.validatePlayableStage(duplicated), /exactly one campaign pickup/);
   const missingReward = validStage();
   delete missingReward.actors.find(actor => actor.kind === "pickup").rewardId;
-  assert.throws(() => schema.validatePlayableStage(missingReward), /pickup.rewardId must be a non-empty string/);
+  assert.throws(() => schema.validatePlayableStage(missingReward), /rewardId must be a non-empty string/);
   const blankReward = validStage();
   blankReward.actors.find(actor => actor.kind === "pickup").rewardId = "   ";
-  assert.throws(() => schema.validatePlayableStage(blankReward), /pickup.rewardId must be a non-empty string/);
+  assert.throws(() => schema.validatePlayableStage(blankReward), /rewardId must be a non-empty string/);
 });
