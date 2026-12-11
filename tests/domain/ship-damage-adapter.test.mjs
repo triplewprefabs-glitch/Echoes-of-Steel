@@ -219,12 +219,12 @@ test("sector repair restores health, reverses destroyed consequences and clamps 
   assert.equal(damage.getSnapshot().sectors[0].stage, "destroyed");
   const partiallyRepaired = damage.repairSector("engine", 15);
   assert.equal(partiallyRepaired.health, 15);
-  assert.equal(partiallyRepaired.stage, "severe");
+  assert.equal(partiallyRepaired.stage, "critical");
   assert.deepEqual(consequences.slice(-2), [
     ["reduce-mobility", false, true],
     ["disable-support", false, true]
   ]);
-  assert.deepEqual(stageChanges, [["destroyed", false], ["severe", true]]);
+  assert.deepEqual(stageChanges, [["destroyed", false], ["critical", true]]);
 
   const fullyRepaired = damage.repairSector("engine", 100);
   assert.equal(fullyRepaired.health, 40);
