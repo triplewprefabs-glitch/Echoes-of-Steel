@@ -67,6 +67,7 @@
     var missionResultScreen = null;
     var spawnedWaveEnemyIds = [];
     var waveEnemySectorById = Object.create(null);
+    var activeDefenseConsequences = Object.create(null);
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
@@ -491,7 +492,26 @@
             maxHealth: defenseConfig.baseHealth,
             sectors: defenseConfig.sectors,
             onSectorStageChange: options.onDefenseSectorStage,
-            onSectorConsequenceChange: options.onDefenseSectorConsequenceChange,
+            onSectorConsequenceChange: function (event) {
+              if (!event || typeof event.effect !== 'string') return;
+              if (event.active) activeDefenseConsequences[event.effect] = event.sectorId;
+              else delete activeDefenseConsequences[event.effect];
+              if (gameplay && typeof gameplay.setDefenseConsequence === 'function') {
+                gameplay.setDefenseConsequence(event.effect, event.active === true);
+              }
+              if (event.effect === 'disable-support' && typeof options.onDefenseSupportAvailability === 'function') {
+                options.onDefenseSupportAvailability({ available: event.active !== true,
+                  sectorId: event.sectorId, restored: event.restored === true });
+              }
+              if (event.effect === 'critical-core' && event.active === true && !event.restored &&
+                  (!networkSync || options.network.role !== 'client') && waveDefense &&
+                  typeof waveDefense.destroyCore === 'function') {
+                waveDefense.destroyCore('core-sector-destroyed');
+              }
+              if (typeof options.onDefenseSectorConsequenceChange === 'function') {
+                options.onDefenseSectorConsequenceChange(event);
+              }
+            },
             onSectorDamaged: options.onDefenseSectorDamaged,
             applySectorVisualStage: options.applyDefenseSectorVisualStage,
             applyVisualStage: function (damageStage, event) {
@@ -868,6 +888,8 @@
       getWaveDefenseSnapshot: getWaveDefenseSnapshot,
       getDefenseResult: getDefenseResult,
       getShipDamageSnapshot: getShipDamageSnapshot,
+      getDefenseConsequences: function () { return Object.keys(activeDefenseConsequences); },
+      isSupportAvailable: function () { return !activeDefenseConsequences['disable-support']; },
       saveForNextStage: saveForNextStage,
       completeStage: completeStage,
       dispose: dispose,
