@@ -171,7 +171,7 @@
       var applied = Math.min(health, Math.max(0, Number(damage) || 0));
       health = Math.max(0, health - applied);
       notify('onBaseDamaged', { id: id, applied: applied, health: health, maxHealth: baseHealth });
-      if (health <= 0) {
+      if (health <= 0 && state !== 'defeat') {
         state = 'defeat';
         notify('onDefeat', snapshot());
       } else if (!remainingSpawns && !alive.length) finishWave();
