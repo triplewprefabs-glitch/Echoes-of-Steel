@@ -219,14 +219,14 @@
         if (!pickupResult || !validId(pickupResult.requestId) ||
             typeof pickupResult.accepted !== 'boolean') return false;
         incomingSequences[message.senderId] = message.sequence;
+        if (pickupResult.accepted && pickupResult.claim &&
+            typeof options.onPickupClaim === 'function') {
+          try { options.onPickupClaim(pickupResult.claim); }
+          catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+        }
         var pendingClaim = pendingPickupClaims[pickupResult.requestId];
         if (pendingClaim) {
           delete pendingPickupClaims[pickupResult.requestId];
-          if (pickupResult.accepted && pickupResult.claim &&
-              typeof options.onPickupClaim === 'function') {
-            try { options.onPickupClaim(pickupResult.claim); }
-            catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
-          }
           pendingClaim.resolve(pickupResult.accepted ? pickupResult.claim : false);
         }
         return true;
