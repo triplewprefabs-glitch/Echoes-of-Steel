@@ -20,6 +20,21 @@
       effects: STAGES[0].effects
     });
     var disposed = false;
+    var sectors = Object.create(null);
+    (Array.isArray(options.sectors) ? options.sectors : []).forEach(function (sector) {
+      if (!sector || typeof sector.id !== 'string' || !sector.id || sectors[sector.id]) {
+        throw new TypeError('ship damage sectors require unique non-empty ids');
+      }
+      var sectorMax = Number.isFinite(sector.maxHealth) && sector.maxHealth > 0 ? sector.maxHealth :
+        (Number.isFinite(sector.health) && sector.health > 0 ? sector.health : maxHealth);
+      var sectorHealth = Number.isFinite(sector.health) ? Math.max(0, Math.min(sectorMax, sector.health)) : sectorMax;
+      var sectorRatio = sectorHealth / sectorMax;
+      var sectorStage = resolveStage(sectorRatio);
+      sectors[sector.id] = {
+        id: sector.id, health: sectorHealth, maxHealth: sectorMax,
+        ratio: sectorRatio, stage: sectorStage.id
+      };
+    });
 
     function resolveStage(ratio) {
       if (ratio <= 0) return STAGES[4];
@@ -53,8 +68,35 @@
     function getSnapshot() {
       return Object.freeze({
         id: current.id, ratio: current.ratio, health: current.health,
-        maxHealth: current.maxHealth, effects: current.effects.slice()
+        maxHealth: current.maxHealth, effects: current.effects.slice(),
+        sectors: Object.keys(sectors).map(function (id) {
+          var sector = sectors[id];
+          var stage = resolveStage(sector.ratio);
+          return { id: id, health: sector.health, maxHealth: sector.maxHealth,
+            ratio: sector.ratio, stage: sector.stage, effects: stage.effects.slice() };
+        })
       });
+    }
+
+    function damageSector(id, amount) {
+      if (disposed || !Object.prototype.hasOwnProperty.call(sectors, id)) return null;
+      amount = Number(amount);
+      if (!Number.isFinite(amount) || amount < 0) throw new TypeError('sector damage must be a non-negative finite number');
+      var sector = sectors[id];
+      var previousStage = sector.stage;
+      sector.health = Math.max(0, sector.health - amount);
+      sector.ratio = sector.health / sector.maxHealth;
+      sector.stage = resolveStage(sector.ratio).id;
+      var result = getSnapshot().sectors.find(function (entry) { return entry.id === id; });
+      if (sector.stage !== previousStage) {
+        if (typeof options.applySectorVisualStage === 'function') options.applySectorVisualStage(result);
+        if (typeof options.onSectorStageChange === 'function') options.onSectorStageChange(result);
+      }
+      if (typeof options.onSectorDamaged === 'function') options.onSectorDamaged({
+        id: id, applied: Math.min(amount, result.health + amount), health: result.health,
+        maxHealth: result.maxHealth, ratio: result.ratio, stage: result.stage
+      });
+      return result;
     }
 
     function restore(snapshot) {
@@ -65,12 +107,36 @@
           Math.abs(snapshot.health / maxHealth - snapshot.ratio) > 0.0001) return false;
       var expectedStage = resolveStage(snapshot.ratio);
       if (snapshot.id !== expectedStage.id) return false;
+      if (snapshot.sectors != null) {
+        if (!Array.isArray(snapshot.sectors) || snapshot.sectors.length !== Object.keys(sectors).length) return false;
+        for (var i = 0; i < snapshot.sectors.length; i += 1) {
+          var incoming = snapshot.sectors[i];
+          var configured = incoming && sectors[incoming.id];
+          if (!configured || !Number.isFinite(incoming.health) || incoming.health < 0 ||
+              Math.abs(incoming.maxHealth - configured.maxHealth) > 0.0001 ||
+              !Number.isFinite(incoming.ratio) || incoming.ratio < 0 || incoming.ratio > 1 ||
+              Math.abs(incoming.health / configured.maxHealth - incoming.ratio) > 0.0001 ||
+              incoming.stage !== resolveStage(incoming.ratio).id) return false;
+        }
+      }
       update({ health: snapshot.health, maxHealth: snapshot.maxHealth, restored: true });
+      (snapshot.sectors || []).forEach(function (incoming) {
+        var sector = sectors[incoming.id];
+        var changed = sector.stage !== incoming.stage;
+        sector.health = incoming.health;
+        sector.ratio = incoming.ratio;
+        sector.stage = incoming.stage;
+        if (changed) {
+          var restored = getSnapshot().sectors.find(function (entry) { return entry.id === incoming.id; });
+          if (typeof options.applySectorVisualStage === 'function') options.applySectorVisualStage(restored, { restored: true });
+          if (typeof options.onSectorStageChange === 'function') options.onSectorStageChange(restored, { restored: true });
+        }
+      });
       return true;
     }
 
     function dispose() { disposed = true; }
-    return Object.freeze({ update: update, restore: restore, getSnapshot: getSnapshot, dispose: dispose });
+    return Object.freeze({ update: update, restore: restore, damageSector: damageSector, getSnapshot: getSnapshot, dispose: dispose });
   }
 
   function createVisuals(options) {
