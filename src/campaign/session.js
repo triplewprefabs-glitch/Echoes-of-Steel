@@ -363,6 +363,15 @@
             if (!claim || claim.stageId !== stage.id) return;
             var result;
             try { result = cooperative.applyPickupClaim(claim); } catch (_) { return; }
+            var pickupRecord = actorFactory && actorFactory.getActor(claim.pickupId);
+            if (pickupRecord && pickupRecord.instance) {
+              pickupRecord.instance.collected = true;
+              if (pickupRecord.descriptor) pickupRecord.descriptor.collected = true;
+              [pickupRecord.instance.physicsRoot, pickupRecord.instance.campaignPhysicsRoot,
+                pickupRecord.instance.root].forEach(function (node) {
+                if (node && typeof node.setEnabled === 'function') node.setEnabled(false);
+              });
+            }
             if (!result.claimed || result.alreadyClaimed) return;
             if (typeof options.onPickup === 'function') options.onPickup({
               stageId: claim.stageId, actorId: claim.pickupId, rewardId: claim.rewardId,
