@@ -1175,7 +1175,40 @@
     function ensureEnemyPhysics(actor) {
       if (!actor) return null;
       registerEnemyPartColliders(actor);
-      if (actor.physicsRoot || actor.campaignPhysicsRoot) return actor.physicsRoot || actor.campaignPhysicsRoot;
+      var existingPhysicsRoot = actor.physicsRoot || actor.campaignPhysicsRoot;
+      if (existingPhysicsRoot) {
+        var existingBounds = actor.campaignCollisionBounds || null;
+        if (existingBounds) {
+          var existingHalfWidth = existingBounds.size.width * 0.5;
+          var existingHalfHeight = existingBounds.size.height * 0.5;
+          var existingHalfDepth = existingBounds.size.depth * 0.5;
+          if (existingPhysicsRoot.ellipsoid && typeof existingPhysicsRoot.ellipsoid.set === 'function') {
+            existingPhysicsRoot.ellipsoid.set(existingHalfWidth, existingHalfHeight, existingHalfDepth);
+          } else {
+            existingPhysicsRoot.ellipsoid = new B.Vector3(existingHalfWidth, existingHalfHeight, existingHalfDepth);
+          }
+          if (existingPhysicsRoot.ellipsoidOffset && typeof existingPhysicsRoot.ellipsoidOffset.set === 'function') {
+            existingPhysicsRoot.ellipsoidOffset.set(
+              existingBounds.offset.x, existingBounds.offset.y, existingBounds.offset.z
+            );
+          } else {
+            existingPhysicsRoot.ellipsoidOffset = new B.Vector3(
+              existingBounds.offset.x, existingBounds.offset.y, existingBounds.offset.z
+            );
+          }
+          existingPhysicsRoot.metadata = Object.assign({}, existingPhysicsRoot.metadata || {}, {
+            campaignActorId: actor.campaignActorId,
+            campaignStageId: actor.campaignStageId || options.stageId || null,
+            campaignKind: 'enemy',
+            campaignCollisionBounds: JSON.parse(JSON.stringify(existingBounds))
+          });
+          actor.campaignCollider = {
+            halfWidth: existingHalfWidth, halfHeight: existingHalfHeight, halfDepth: existingHalfDepth
+          };
+          if (enemyPhysicsRoots.indexOf(existingPhysicsRoot) < 0) enemyPhysicsRoots.push(existingPhysicsRoot);
+        }
+        return existingPhysicsRoot;
+      }
       var visualRoot = actor.root;
       if (!visualRoot || !visualRoot.position || typeof visualRoot.dispose !== 'function') return null;
       var definition = actor.campaignEnemyDefinition || {};
