@@ -407,9 +407,6 @@
       ids.add(item.id);
     });
     validateSpawnClearance(stage.spawn, stage.geometry, 'stage.spawn');
-    stage.actors.forEach(function (actor, index) {
-      validateSpawnClearance(actor.position, stage.geometry, 'actors[' + index + '].position');
-    });
     var actorsById = new Map(stage.actors.map(function (item) { return [item.id, item]; }));
     var geometryById = new Map(stage.geometry.map(function (item) { return [item.id, item]; }));
     if (stage.encounters != null) {
