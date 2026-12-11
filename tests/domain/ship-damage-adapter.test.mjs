@@ -200,3 +200,61 @@ test("destroyed sectors activate configured gameplay consequences and restore th
     maxHealth: 100, sectors: [{ id: "bad", consequences: ["invented-effect"] }]
   }), /unsupported or duplicate effect/);
 });
+
+
+test("sector repair restores health, reverses destroyed consequences and clamps at maximum", async () => {
+  const adapter = await load();
+  const stageChanges = [];
+  const consequences = [];
+  const repaired = [];
+  const damage = adapter.create({
+    maxHealth: 100,
+    sectors: [{ id: "engine", maxHealth: 40, consequences: ["reduce-mobility", "disable-support"] }],
+    onSectorStageChange: (sector, event) => stageChanges.push([sector.stage, event && event.repaired === true]),
+    onSectorConsequenceChange: event => consequences.push([event.effect, event.active, event.repaired === true]),
+    onSectorRepaired: event => repaired.push(event.applied)
+  });
+
+  damage.damageSector("engine", 40);
+  assert.equal(damage.getSnapshot().sectors[0].stage, "destroyed");
+  const partiallyRepaired = damage.repairSector("engine", 15);
+  assert.equal(partiallyRepaired.health, 15);
+  assert.equal(partiallyRepaired.stage, "severe");
+  assert.deepEqual(consequences.slice(-2), [
+    ["reduce-mobility", false, true],
+    ["disable-support", false, true]
+  ]);
+  assert.deepEqual(stageChanges, [["destroyed", false], ["severe", true]]);
+
+  const fullyRepaired = damage.repairSector("engine", 100);
+  assert.equal(fullyRepaired.health, 40);
+  assert.equal(fullyRepaired.ratio, 1);
+  assert.equal(fullyRepaired.stage, "intact");
+  assert.deepEqual(repaired, [15, 25]);
+  assert.equal(damage.repairSector("missing", 10), null);
+  assert.throws(() => damage.repairSector("engine", 0), /positive finite number/);
+  assert.throws(() => damage.repairSector("engine", Infinity), /positive finite number/);
+  assert.equal(damage.getSnapshot().sectors[0].health, 40);
+});
+
+test("repairing one of multiple destroyed sectors emits only that sector's reversal", async () => {
+  const adapter = await load();
+  const changes = [];
+  const damage = adapter.create({
+    maxHealth: 100,
+    sectors: [
+      { id: "left-engine", maxHealth: 10, consequences: ["reduce-mobility"] },
+      { id: "right-engine", maxHealth: 10, consequences: ["reduce-mobility"] }
+    ],
+    onSectorConsequenceChange: event => changes.push([event.sectorId, event.effect, event.active])
+  });
+  damage.damageSector("left-engine", 10);
+  damage.damageSector("right-engine", 10);
+  damage.repairSector("left-engine", 10);
+  assert.deepEqual(changes, [
+    ["left-engine", "reduce-mobility", true],
+    ["right-engine", "reduce-mobility", true],
+    ["left-engine", "reduce-mobility", false]
+  ]);
+  assert.equal(damage.getSnapshot().sectors[1].stage, "destroyed");
+});
