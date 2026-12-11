@@ -490,7 +490,7 @@
           shipDamageAdapter = root.MWCampaignShipDamageAdapter.create({
             maxHealth: defenseConfig.baseHealth,
             sectors: defenseConfig.sectors,
-            onSectorStageChange: options.onDefenseSectorStage,
+            onSectorStageChange: options.onDefenseSectorStage,\n            onSectorConsequenceChange: options.onDefenseSectorConsequenceChange,
             onSectorDamaged: options.onDefenseSectorDamaged,
             applySectorVisualStage: options.applyDefenseSectorVisualStage,
             applyVisualStage: function (damageStage, event) {
