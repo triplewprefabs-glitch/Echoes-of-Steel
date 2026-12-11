@@ -120,6 +120,22 @@
         !Array.isArray(value.shipDamage.effects) || value.shipDamage.effects.length > 8 ||
         value.shipDamage.effects.some(function (effect) { return ['impact-marks', 'darkened-hull', 'smoke', 'fire', 'wreckage'].indexOf(effect) < 0; }) ||
         !(value.outcome == null || value.outcome === 'victory' || value.outcome === 'defeat')) return null;
+    var sectorSnapshots = value.shipDamage.sectors == null ? [] : value.shipDamage.sectors;
+    if (!Array.isArray(sectorSnapshots) || sectorSnapshots.length > 64) return null;
+    var sectorIds = new Set();
+    for (var sectorIndex = 0; sectorIndex < sectorSnapshots.length; sectorIndex += 1) {
+      var sector = sectorSnapshots[sectorIndex];
+      if (!sector || !validId(sector.id) || sectorIds.has(sector.id) ||
+          !Number.isFinite(sector.health) || sector.health < 0 ||
+          !Number.isFinite(sector.maxHealth) || sector.maxHealth <= 0 ||
+          sector.health > sector.maxHealth ||
+          !Number.isFinite(sector.ratio) || sector.ratio < 0 || sector.ratio > 1 ||
+          Math.abs(sector.health / sector.maxHealth - sector.ratio) > 0.0001 ||
+          !['intact', 'damaged', 'critical', 'severe', 'destroyed'].includes(sector.stage) ||
+          sector.stage !== (sector.ratio <= 0 ? 'destroyed' : sector.ratio <= 0.25 ? 'severe' :
+            sector.ratio <= 0.5 ? 'critical' : sector.ratio <= 0.75 ? 'damaged' : 'intact')) return null;
+      sectorIds.add(sector.id);
+    }
     if (value.waveDefense.wave > value.waveDefense.totalWaves ||
         (value.waveDefense.state === 'defeat' && value.waveDefense.baseHealth !== 0) ||
         Math.abs(value.shipDamage.health / value.shipDamage.maxHealth - value.shipDamage.ratio) > 0.0001 ||
@@ -140,6 +156,13 @@
       shipDamage: {
         id: value.shipDamage.id, ratio: value.shipDamage.ratio,
         health: value.shipDamage.health, maxHealth: value.shipDamage.maxHealth,
+        sectors: sectorSnapshots.map(function (sector) { return {
+          id: sector.id, health: sector.health, maxHealth: sector.maxHealth,
+          ratio: sector.ratio, stage: sector.stage,
+          effects: Array.isArray(sector.effects) ? sector.effects.filter(function (effect) {
+            return ['impact-marks', 'darkened-hull', 'smoke', 'fire', 'wreckage'].includes(effect);
+          }) : []
+        }; }),
         effects: value.shipDamage.effects.filter(function (effect) {
           return ['impact-marks', 'darkened-hull', 'smoke', 'fire', 'wreckage'].includes(effect);
         })
