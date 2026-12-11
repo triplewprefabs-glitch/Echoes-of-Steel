@@ -381,6 +381,7 @@
           },
           onTransportError: options.onNetworkError,
           onRemotePlayerState: function (state) {
+            if (typeof gameplay.applyRemotePlayerState === 'function') gameplay.applyRemotePlayerState(state);
             if (typeof options.applyRemotePlayerState === 'function') options.applyRemotePlayerState(state);
             if (typeof options.onRemotePlayerState === 'function') options.onRemotePlayerState(state);
           },
