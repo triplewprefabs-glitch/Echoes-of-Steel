@@ -196,6 +196,14 @@
         throw new TypeError(label + '.health must be between zero and maxHealth');
       }
       if (sector.offset != null) validateTransform(sector.offset, label + '.offset');
+      if (sector.consequences != null) {
+        var allowedConsequences = ['disable-command', 'disable-support', 'reduce-mobility', 'critical-core'];
+        if (!Array.isArray(sector.consequences) || sector.consequences.length > 4 ||
+            sector.consequences.some(function (effect) { return allowedConsequences.indexOf(effect) < 0; }) ||
+            new Set(sector.consequences).size !== sector.consequences.length) {
+          throw new TypeError(label + '.consequences contains an unsupported or duplicate effect');
+        }
+      }
       if (sectorIds.has(sector.id)) throw new TypeError('duplicate wave defense sector id: ' + sector.id);
       sectorIds.add(sector.id);
     });
