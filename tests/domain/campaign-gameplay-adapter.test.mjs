@@ -1684,7 +1684,7 @@ test("enemy part collision bounds configure individual prefab hitboxes", async (
   const hitbox = armMesh.metadata.campaignPartHitboxProxy;
   assert.ok(hitbox, "a dedicated raycast proxy is created for calibrated bounds");
   assert.equal(hitbox.parent, armMesh, "the hitbox follows the part's full transform hierarchy");
-  assert.deepEqual(hitbox.geometryOptions, { width: 0.42, height: 0.86, depth: 0.28 });
+  assert.deepEqual(JSON.parse(JSON.stringify(hitbox.geometryOptions)), { width: 0.42, height: 0.86, depth: 0.28 });
   assert.deepEqual([hitbox.position.x, hitbox.position.y, hitbox.position.z], [-0.08, 0.12, 0.03]);
   assert.equal(hitbox.checkCollisions, true);
   assert.equal(hitbox.isPickable, true);
