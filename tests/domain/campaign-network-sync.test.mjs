@@ -639,3 +639,49 @@ test("defense network snapshots preserve sector integrity and reject inconsisten
   assert.equal(received.shipDamage.sectors[0].health, 30);
   host.dispose(); client.dispose();
 });
+
+
+test("simultaneous pickup claims award exactly once and retries are idempotent", async () => {
+  const Network = await load();
+  const bus = createBus();
+  const granted = [];
+  const host = Network.create({
+    role: "host",
+    sessionId: "pickup-concurrency",
+    localPlayerId: "host",
+    playerIds: ["host", "guest-a", "guest-b"],
+    transport: bus.endpoint(),
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [] }),
+    authorizePickupClaim: claim => claim.stageId === "stage-1" &&
+      claim.pickupId === "only-piece" && claim.rewardId === "part-alpha",
+    onPickupClaim: claim => granted.push(claim)
+  });
+  function makeClient(id) {
+    return Network.create({
+      role: "client",
+      sessionId: "pickup-concurrency",
+      localPlayerId: id,
+      hostPlayerId: "host",
+      playerIds: ["host", "guest-a", "guest-b"],
+      transport: bus.endpoint(),
+      getLocalSnapshot: () => ({ player: player(id, 1), enemies: [] })
+    });
+  }
+  const first = makeClient("guest-a");
+  const second = makeClient("guest-b");
+  const results = await Promise.all([
+    first.sendPickupClaim({ stageId: "stage-1", pickupId: "only-piece", rewardId: "part-alpha" }),
+    second.sendPickupClaim({ stageId: "stage-1", pickupId: "only-piece", rewardId: "part-alpha" })
+  ]);
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(granted.length, 1);
+  const winner = results[0] ? first : second;
+  const retry = await winner.sendPickupClaim({
+    stageId: "stage-1", pickupId: "only-piece", rewardId: "part-alpha"
+  });
+  assert.equal(retry.playerId, granted[0].playerId);
+  assert.equal(granted.length, 1, "an idempotent retry must not grant the reward twice");
+  first.dispose();
+  second.dispose();
+  host.dispose();
+});
