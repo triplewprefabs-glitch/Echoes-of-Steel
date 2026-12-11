@@ -36,7 +36,7 @@ function makeStage(actors = []) {
       { id: "wall", kind: "structure", position: { x: 5, y: 2, z: 0 }, size: { width: 1, height: 4, depth: 3 }, collidable: true },
       { id: "door", kind: "structure", position: { x: 8, y: 2, z: 0 }, size: { width: 1, height: 4, depth: 3 }, collidable: true, destructible: { maxHealth: 30 } }
     ],
-    actors
+    actors: [{ id: "campaign-pickup", kind: "pickup", position: { x: 18, y: 1, z: 0 }, rewardId: "campaign-reward" }, ...actors]
   };
 }
 
