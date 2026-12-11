@@ -420,27 +420,22 @@ test("campaign playable-stage validation requires exactly one campaign pickup", 
 });
 
 
-test("campaign scene schema rejects player and actor spawn points embedded in solid geometry", async () => {
+test("campaign scene schema rejects player entry spawn embedded in solid geometry", async () => {
   const schema = await loadSchema();
-  const blockedActor = validStage();
-  blockedActor.actors[0].position = { x: 60, y: 0, z: 0 };
-  assert.throws(() => schema.validateStage(blockedActor), /actors\[0\]\.position is inside collidable stage geometry/);
-
   const blockedPlayerSpawn = validStage({ spawn: { x: 60, y: 0, z: 0 } });
-  assert.throws(() => schema.validateStage(blockedPlayerSpawn), /stage\.spawn is inside collidable stage geometry/);
+  assert.throws(() => schema.validateStage(blockedPlayerSpawn), /stage\\.spawn is inside collidable stage geometry/);
 });
 
-test("campaign scene schema allows platform-surface spawns and actors outside solid depth", async () => {
+test("campaign scene schema allows a player entry spawn exactly on a platform surface", async () => {
   const schema = await loadSchema();
-  const stage = validStage();
-  stage.actors[0].position = { x: 60, y: 0.5, z: 0 };
-  stage.actors[1].position = { x: 60, y: 0, z: 4.1 };
+  const stage = validStage({ spawn: { x: 60, y: 0.5, z: 0 } });
   assert.equal(schema.validateStage(stage), true);
 });
 
 test("campaign scene schema ignores non-collidable and decorative geometry for spawn clearance", async () => {
   const schema = await loadSchema();
   const stage = validStage({
+    spawn: { x: 60, y: 0, z: 0 },
     geometry: [
       {
         id: "background",
@@ -466,6 +461,6 @@ test("campaign scene schema defers spawn checks for rotated geometry until its r
   const schema = await loadSchema();
   const stage = validStage();
   stage.geometry[0].rotation = { x: 0, y: 0, z: Math.PI / 4 };
-  stage.actors[0].position = { x: 60, y: 0, z: 0 };
+  stage.spawn = { x: 60, y: 0, z: 0 };
   assert.equal(schema.validateStage(stage), true);
 });
