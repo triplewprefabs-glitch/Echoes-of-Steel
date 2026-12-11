@@ -42,6 +42,7 @@ function player(playerId, x) {
     maxHp: 100,
     mode: "mech",
     mechDefinitionId: "starter",
+    loadout: { bodyType: "light", head: "standard", rightArm: "cannon" },
     defeated: false
   };
 }
@@ -95,6 +96,7 @@ test("host relays player states and enemy snapshots to clients with interpolatio
 
   assert.ok(remotePlayers.some(state => state.playerId === "guest"));
   assert.ok(remotePlayers.some(state => state.playerId === "host"));
+  assert.ok(remotePlayers.some(state => state.playerId === "host" && state.loadout && state.loadout.bodyType === "light"));
   assert.ok(remoteEnemies.some(state => state.actorId === "raider-1" && state.hp === 40));
   assert.equal(client.getSnapshot().role, "client");
   host.dispose();
