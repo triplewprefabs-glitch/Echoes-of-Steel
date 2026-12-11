@@ -27,6 +27,7 @@
       maxHp: Number.isFinite(value.maxHp) ? Math.max(0, value.maxHp) : null,
       mode: value.mode === 'pilot' ? 'pilot' : 'mech',
       mechDefinitionId: validId(value.mechDefinitionId) ? value.mechDefinitionId : null,
+      loadout: value.loadout && typeof value.loadout === 'object' ? JSON.parse(JSON.stringify(value.loadout)) : null,
       defeated: value.defeated === true
     };
   }
