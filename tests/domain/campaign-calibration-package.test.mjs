@@ -43,7 +43,12 @@ function packageFor(context, overrides = {}) {
         size: { width: 100, height: 1, depth: 8 },
         collidable: true
       }],
-      actors: []
+      actors: [{
+        id: "campaign-piece-01",
+        kind: "pickup",
+        position: { x: 90, y: 1, z: 0 },
+        rewardId: "campaign-hidden-part"
+      }]
     },
     ...overrides
   };
