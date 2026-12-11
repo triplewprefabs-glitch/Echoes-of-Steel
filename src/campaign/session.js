@@ -351,6 +351,11 @@
             var snapshot = gameplay.getNetworkSnapshot(networkOptions.localPlayerId);
             snapshot.objectives = objectives ? objectives.getSnapshot() : { complete: true, objectives: [] };
             snapshot.encounter = encounterDirector ? encounterDirector.getSnapshot() : null;
+            snapshot.defense = waveDefense && shipDamageAdapter ? {
+              waveDefense: waveDefense.getSnapshot(),
+              shipDamage: shipDamageAdapter.getSnapshot(),
+              outcome: defenseOutcome
+            } : null;
             return snapshot;
           },
           authorizeCombatIntent: options.authorizeCombatIntent || networkOptions.authorizeCombatIntent,
@@ -415,6 +420,19 @@
             if (networkOptions.role !== 'client' || !objectives || !snapshot) return;
             objectives.restore(snapshot);
             if (typeof options.onObjectiveState === 'function') options.onObjectiveState(objectives.getSnapshot());
+          },
+          onDefenseState: function (snapshot) {
+            if (networkOptions.role !== 'client' || !snapshot || !waveDefense || !shipDamageAdapter) return;
+            if (!shipDamageAdapter.restore(snapshot.shipDamage) || !waveDefense.restore(snapshot.waveDefense)) return;
+            var previousOutcome = defenseOutcome;
+            defenseOutcome = snapshot.outcome;
+            if (defenseOutcome) gameplay.setEnabled(false);
+            if (typeof options.onDefenseState === 'function') options.onDefenseState({
+              waveDefense: waveDefense.getSnapshot(),
+              shipDamage: shipDamageAdapter.getSnapshot(),
+              outcome: defenseOutcome
+            });
+            if (defenseOutcome && previousOutcome !== defenseOutcome) presentDefenseResult();
           },
           onCombatIntent: function (intent) {
             var source = 'remote-player:' + intent.playerId;
@@ -595,7 +613,7 @@
       if (objectives && (!networkSync || options.network.role === 'host') &&
           defenseOutcome !== 'defeat' && gameplay.enabled && Number.isFinite(dt) && dt > 0) objectives.advanceSurvival(dt);
       if (encounterDirector && (!networkSync || options.network.role === 'host')) encounterDirector.update(dt);
-      if (waveDefense) waveDefense.update(dt);
+      if (waveDefense && (!networkSync || options.network.role === 'host')) waveDefense.update(dt);
       if (networkSync) networkSync.update(dt);
       if (shipDamageVisuals) shipDamageVisuals.update(dt);
       if (!exitReached) {
@@ -666,7 +684,7 @@
       gameplay.setEnabled(value);
     }
     function startWaveDefense() {
-      if (disposed || !waveDefense || defenseOutcome) return false;
+      if (disposed || !waveDefense || defenseOutcome || (networkSync && options.network.role !== 'host')) return false;
       return waveDefense.start();
     }
     function forgetWaveEnemy(id) {
@@ -674,13 +692,13 @@
       if (index >= 0) spawnedWaveEnemyIds.splice(index, 1);
     }
     function reportWaveEnemyDefeated(id) {
-      if (disposed || !waveDefense) return false;
+      if (disposed || !waveDefense || (networkSync && options.network.role !== 'host')) return false;
       var handled = waveDefense.reportEnemyDefeated(id);
       if (handled) forgetWaveEnemy(id);
       return handled;
     }
     function waveEnemyReachedBase(id, damage) {
-      if (disposed || !waveDefense) return { handled: false };
+      if (disposed || !waveDefense || (networkSync && options.network.role !== 'host')) return { handled: false };
       var result = waveDefense.enemyReachedBase(id, damage);
       if (result.handled) forgetWaveEnemy(id);
       return result;
