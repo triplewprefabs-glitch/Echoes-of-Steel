@@ -356,3 +356,46 @@ test("host pickup broadcasts are applied by clients even when they did not reque
   host.dispose();
   client.dispose();
 });
+
+
+test("host departure removes remote player state and clients despawn the remote avatar", async () => {
+  const Network = await load();
+  const bus = createBus();
+  const despawned = [];
+  const host = Network.create({
+    role: "host",
+    sessionId: "player-departure",
+    localPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: bus.endpoint(),
+    tickInterval: 0.05,
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [] })
+  });
+  const client = Network.create({
+    role: "client",
+    sessionId: "player-departure",
+    localPlayerId: "guest",
+    hostPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: bus.endpoint(),
+    tickInterval: 0.05,
+    getLocalSnapshot: () => ({ player: player("guest", 2), enemies: [] }),
+    onRemotePlayerDespawn: id => despawned.push(id)
+  });
+
+  client.update(0.05);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds, ["guest"]);
+  host.update(0.05);
+  assert.ok(client.getSnapshot().remotePlayerIds.includes("host"));
+
+  assert.equal(host.removePlayer("guest"), true);
+  assert.deepEqual(host.getSnapshot().remotePlayerIds, []);
+  host.update(0.05);
+  assert.deepEqual(client.getSnapshot().remotePlayerIds, []);
+  assert.deepEqual(despawned, ["host"]);
+  assert.equal(host.removePlayer("guest"), false);
+  assert.equal(host.removePlayer("host"), false);
+
+  host.dispose();
+  client.dispose();
+});
