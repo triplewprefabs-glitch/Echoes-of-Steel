@@ -168,3 +168,35 @@ test("ship damage adapter tracks independent sector health and rejects invalid r
   assert.equal(damage.restore(invalid), false);
   assert.equal(damage.getSnapshot().sectors[0].health, 25);
 });
+
+
+test("destroyed sectors activate configured gameplay consequences and restore them", async () => {
+  const adapter = await load();
+  const changes = [];
+  const damage = adapter.create({
+    maxHealth: 100,
+    sectors: [{ id: "engine", maxHealth: 20, consequences: ["reduce-mobility", "disable-support"] }],
+    onSectorConsequenceChange: event => changes.push([event.effect, event.active, event.restored === true])
+  });
+  damage.damageSector("engine", 20);
+  assert.deepEqual(changes, [
+    ["reduce-mobility", true, false],
+    ["disable-support", true, false]
+  ]);
+  const snapshot = damage.getSnapshot();
+  assert.deepEqual(JSON.parse(JSON.stringify(snapshot.sectors[0].consequences)), ["reduce-mobility", "disable-support"]);
+  const restored = [];
+  const replica = adapter.create({
+    maxHealth: 100,
+    sectors: [{ id: "engine", maxHealth: 20, consequences: ["reduce-mobility", "disable-support"] }],
+    onSectorConsequenceChange: event => restored.push([event.effect, event.active, event.restored === true])
+  });
+  assert.equal(replica.restore(snapshot), true);
+  assert.deepEqual(restored, [
+    ["reduce-mobility", true, true],
+    ["disable-support", true, true]
+  ]);
+  assert.throws(() => adapter.create({
+    maxHealth: 100, sectors: [{ id: "bad", consequences: ["invented-effect"] }]
+  }), /unsupported or duplicate effect/);
+});
