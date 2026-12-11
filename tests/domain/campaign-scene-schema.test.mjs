@@ -418,3 +418,45 @@ test("campaign playable-stage validation requires exactly one campaign pickup", 
   blankReward.actors.find(actor => actor.kind === "pickup").rewardId = "   ";
   assert.throws(() => schema.validatePlayableStage(blankReward), /rewardId must be a non-empty string/);
 });
+
+
+test("campaign scene schema rejects player and actor spawn points embedded in solid geometry", async () => {
+  const schema = await loadSchema();
+  const blockedActor = validStage();
+  blockedActor.actors[0].position = { x: 60, y: 0, z: 0 };
+  assert.throws(() => schema.validateStage(blockedActor), /actors\\[0\\]\\.position is inside collidable stage geometry/);
+
+  const blockedPlayerSpawn = validStage({ spawn: { x: 60, y: 0, z: 0 } });
+  assert.throws(() => schema.validateStage(blockedPlayerSpawn), /stage\\.spawn is inside collidable stage geometry/);
+});
+
+test("campaign scene schema allows platform-surface spawns and actors outside solid depth", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.actors[0].position = { x: 60, y: 0.5, z: 0 };
+  stage.actors[1].position = { x: 60, y: 0, z: 4.1 };
+  assert.equal(schema.validateStage(stage), true);
+});
+
+test("campaign scene schema ignores non-collidable and decorative geometry for spawn clearance", async () => {
+  const schema = await loadSchema();
+  const stage = validStage({
+    geometry: [
+      {
+        id: "background",
+        kind: "decoration",
+        position: { x: 60, y: 0, z: 0 },
+        size: { width: 120, height: 1, depth: 8 },
+        collidable: false
+      },
+      {
+        id: "trigger-volume",
+        kind: "hazard",
+        position: { x: 60, y: 0, z: 0 },
+        size: { width: 120, height: 1, depth: 8 },
+        collidable: false
+      }
+    ]
+  });
+  assert.equal(schema.validateStage(stage), true);
+});
