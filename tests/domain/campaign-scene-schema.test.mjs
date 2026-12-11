@@ -464,3 +464,43 @@ test("campaign scene schema defers spawn checks for rotated geometry until its r
   stage.spawn = { x: 60, y: 0, z: 0 };
   assert.equal(schema.validateStage(stage), true);
 });
+
+
+test("campaign actor collision bounds reject overlap with solid geometry", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.actors[0].position = { x: 60, y: 1, z: 0 };
+  stage.actors[0].collisionBounds = {
+    size: { width: 2, height: 2, depth: 2 }
+  };
+  assert.throws(() => schema.validateStage(stage), /actors\\[0\\] collisionBounds overlaps collidable geometry floor-main/);
+});
+
+test("campaign actor collision bounds allow exact platform contact and separate Z layers", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.actors[0].position = { x: 60, y: 1.5, z: 0 };
+  stage.actors[0].collisionBounds = {
+    size: { width: 2, height: 2, depth: 2 }
+  };
+  stage.actors[1].position = { x: 60, y: 1, z: 5 };
+  stage.actors[1].collisionBounds = {
+    size: { width: 2, height: 2, depth: 2 }
+  };
+  assert.equal(schema.validateStage(stage), true);
+});
+
+test("campaign actor collision bounds validate positive dimensions and finite offsets", async () => {
+  const schema = await loadSchema();
+  const invalidSize = validStage();
+  invalidSize.actors[0].collisionBounds = {
+    size: { width: 0, height: 2, depth: 2 }
+  };
+  assert.throws(() => schema.validateStage(invalidSize), /collisionBounds.size must contain positive width, height and depth/);
+  const invalidOffset = validStage();
+  invalidOffset.actors[0].collisionBounds = {
+    size: { width: 2, height: 2, depth: 2 },
+    offset: { x: 0, y: Infinity, z: 0 }
+  };
+  assert.throws(() => schema.validateStage(invalidOffset), /collisionBounds.offset transform.y must be finite/);
+});
