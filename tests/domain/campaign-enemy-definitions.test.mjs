@@ -52,6 +52,29 @@ test("enemy registry rejects incomplete stats, invalid weapons and impossible at
   assert.equal(ranged.behavior.weaponSide, "right");
 });
 
+test("enemy registry validates and normalizes optional per-part collision bounds", async () => {
+  const ctx = await loadRegistry();
+  const valid = ctx.MWCampaignEnemyRegistry.validate(definition({
+    partCollisionBounds: {
+      leftArm: { size: { width: 0.4, height: 0.8, depth: 0.3 }, offset: { x: -0.1, y: 0.2, z: 0 } },
+      head: { size: { width: 0.5, height: 0.45, depth: 0.4 } }
+    }
+  }));
+  assert.deepEqual(JSON.parse(JSON.stringify(valid.partCollisionBounds)), {
+    leftArm: { size: { width: 0.4, height: 0.8, depth: 0.3 }, offset: { x: -0.1, y: 0.2, z: 0 } },
+    head: { size: { width: 0.5, height: 0.45, depth: 0.4 }, offset: { x: 0, y: 0, z: 0 } }
+  });
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    partCollisionBounds: { head: { size: { width: 0, height: 1, depth: 1 } } }
+  })), /size.width/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    partCollisionBounds: { head: { size: { width: 1, height: 1, depth: 1 }, offset: { x: Infinity } } }
+  })), /offset.x/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    partCollisionBounds: []
+  })), /must be an object/);
+});
+
 test("enemy registry accepts explicit flying movement and validates altitude bounds", async () => {
   const ctx = await loadRegistry();
   const flying = ctx.MWCampaignEnemyRegistry.validate(definition({
