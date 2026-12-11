@@ -57,8 +57,20 @@
       });
     }
 
+    function restore(snapshot) {
+      if (disposed || !snapshot ||
+          !Number.isFinite(snapshot.health) || snapshot.health < 0 ||
+          !Number.isFinite(snapshot.maxHealth) || Math.abs(snapshot.maxHealth - maxHealth) > 0.0001 ||
+          !Number.isFinite(snapshot.ratio) || snapshot.ratio < 0 || snapshot.ratio > 1 ||
+          Math.abs(snapshot.health / maxHealth - snapshot.ratio) > 0.0001) return false;
+      var expectedStage = resolveStage(snapshot.ratio);
+      if (snapshot.id !== expectedStage.id) return false;
+      update({ health: snapshot.health, maxHealth: snapshot.maxHealth, restored: true });
+      return true;
+    }
+
     function dispose() { disposed = true; }
-    return Object.freeze({ update: update, getSnapshot: getSnapshot, dispose: dispose });
+    return Object.freeze({ update: update, restore: restore, getSnapshot: getSnapshot, dispose: dispose });
   }
 
   function createVisuals(options) {
