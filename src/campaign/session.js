@@ -200,7 +200,12 @@
       if (networkSync) {
         if (options.network.role === 'client') {
           if (playerId !== options.network.localPlayerId) return false;
-          return networkSync.sendPickupClaim(request).then(finalizeAuthorityClaim);
+          return networkSync.sendPickupClaim(request).then(function (claim) {
+            if (disposed || !claim || claim.stageId !== request.stageId ||
+                claim.pickupId !== request.pickupId || claim.playerId !== request.playerId ||
+                claim.rewardId !== request.rewardId) return false;
+            return true;
+          });
         }
         var hostAccepted = networkSync.claimPickup(request);
         return hostAccepted === true;
@@ -348,10 +353,11 @@
                 cooperative.getSnapshot().playerIds.indexOf(claim.playerId) < 0) return false;
             if (typeof options.authorizePickupClaim === 'function' &&
                 options.authorizePickupClaim(claim) !== true) return false;
-            var result;
-            try { result = cooperative.claimPickup(claim.stageId, claim.pickupId, claim.playerId, claim.rewardId); }
-            catch (_) { return false; }
-            return result.claimed === true;
+            var pickupRecord = actorFactory && actorFactory.getActor(claim.pickupId);
+            if (!pickupRecord || !pickupRecord.descriptor ||
+                pickupRecord.descriptor.kind !== 'pickup' ||
+                pickupRecord.descriptor.rewardId !== claim.rewardId) return false;
+            return !cooperative.getPickupClaim(claim.stageId, claim.pickupId);
           },
           onPickupClaim: function (claim) {
             if (!claim || claim.stageId !== stage.id) return;
