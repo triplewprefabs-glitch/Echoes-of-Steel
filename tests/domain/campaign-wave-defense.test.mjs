@@ -149,3 +149,39 @@ test("wave defense restores an authoritative snapshot without spawning client en
   host.dispose();
   client.dispose();
 });
+
+
+test("destroying the configured core sector forces authoritative defense defeat", async () => {
+  const api = await load();
+  const events = [];
+  const defense = api.create({
+    baseHealth: 100, waves: [{ count: 1 }],
+    spawnEnemy() { return "core-attacker"; },
+    callbacks: { onDefeat: event => events.push(event.reason || "base-defeat") }
+  });
+  assert.equal(defense.start(), true);
+  assert.equal(defense.destroyCore("core-sector-destroyed"), true);
+  assert.equal(defense.getSnapshot().baseHealth, 0);
+  assert.equal(defense.getSnapshot().state, "defeat");
+  assert.deepEqual(events, ["core-sector-destroyed"]);
+  assert.equal(defense.destroyCore("duplicate"), false);
+});
+
+test("core destruction during a base breach emits only one defeat callback", async () => {
+  const api = await load();
+  const events = [];
+  let defense;
+  defense = api.create({
+    baseHealth: 100, waves: [{ count: 1 }],
+    spawnEnemy() { return "breacher"; },
+    callbacks: {
+      onBaseDamaged() { defense.destroyCore("core-sector-destroyed"); },
+      onDefeat(event) { events.push(event.reason || "base-defeat"); }
+    }
+  });
+  defense.start();
+  defense.update(0.01);
+  defense.enemyReachedBase("breacher", 10);
+  assert.deepEqual(events, ["core-sector-destroyed"]);
+  assert.equal(defense.getSnapshot().state, "defeat");
+});
