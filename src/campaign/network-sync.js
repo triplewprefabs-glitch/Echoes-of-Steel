@@ -99,6 +99,52 @@
     };
   }
 
+  function normalizeDefenseSnapshot(value) {
+    if (!value || !value.waveDefense || !value.shipDamage ||
+        !['ready', 'active', 'intermission', 'victory', 'defeat'].includes(value.waveDefense.state) ||
+        !Number.isInteger(value.waveDefense.wave) || value.waveDefense.wave < 0 ||
+        !Number.isInteger(value.waveDefense.totalWaves) || value.waveDefense.totalWaves < 1 ||
+        value.waveDefense.wave > value.waveDefense.totalWaves ||
+        !Number.isInteger(value.waveDefense.alive) || value.waveDefense.alive < 0 ||
+        !Number.isInteger(value.waveDefense.remainingSpawns) || value.waveDefense.remainingSpawns < 0 ||
+        !Number.isInteger(value.waveDefense.defeated) || value.waveDefense.defeated < 0 ||
+        !Number.isFinite(value.waveDefense.baseHealth) || value.waveDefense.baseHealth < 0 ||
+        !Number.isFinite(value.waveDefense.maxBaseHealth) || value.waveDefense.maxBaseHealth <= 0 ||
+        value.waveDefense.baseHealth > value.waveDefense.maxBaseHealth ||
+        !Number.isFinite(value.waveDefense.intermissionRemaining) || value.waveDefense.intermissionRemaining < 0 ||
+        !['intact', 'damaged', 'critical', 'severe', 'destroyed'].includes(value.shipDamage.id) ||
+        !Number.isFinite(value.shipDamage.ratio) || value.shipDamage.ratio < 0 || value.shipDamage.ratio > 1 ||
+        !Number.isFinite(value.shipDamage.health) || value.shipDamage.health < 0 ||
+        !Number.isFinite(value.shipDamage.maxHealth) || value.shipDamage.maxHealth <= 0 ||
+        value.shipDamage.health > value.shipDamage.maxHealth ||
+        !Array.isArray(value.shipDamage.effects) || value.shipDamage.effects.length > 8 ||
+        !(value.outcome == null || value.outcome === 'victory' || value.outcome === 'defeat')) return null;
+    if (Math.abs(value.shipDamage.health / value.shipDamage.maxHealth - value.shipDamage.ratio) > 0.0001 ||
+        Math.abs(value.shipDamage.health - value.waveDefense.baseHealth) > 0.0001 ||
+        Math.abs(value.shipDamage.maxHealth - value.waveDefense.maxBaseHealth) > 0.0001) return null;
+    if ((value.outcome === 'victory' && value.waveDefense.state !== 'victory') ||
+        (value.outcome === 'defeat' && value.waveDefense.state !== 'defeat') ||
+        (value.waveDefense.state === 'victory' && value.outcome !== 'victory') ||
+        (value.waveDefense.state === 'defeat' && value.outcome !== 'defeat')) return null;
+    return {
+      waveDefense: {
+        state: value.waveDefense.state, wave: value.waveDefense.wave,
+        totalWaves: value.waveDefense.totalWaves, alive: value.waveDefense.alive,
+        remainingSpawns: value.waveDefense.remainingSpawns, defeated: value.waveDefense.defeated,
+        baseHealth: value.waveDefense.baseHealth, maxBaseHealth: value.waveDefense.maxBaseHealth,
+        intermissionRemaining: value.waveDefense.intermissionRemaining
+      },
+      shipDamage: {
+        id: value.shipDamage.id, ratio: value.shipDamage.ratio,
+        health: value.shipDamage.health, maxHealth: value.shipDamage.maxHealth,
+        effects: value.shipDamage.effects.filter(function (effect) {
+          return ['impact-marks', 'darkened-hull', 'smoke', 'fire', 'wreckage'].includes(effect);
+        })
+      },
+      outcome: value.outcome || null
+    };
+  }
+
   function interpolateVector(from, to, alpha) {
     return {
       x: from.x + (to.x - from.x) * alpha,
@@ -157,6 +203,7 @@
     var onEnemyDespawn = options.onEnemyDespawn;
     var onObjectiveState = options.onObjectiveState;
     var onEncounterState = options.onEncounterState;
+    var onDefenseState = options.onDefenseState;
 
     function nextSequence(senderId) {
       incomingSequences[senderId] = (incomingSequences[senderId] || 0) + 1;
@@ -291,8 +338,10 @@
         if (!Array.isArray(message.payload.players) || !Array.isArray(message.payload.enemies)) return false;
         var objectiveState = message.payload.objectives == null ? null : normalizeObjectiveSnapshot(message.payload.objectives);
         var encounterState = message.payload.encounter == null ? null : normalizeEncounterSnapshot(message.payload.encounter);
+        var defenseState = message.payload.defense == null ? null : normalizeDefenseSnapshot(message.payload.defense);
         if (message.payload.objectives != null && !objectiveState) return false;
         if (message.payload.encounter != null && !encounterState) return false;
+        if (message.payload.defense != null && !defenseState) return false;
         var nextPlayers = [];
         var nextEnemies = [];
         for (var i = 0; i < message.payload.players.length; i += 1) {
@@ -309,6 +358,10 @@
           nextEnemies.push(enemy);
         }
         incomingSequences[message.senderId] = message.sequence;
+        if (defenseState && typeof onDefenseState === 'function') {
+          try { onDefenseState(defenseState); }
+          catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+        }
         if (encounterState && typeof onEncounterState === 'function') {
           try { onEncounterState(encounterState); }
           catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
@@ -410,7 +463,8 @@
             players: players,
             enemies: Array.isArray(local.enemies) ? local.enemies.map(normalizeEnemy).filter(Boolean) : [],
             objectives: local.objectives == null ? null : normalizeObjectiveSnapshot(local.objectives),
-            encounter: local.encounter == null ? null : normalizeEncounterSnapshot(local.encounter)
+            encounter: local.encounter == null ? null : normalizeEncounterSnapshot(local.encounter),
+            defense: local.defense == null ? null : normalizeDefenseSnapshot(local.defense)
           }));
         }
       } catch (error) {
