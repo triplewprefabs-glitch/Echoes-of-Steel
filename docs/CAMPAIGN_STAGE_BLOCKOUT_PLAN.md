@@ -261,3 +261,5 @@ The values above are illustrative schema examples only; they are not calibrated 
 - Actors without `collisionBounds` retain the existing point-only validation. This is deliberate: the schema must not invent dimensions for an enemy, neutral mech, pickup, checkpoint, exit, or rescue target.
 
 The calibration workflow should add measured bounds only after the corresponding runtime prefab is available. The stage remains provisional until every gameplay actor has validated clearance against its actual prefab dimensions.
+
+The visual calibration tool now exposes six optional fields under each positioned actor: measured width, height, and depth, plus X/Y/Z origin offsets. Leave all three size fields empty when the prefab has not yet been measured; offsets default to zero when omitted. Once any size field is entered, all three dimensions must be completed with positive finite values before the stage can validate. Incomplete entries are retained in the local draft and intentionally make export validation fail rather than silently reusing stale bounds. Existing actor bounds are restored into the fields and preserved when drafts are saved.
