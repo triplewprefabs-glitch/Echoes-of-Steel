@@ -16,6 +16,37 @@
   function optionalPositive(value, label) {
     if (value != null) positive(value, label);
   }
+  function validatePartCollisionBounds(value) {
+    if (value == null) return {};
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new TypeError('Enemy partCollisionBounds must be an object keyed by part id');
+    }
+    var normalized = {};
+    Object.keys(value).forEach(function (partId) {
+      if (!partId.trim()) throw new TypeError('Enemy partCollisionBounds keys must be non-empty');
+      var bounds = value[partId];
+      if (!bounds || typeof bounds !== 'object' || !bounds.size || typeof bounds.size !== 'object') {
+        throw new TypeError('Enemy partCollisionBounds.' + partId + '.size is required');
+      }
+      ['width', 'height', 'depth'].forEach(function (key) {
+        positive(bounds.size[key], 'Enemy partCollisionBounds.' + partId + '.size.' + key);
+      });
+      var offset = bounds.offset == null ? {} : bounds.offset;
+      if (!offset || typeof offset !== 'object' || Array.isArray(offset)) {
+        throw new TypeError('Enemy partCollisionBounds.' + partId + '.offset must be an object');
+      }
+      ['x', 'y', 'z'].forEach(function (key) {
+        if (offset[key] != null && !Number.isFinite(offset[key])) {
+          throw new TypeError('Enemy partCollisionBounds.' + partId + '.offset.' + key + ' must be finite');
+        }
+      });
+      normalized[partId] = {
+        size: { width: bounds.size.width, height: bounds.size.height, depth: bounds.size.depth },
+        offset: { x: offset.x || 0, y: offset.y || 0, z: offset.z || 0 }
+      };
+    });
+    return normalized;
+  }
   function validate(definition) {
     if (!definition || typeof definition !== 'object') throw new TypeError('Enemy definition is required');
     ['id', 'name', 'visualId'].forEach(function (key) {
@@ -40,6 +71,7 @@
       optionalPositive(stats[key], 'Enemy stats.' + key);
     });
     if (stats.gravity != null && stats.gravity < 0) throw new RangeError('Enemy stats.gravity must be non-negative in magnitude');
+    var partCollisionBounds = validatePartCollisionBounds(definition.partCollisionBounds);
     var weapons = definition.weapons || {};
     ['right', 'left'].forEach(function (side) {
       if (weapons[side] == null) return;
@@ -74,7 +106,10 @@
         throw new TypeError('Enemy behavior.weaponSide must reference a registered weapon profile');
       }
     }
-    return clone(definition);
+    var normalized = clone(definition);
+    if (Object.keys(partCollisionBounds).length) normalized.partCollisionBounds = partCollisionBounds;
+    else delete normalized.partCollisionBounds;
+    return normalized;
   }
   function register(definition) {
     var normalized = validate(definition);
