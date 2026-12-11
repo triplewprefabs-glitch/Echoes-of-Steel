@@ -210,7 +210,7 @@ test("sector repair restores health, reverses destroyed consequences and clamps 
   const damage = adapter.create({
     maxHealth: 100,
     sectors: [{ id: "engine", maxHealth: 40, consequences: ["reduce-mobility", "disable-support"] }],
-    onSectorStageChange: (sector, event) => stageChanges.push([sector.stage, event && event.repaired === true]),
+    onSectorStageChange: (sector, event) => stageChanges.push([sector.stage, !!(event && event.repaired === true)]),
     onSectorConsequenceChange: event => consequences.push([event.effect, event.active, event.repaired === true]),
     onSectorRepaired: event => repaired.push(event.applied)
   });
