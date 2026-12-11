@@ -236,3 +236,28 @@ A ferramenta já está acessível pelo menu da campanha em **Ferramenta de calib
 **Critério de aceite da Mission One:** pacote com procedência VGMaps correspondente à referência 1; dimensões aferidas e documentadas; caminho principal e salas/poços representados por geometria 3D colidível; entrada/saída corretas; exatamente uma peça com rewardId existente; importação no registro e teste de navegação sem bloqueios ou quedas involuntárias.
 
 **Estado:** o fluxo de calibração/exportação/importação está implementado, mas a fase ainda não está calibrada. Nenhum valor de escala, coordenada, posição de inimigo ou geometria deve ser considerado aprovado até ser medido e testado.
+
+
+## Actor spawn clearance
+
+Campaign actor descriptors may include an optional `collisionBounds` object when the actual actor dimensions and origin offset are known:
+
+```json
+{
+  "collisionBounds": {
+    "size": { "width": 1.2, "height": 2.4, "depth": 1.0 },
+    "offset": { "x": 0, "y": 1.2, "z": 0 }
+  }
+}
+```
+
+The values above are illustrative schema examples only; they are not calibrated dimensions for any campaign mech, enemy, or pickup. Do not copy them into a real stage without measuring the corresponding runtime prefab.
+
+- `size` defines the actor's axis-aligned clearance volume.
+- `offset` moves the clearance-box center relative to the actor's authored position; it defaults to zero.
+- Solid geometry overlap is rejected in X, Y, and Z. Exact face contact is allowed so an actor can stand on a platform.
+- Non-collidable and decorative geometry is ignored.
+- Rotated solid geometry is skipped until the campaign schema has an explicit rotation convention for its collision volumes.
+- Actors without `collisionBounds` retain the existing point-only validation. This is deliberate: the schema must not invent dimensions for an enemy, neutral mech, pickup, checkpoint, exit, or rescue target.
+
+The calibration workflow should add measured bounds only after the corresponding runtime prefab is available. The stage remains provisional until every gameplay actor has validated clearance against its actual prefab dimensions.
