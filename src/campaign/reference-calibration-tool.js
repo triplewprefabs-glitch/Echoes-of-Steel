@@ -297,6 +297,10 @@
               updateOutput(); saveDraft();
               setStatus(bounds ? 'Bounds de colisão do ator atualizados.' : 'Bounds opcionais removidos; ator sem dimensões calibradas.');
             } catch (error) {
+              actor.collisionBounds = {
+                size: { width: fields.width.value, height: fields.height.value, depth: fields.depth.value },
+                offset: { x: fields.offsetX.value, y: fields.offsetY.value, z: fields.offsetZ.value }
+              };
               setStatus(error.message, true); updateOutput(); saveDraft();
             }
           });
