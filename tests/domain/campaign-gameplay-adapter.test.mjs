@@ -20,6 +20,11 @@ class FakeNode {
     while(parent){if(parent.position){p.x+=parent.position.x;p.y+=parent.position.y;p.z+=parent.position.z;}parent=parent.parent;}
     return p;
   }
+  setParent(parent){
+    const world=this.getAbsolutePosition();
+    this.parent=parent;
+    if(!parent)this.position.copyFrom(world);
+  }
   dispose(){this.disposed=true;}
 }
 class FakeMesh extends FakeNode {
@@ -624,6 +629,8 @@ test("destroyed enemy parts detach, fall, and are removed after their lifetime",
   const result=gameplay.damageEnemyPart("enemy1","rightArm",1,"player-shot");
   assert.equal(result.destroyed,true);
   assert.equal(arm.parent,null);
+  assert.deepEqual([arm.position.x,arm.position.y,arm.position.z],[2.25,2,0],
+    "detaching a child part must preserve its world-space position");
   assert.equal(arm.isEnabled(),true);
   assert.equal(detachedEvents.length,1);
   assert.equal(gameplay.getDetachedParts().length,1);
