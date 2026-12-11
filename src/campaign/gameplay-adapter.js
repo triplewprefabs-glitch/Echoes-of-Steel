@@ -706,9 +706,14 @@
       if (!mesh || !mesh.position || typeof mesh.position.x !== 'number') return null;
       var world = typeof mesh.getAbsolutePosition === 'function'
         ? mesh.getAbsolutePosition().clone() : mesh.position.clone();
-      mesh.parent = null;
-      if (typeof mesh.position.copyFrom === 'function') mesh.position.copyFrom(world);
-      else { mesh.position.x = world.x; mesh.position.y = world.y; mesh.position.z = world.z; }
+      if (typeof mesh.setParent === 'function') {
+        // Babylon's setParent preserves the complete world transform when detaching.
+        mesh.setParent(null);
+      } else {
+        mesh.parent = null;
+        if (typeof mesh.position.copyFrom === 'function') mesh.position.copyFrom(world);
+        else { mesh.position.x = world.x; mesh.position.y = world.y; mesh.position.z = world.z; }
+      }
       mesh.checkCollisions = true;
       mesh.isPickable = true;
       if (typeof mesh.setEnabled === 'function') mesh.setEnabled(true);
