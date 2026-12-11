@@ -33,6 +33,7 @@
     var originalRig = null;
     var lastCompletedInteractionPosition = null;
     var enabled = false;
+    var defenseConsequences = Object.create(null);
     var disposed = false;
     var controller = null;
     var pilot = createPilot();
@@ -1682,7 +1683,8 @@
       rig.velocityY += rig.gravity * dt;
       var beforeY = pos.y;
       var impulseX = Number(rig.ejectionVelocityX) || 0;
-      rig.physicsRoot.moveWithCollisions(new B.Vector3(input.x * rig.moveSpeed * dt + impulseX * dt, rig.velocityY * dt, 0));
+      var mobilityMultiplier = defenseConsequences['reduce-mobility'] ? 0.55 : 1;
+      rig.physicsRoot.moveWithCollisions(new B.Vector3(input.x * rig.moveSpeed * mobilityMultiplier * dt + impulseX * dt, rig.velocityY * dt, 0));
       rig.ejectionVelocityX = impulseX * Math.exp(-4 * dt);
       if (Math.abs(rig.ejectionVelocityX) < 0.05) rig.ejectionVelocityX = 0;
       if (pos.y <= beforeY && rig.velocityY < 0 && grounded(rig)) rig.velocityY = 0;
@@ -1962,7 +1964,7 @@
         ? options.campaignRuntime.update(dt) : [];
       carryRiderOnMovingSurfaces(elevatorDeltas);
       carryEnemiesOnMovingSurfaces(elevatorDeltas);
-      var input = playerDefeated ? emptyInput() : readInput();
+      var input = playerDefeated || defenseConsequences['disable-command'] ? emptyInput() : readInput();
       if (!playerDefeated && input.interact && !lastInput.interact) interact();
       lastInput = input;
       controller.applyInput(input);
@@ -1992,6 +1994,22 @@
         }
       }
       if (activeRig && typeof options.animateRig === 'function') options.animateRig(activeRig, lastInput, dt);
+    }
+    function setDefenseConsequence(effect, active) {
+      if (['disable-command', 'disable-support', 'reduce-mobility', 'critical-core'].indexOf(effect) < 0) {
+        throw new TypeError('Unsupported campaign defense consequence: ' + effect);
+      }
+      if (active) defenseConsequences[effect] = true;
+      else delete defenseConsequences[effect];
+      if (effect === 'disable-command' && active) {
+        Object.keys(keys).forEach(function (key) { keys[key] = false; });
+        lastInput = emptyInput();
+        if (controller && typeof controller.applyInput === 'function') controller.applyInput(emptyInput());
+      }
+      return true;
+    }
+    function getDefenseConsequences() {
+      return Object.keys(defenseConsequences).filter(function (effect) { return defenseConsequences[effect]; });
     }
     function setEnabled(value) {
       enabled = !!value;
@@ -2049,6 +2067,8 @@
       controller: controller,
       update: update,
       setEnabled: setEnabled,
+      setDefenseConsequence: setDefenseConsequence,
+      getDefenseConsequences: getDefenseConsequences,
       saveForNextStage: function () { return controller.saveForNextStage(); },
       damageActor: damageActor,
       damageEnemy: damageEnemy,
