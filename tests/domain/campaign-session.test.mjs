@@ -394,6 +394,7 @@ test("campaign session repairs sectors authoritatively and retains shared effect
     stage: { id: "sector-repair-stage" },
     originalMech: { mechDefinitionId: "starter", loadout: {} },
     mechState: {}, resolveMechStats() {},
+    spawnWaveEnemy() { return null; },
     waveDefense: {
       baseHealth: 50,
       targetId: "ship-core",
@@ -425,6 +426,7 @@ test("network clients cannot directly repair authoritative ship sectors", async 
       playerIds: ["host", "guest"], transport, tickInterval: 0.05 },
     originalMech: { mechDefinitionId: "starter", loadout: {} },
     mechState: {}, resolveMechStats() {},
+    spawnWaveEnemy() { return null; },
     waveDefense: {
       baseHealth: 50, targetId: "ship-core", waves: [{ count: 1, spawnInterval: 0 }],
       sectors: [{ id: "engine", targetId: "ship-core", maxHealth: 10, health: 0 }]
