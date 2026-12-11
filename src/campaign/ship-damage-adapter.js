@@ -137,6 +137,12 @@
         sector.health = incoming.health;
         sector.ratio = incoming.ratio;
         sector.stage = incoming.stage;
+        if (typeof options.onSectorConsequenceChange === 'function') {
+          sector.consequences.forEach(function (effect) {
+            options.onSectorConsequenceChange({ sectorId: incoming.id, effect: effect,
+              active: incoming.stage === 'destroyed', stage: incoming.stage, restored: true });
+          });
+        }
         if (changed) {
           var restored = getSnapshot().sectors.find(function (entry) { return entry.id === incoming.id; });
           if (typeof options.applySectorVisualStage === 'function') options.applySectorVisualStage(restored, { restored: true });
