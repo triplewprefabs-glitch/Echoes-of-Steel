@@ -1631,6 +1631,41 @@ test("calibrated enemy bounds update a prefab-provided physics collider", async 
   assert.equal(existingPhysicsRoot.isDisposed(), true);
 });
 
+test("enemy part collision bounds configure individual prefab hitboxes", async () => {
+  const ctx = await load();
+  const armMesh = new FakeMesh("enemy-left-arm");
+  armMesh.metadata = { prefabPart: "leftArm" };
+  const bounds = {
+    size: { width: 0.42, height: 0.86, depth: 0.28 },
+    offset: { x: -0.08, y: 0.12, z: 0.03 }
+  };
+  const { gameplay, actors } = setup(ctx, null, records => {
+    records.enemy1.instance.campaignParts = { leftArm: { mesh: armMesh, hp: 25, maxHp: 25 } };
+    records.enemy1.instance.campaignEnemyDefinition = {
+      stats: { maxHp: 40 },
+      partCollisionBounds: { leftArm: bounds }
+    };
+  });
+  const behavior = gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+  }, { moveToward() {} });
+  assert.deepEqual(
+    [armMesh.ellipsoid.x, armMesh.ellipsoid.y, armMesh.ellipsoid.z],
+    [0.21, 0.43, 0.14]
+  );
+  assert.deepEqual(
+    [armMesh.ellipsoidOffset.x, armMesh.ellipsoidOffset.y, armMesh.ellipsoidOffset.z],
+    [-0.08, 0.12, 0.03]
+  );
+  assert.equal(armMesh.checkCollisions, true);
+  assert.equal(armMesh.isPickable, true);
+  assert.equal(armMesh.metadata.prefabPart, "leftArm");
+  assert.equal(armMesh.metadata.campaignPartId, "leftArm");
+  assert.deepEqual(JSON.parse(JSON.stringify(armMesh.metadata.campaignPartCollisionBounds)), bounds);
+  behavior.dispose();
+  gameplay.dispose();
+});
+
 test("calibrated neutral mech bounds survive activation and size its physics collider", async () => {
   const ctx = await load();
   const bounds = {
