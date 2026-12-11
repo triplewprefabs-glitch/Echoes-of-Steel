@@ -177,6 +177,13 @@
       } else if (!remainingSpawns && !alive.length) finishWave();
       return { handled: true, applied: applied, health: health };
     }
+    function destroyCore(reason) {
+      if (disposed || state === 'defeat' || state === 'victory') return false;
+      health = 0;
+      state = 'defeat';
+      notify('onDefeat', Object.assign(snapshot(), { reason: reason || 'core-destroyed' }));
+      return true;
+    }
     function restore(value) {
       if (disposed || !value ||
           ['ready', 'active', 'intermission', 'victory', 'defeat'].indexOf(value.state) < 0 ||
@@ -251,7 +258,7 @@
     }
     return Object.freeze({
       start: start, update: update, reportEnemyDefeated: reportEnemyDefeated,
-      enemyReachedBase: enemyReachedBase, dispose: dispose,
+      enemyReachedBase: enemyReachedBase, destroyCore: destroyCore, dispose: dispose,
       getSnapshot: snapshot, restore: restore,
       getEnemyTypes: function () { return ENEMY_TYPES; },
       getScaling: getScaling,
