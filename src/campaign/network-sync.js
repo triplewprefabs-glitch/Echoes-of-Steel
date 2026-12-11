@@ -97,6 +97,8 @@
     var incomingSequences = Object.create(null);
     var remotePlayers = Object.create(null);
     var remoteEnemies = Object.create(null);
+    var pickupClaims = Object.create(null);
+    var pendingPickupClaims = Object.create(null);
     var unsubscribe = null;
     var onRemotePlayerState = options.onRemotePlayerState;
     var onEnemyState = options.onEnemyState;
@@ -171,6 +173,61 @@
         if (typeof options.onCombatIntent === 'function') {
           try { options.onCombatIntent(authorizedIntent); }
           catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+        }
+        return true;
+      }
+
+      if (message.type === 'pickup-claim' && role === 'host') {
+        var incomingClaim = message.payload;
+        if (!incomingClaim || !validId(incomingClaim.requestId) ||
+            !validId(incomingClaim.stageId) || !validId(incomingClaim.pickupId) ||
+            !validId(incomingClaim.rewardId)) return false;
+        incomingSequences[message.senderId] = message.sequence;
+        var incomingKey = JSON.stringify([incomingClaim.stageId, incomingClaim.pickupId]);
+        var priorClaim = pickupClaims[incomingKey] || null;
+        var acceptedClaim = false;
+        if (priorClaim) {
+          acceptedClaim = priorClaim.playerId === message.senderId &&
+            priorClaim.rewardId === incomingClaim.rewardId;
+        } else {
+          var proposedClaim = {
+            stageId: incomingClaim.stageId, pickupId: incomingClaim.pickupId,
+            playerId: message.senderId, rewardId: incomingClaim.rewardId
+          };
+          try {
+            acceptedClaim = typeof options.authorizePickupClaim === 'function' &&
+              options.authorizePickupClaim(proposedClaim) === true;
+          } catch (_) { acceptedClaim = false; }
+          if (acceptedClaim) {
+            priorClaim = Object.freeze(proposedClaim);
+            pickupClaims[incomingKey] = priorClaim;
+            if (typeof options.onPickupClaim === 'function') {
+              try { options.onPickupClaim(priorClaim); }
+              catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+            }
+          }
+        }
+        transport.broadcast(makeEnvelope('pickup-result', {
+          requestId: incomingClaim.requestId, accepted: acceptedClaim,
+          claim: acceptedClaim ? priorClaim : null
+        }));
+        return true;
+      }
+
+      if (message.type === 'pickup-result' && role === 'client' && message.senderId === hostPlayerId) {
+        var pickupResult = message.payload;
+        if (!pickupResult || !validId(pickupResult.requestId) ||
+            typeof pickupResult.accepted !== 'boolean') return false;
+        incomingSequences[message.senderId] = message.sequence;
+        var pendingClaim = pendingPickupClaims[pickupResult.requestId];
+        if (pendingClaim) {
+          delete pendingPickupClaims[pickupResult.requestId];
+          if (pickupResult.accepted && pickupResult.claim &&
+              typeof options.onPickupClaim === 'function') {
+            try { options.onPickupClaim(pickupResult.claim); }
+            catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+          }
+          pendingClaim.resolve(pickupResult.accepted ? pickupResult.claim : false);
         }
         return true;
       }
@@ -280,6 +337,49 @@
       return true;
     }
 
+    function claimPickup(request) {
+      if (disposed || role !== 'host' || !request || !validId(request.stageId) ||
+          !validId(request.pickupId) || !validId(request.rewardId) ||
+          request.playerId !== options.localPlayerId) return false;
+      var key = JSON.stringify([request.stageId, request.pickupId]);
+      var existing = pickupClaims[key];
+      if (existing) return existing.playerId === request.playerId && existing.rewardId === request.rewardId;
+      var proposed = {
+        stageId: request.stageId, pickupId: request.pickupId,
+        playerId: options.localPlayerId, rewardId: request.rewardId
+      };
+      var authorized = false;
+      try { authorized = typeof options.authorizePickupClaim === 'function' &&
+        options.authorizePickupClaim(proposed) === true; } catch (_) { authorized = false; }
+      if (!authorized) return false;
+      var claim = Object.freeze(proposed);
+      pickupClaims[key] = claim;
+      if (typeof options.onPickupClaim === 'function') options.onPickupClaim(claim);
+      transport.broadcast(makeEnvelope('pickup-result', {
+        requestId: 'host:' + sequence, accepted: true, claim: claim
+      }));
+      return true;
+    }
+
+    function sendPickupClaim(request) {
+      if (disposed || role !== 'client' || !request || !validId(request.stageId) ||
+          !validId(request.pickupId) || !validId(request.rewardId)) return Promise.resolve(false);
+      var requestId = options.localPlayerId + ':' + (sequence + 1);
+      var envelope = makeEnvelope('pickup-claim', {
+        requestId: requestId, stageId: request.stageId,
+        pickupId: request.pickupId, rewardId: request.rewardId
+      });
+      return new Promise(function (resolve) {
+        pendingPickupClaims[requestId] = { resolve: resolve };
+        try { transport.send(envelope); }
+        catch (error) {
+          delete pendingPickupClaims[requestId];
+          if (typeof options.onTransportError === 'function') options.onTransportError(error);
+          resolve(false);
+        }
+      });
+    }
+
     function getSnapshot() {
       return Object.freeze({
         role: role,
@@ -300,12 +400,18 @@
       if (typeof unsubscribe === 'function') unsubscribe();
       Object.keys(remotePlayers).forEach(function (id) { delete remotePlayers[id]; });
       Object.keys(remoteEnemies).forEach(function (id) { delete remoteEnemies[id]; });
+      Object.keys(pendingPickupClaims).forEach(function (id) {
+        pendingPickupClaims[id].resolve(false);
+        delete pendingPickupClaims[id];
+      });
     }
 
     return Object.freeze({
       update: update,
       handleMessage: handleMessage,
       sendCombatIntent: sendCombatIntent,
+      claimPickup: claimPickup,
+      sendPickupClaim: sendPickupClaim,
       getSnapshot: getSnapshot,
       dispose: dispose
     });
