@@ -1174,6 +1174,16 @@
         var partBounds = definition.partCollisionBounds && definition.partCollisionBounds[partId];
         var partHitboxProxy = mesh.metadata && mesh.metadata.campaignPartHitboxProxy;
         if (partBounds) {
+          var previousHitboxBounds = partHitboxProxy && partHitboxProxy.metadata && partHitboxProxy.metadata.campaignPartCollisionBounds;
+          var hitboxDimensionsChanged = previousHitboxBounds && (
+            previousHitboxBounds.size.width !== partBounds.size.width ||
+            previousHitboxBounds.size.height !== partBounds.size.height ||
+            previousHitboxBounds.size.depth !== partBounds.size.depth
+          );
+          if (hitboxDimensionsChanged && typeof partHitboxProxy.dispose === 'function') {
+            partHitboxProxy.dispose();
+            partHitboxProxy = null;
+          }
           var partHalfWidth = partBounds.size.width * 0.5;
           var partHalfHeight = partBounds.size.height * 0.5;
           var partHalfDepth = partBounds.size.depth * 0.5;
