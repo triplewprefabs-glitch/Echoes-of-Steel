@@ -423,7 +423,7 @@ test("campaign playable-stage validation requires exactly one campaign pickup", 
 test("campaign scene schema rejects player entry spawn embedded in solid geometry", async () => {
   const schema = await loadSchema();
   const blockedPlayerSpawn = validStage({ spawn: { x: 60, y: 0, z: 0 } });
-  assert.throws(() => schema.validateStage(blockedPlayerSpawn), /stage\\.spawn is inside collidable stage geometry/);
+  assert.throws(() => schema.validateStage(blockedPlayerSpawn), /stage.spawn is inside collidable stage geometry/);
 });
 
 test("campaign scene schema allows a player entry spawn exactly on a platform surface", async () => {
