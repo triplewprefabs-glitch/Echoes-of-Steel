@@ -124,7 +124,8 @@
       return Object.freeze({
         state: state, wave: Math.max(0, waveIndex + 1), totalWaves: waves.length,
         baseHealth: health, maxBaseHealth: baseHealth, alive: alive.length,
-        remainingSpawns: remainingSpawns, defeated: totalDefeated
+        remainingSpawns: remainingSpawns, defeated: totalDefeated,
+        intermissionRemaining: Math.max(0, intermissionTimer)
       });
     }
     function finishWave() {
@@ -176,6 +177,34 @@
       } else if (!remainingSpawns && !alive.length) finishWave();
       return { handled: true, applied: applied, health: health };
     }
+    function restore(value) {
+      if (disposed || !value ||
+          ['ready', 'active', 'intermission', 'victory', 'defeat'].indexOf(value.state) < 0 ||
+          !Number.isInteger(value.wave) || value.wave < 0 || value.wave > waves.length ||
+          value.totalWaves !== waves.length ||
+          !Number.isInteger(value.alive) || value.alive < 0 || value.alive > 10000 ||
+          !Number.isInteger(value.remainingSpawns) || value.remainingSpawns < 0 || value.remainingSpawns > 10000 ||
+          !Number.isInteger(value.defeated) || value.defeated < 0 || value.defeated > 1000000 ||
+          !Number.isFinite(value.baseHealth) || value.baseHealth < 0 || value.baseHealth > baseHealth ||
+          !Number.isFinite(value.maxBaseHealth) || Math.abs(value.maxBaseHealth - baseHealth) > 0.0001 ||
+          !Number.isFinite(value.intermissionRemaining) || value.intermissionRemaining < 0 ||
+          (value.state === 'ready' && value.wave !== 0) ||
+          (value.state === 'victory' && value.wave !== waves.length) ||
+          (value.state === 'active' && value.wave < 1) ||
+          (value.state === 'intermission' && (value.wave < 1 || value.wave >= waves.length))) return false;
+      health = value.baseHealth;
+      waveIndex = value.wave - 1;
+      remainingSpawns = value.remainingSpawns;
+      totalDefeated = value.defeated;
+      intermissionTimer = value.intermissionRemaining;
+      spawnTimer = 0;
+      state = value.state;
+      alive = [];
+      spawnQueue = [];
+      for (var i = 0; i < value.alive; i += 1) alive.push('__remote_wave_enemy_' + i);
+      for (var j = 0; j < value.remainingSpawns; j += 1) spawnQueue.push({ type: '__remote_pending__', unitIndex: j + 1 });
+      return true;
+    }
     function update(deltaTime) {
       if (disposed || !Number.isFinite(deltaTime) || deltaTime <= 0) return snapshot();
       var dt = Math.min(1, deltaTime);
@@ -223,7 +252,7 @@
     return Object.freeze({
       start: start, update: update, reportEnemyDefeated: reportEnemyDefeated,
       enemyReachedBase: enemyReachedBase, dispose: dispose,
-      getSnapshot: snapshot,
+      getSnapshot: snapshot, restore: restore,
       getEnemyTypes: function () { return ENEMY_TYPES; },
       getScaling: getScaling,
       setScaling: function (value) {
