@@ -159,7 +159,7 @@
         sectors: sectorSnapshots.map(function (sector) { return {
           id: sector.id, health: sector.health, maxHealth: sector.maxHealth,
           ratio: sector.ratio, stage: sector.stage,
-          effects: Array.isArray(sector.effects) ? sector.effects.filter(function (effect) {
+          consequences: Array.isArray(sector.consequences) ? sector.consequences.slice() : [],\n          effects: Array.isArray(sector.effects) ? sector.effects.filter(function (effect) {
             return ['impact-marks', 'darkened-hull', 'smoke', 'fire', 'wreckage'].includes(effect);
           }) : []
         }; }),
