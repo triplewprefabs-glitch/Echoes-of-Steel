@@ -168,6 +168,9 @@
   function pointInsideSolidGeometry(point, geometry) {
     return geometry.some(function (item) {
       if (item.collidable !== true || item.kind === 'decoration') return false;
+      // Rotation convention is not defined by the campaign schema yet; avoid
+      // treating an unrotated AABB as an authoritative rotated collision volume.
+      if (item.rotation && (item.rotation.x !== 0 || item.rotation.y !== 0 || item.rotation.z !== 0)) return false;
       var halfWidth = item.size.width / 2;
       var halfHeight = item.size.height / 2;
       var halfDepth = item.size.depth / 2;
