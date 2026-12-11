@@ -92,7 +92,11 @@
 
     var tickInterval = Number.isFinite(options.tickInterval) && options.tickInterval > 0 ? options.tickInterval : 1 / 20;
     var interpolationRate = Number.isFinite(options.interpolationRate) && options.interpolationRate > 0 ? options.interpolationRate : 12;
+    var playerTimeout = Number.isFinite(options.playerTimeout) && options.playerTimeout > tickInterval
+      ? options.playerTimeout : 8;
     var elapsed = 0;
+    var sessionTime = 0;
+    var lastSeenAt = Object.create(null);
     var sequence = 0;
     var disposed = false;
     var incomingSequences = Object.create(null);
@@ -134,6 +138,7 @@
         current: current ? current.current : player,
         target: player
       };
+      if (role === 'host') lastSeenAt[expectedId] = sessionTime;
       return true;
     }
 
@@ -299,6 +304,24 @@
     function update(dt) {
       if (disposed || !Number.isFinite(dt) || dt < 0) return false;
       elapsed += dt;
+      sessionTime += dt;
+      if (role === 'host') {
+        Object.keys(lastSeenAt).forEach(function (id) {
+          if (departedPlayers[id] || sessionTime - lastSeenAt[id] < playerTimeout) return;
+          delete remotePlayers[id];
+          delete lastSeenAt[id];
+          delete incomingSequences[id];
+          departedPlayers[id] = true;
+          if (typeof onRemotePlayerDespawn === 'function') {
+            try { onRemotePlayerDespawn(id); }
+            catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+          }
+          if (typeof options.onPlayerTimeout === 'function') {
+            try { options.onPlayerTimeout(id); }
+            catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+          }
+        });
+      }
       Object.keys(remotePlayers).forEach(function (id) {
         var entry = remotePlayers[id];
         entry.current = Object.assign({}, entry.target, {
@@ -383,7 +406,12 @@
           !remotePlayers[playerId]) return false;
       delete remotePlayers[playerId];
       delete incomingSequences[playerId];
+      delete lastSeenAt[playerId];
       departedPlayers[playerId] = true;
+      if (typeof onRemotePlayerDespawn === 'function') {
+        try { onRemotePlayerDespawn(playerId); }
+        catch (error) { if (typeof options.onTransportError === 'function') options.onTransportError(error); }
+      }
       return true;
     }
 
