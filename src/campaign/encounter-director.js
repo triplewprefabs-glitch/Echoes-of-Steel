@@ -133,6 +133,26 @@
       if (!spawnQueue.length && !alive.length) finishWave();
       return true;
     }
+    function restore(snapshot) {
+      if (disposed || !snapshot || !['ready', 'active', 'intermission', 'victory'].includes(snapshot.state) ||
+          !Number.isInteger(snapshot.wave) || snapshot.wave < 0 || snapshot.wave > waves.length ||
+          snapshot.totalWaves !== waves.length || !Number.isInteger(snapshot.alive) || snapshot.alive < 0 ||
+          !Number.isInteger(snapshot.remainingSpawns) || snapshot.remainingSpawns < 0 ||
+          !Number.isInteger(snapshot.spawned) || snapshot.spawned < 0 ||
+          !Number.isInteger(snapshot.defeated) || snapshot.defeated < 0 || snapshot.defeated > snapshot.spawned ||
+          !Number.isFinite(snapshot.enemyCountMultiplier) || snapshot.enemyCountMultiplier < 1 ||
+          !Number.isInteger(snapshot.reinforcementWaves) || snapshot.reinforcementWaves < 0 || snapshot.reinforcementWaves > 7) return false;
+      state = snapshot.state;
+      waveIndex = snapshot.wave - 1;
+      totalSpawned = snapshot.spawned;
+      totalDefeated = snapshot.defeated;
+      enemyMultiplier = snapshot.enemyCountMultiplier;
+      reinforcementWaves = snapshot.reinforcementWaves;
+      alive = new Array(snapshot.alive).fill(null);
+      spawnQueue = new Array(snapshot.remainingSpawns).fill(null);
+      return true;
+    }
+
     function dispose() {
       if (disposed) return;
       disposed = true;
@@ -146,6 +166,7 @@
       start: start,
       update: update,
       reportEnemyDefeated: reportEnemyDefeated,
+      restore: restore,
       getSnapshot: getSnapshot,
       setScaling: function (value) {
         if (disposed || state !== 'ready') return false;
