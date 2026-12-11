@@ -95,6 +95,45 @@ test("host objective snapshots replicate authoritative progress and reject malfo
   client.dispose();
 });
 
+test("host encounter snapshots replicate and malformed encounter state is rejected", async () => {
+  const Network = await load();
+  let clientHandler;
+  let received;
+  let outgoing;
+  const encounter = {
+    state: "active", wave: 2, totalWaves: 5, alive: 3, remainingSpawns: 1,
+    spawned: 8, defeated: 4, enemyCountMultiplier: 1.64, reinforcementWaves: 2
+  };
+  const host = Network.create({
+    role: "host", sessionId: "encounter-sync", localPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: {
+      subscribe() { return () => {}; }, send() {},
+      broadcast(message) { outgoing = message; if (clientHandler) clientHandler(message); }
+    },
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [], encounter })
+  });
+  const client = Network.create({
+    role: "client", sessionId: "encounter-sync", localPlayerId: "guest",
+    hostPlayerId: "host", playerIds: ["host", "guest"],
+    transport: { subscribe(handler) { clientHandler = handler; return () => {}; }, send() {} },
+    getLocalSnapshot: () => ({ player: player("guest", 1), enemies: [] }),
+    onEncounterState: state => { received = state; }
+  });
+  host.update(0.05);
+  assert.equal(received.state, "active");
+  assert.equal(received.wave, 2);
+  assert.equal(received.alive, 3);
+  const invalid = {
+    ...outgoing, sequence: outgoing.sequence + 1,
+    payload: { ...outgoing.payload, encounter: { ...encounter, alive: -1 } }
+  };
+  assert.equal(clientHandler(invalid), false);
+  assert.equal(received.alive, 3);
+  host.dispose();
+  client.dispose();
+});
+
 test("host relays player states and enemy snapshots to clients with interpolation", async () => {
   const Network = await load();
   const bus = createBus();
