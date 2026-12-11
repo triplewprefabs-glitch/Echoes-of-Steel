@@ -608,7 +608,7 @@ test("defense network snapshots preserve sector integrity and reject inconsisten
     },
     shipDamage: {
       id: "intact", ratio: 1, health: 100, maxHealth: 100, effects: [],
-      sectors: [{ id: "bridge", health: 20, maxHealth: 80, ratio: 0.25, stage: "critical",
+      sectors: [{ id: "bridge", health: 30, maxHealth: 80, ratio: 0.375, stage: "critical",
         effects: ["impact-marks", "darkened-hull", "smoke"] }]
     },
     outcome: null
@@ -627,7 +627,7 @@ test("defense network snapshots preserve sector integrity and reject inconsisten
   });
   host.update(0.05);
   assert.equal(received.shipDamage.sectors[0].id, "bridge");
-  assert.equal(received.shipDamage.sectors[0].health, 20);
+  assert.equal(received.shipDamage.sectors[0].health, 30);
   const bad = {
     type: "world-state", sessionId: "sector-sync", senderId: "host", sequence: 2,
     payload: { player: player("host", 0), enemies: [], defense: {
