@@ -1697,6 +1697,62 @@ test("enemy part collision bounds configure individual prefab hitboxes", async (
   gameplay.dispose();
 });
 
+test("player projectile raycast damages and disables the calibrated enemy part hitbox", async () => {
+  const ctx = await load();
+  const armMesh = new FakeMesh("enemy-raycast-arm");
+  armMesh.position.set(2.4, 1.45, 0);
+  const partEvents = [];
+  const bounds = {
+    size: { width: 0.42, height: 0.86, depth: 0.28 },
+    offset: { x: 0, y: 0, z: 0 }
+  };
+  const { gameplay, actors, scene } = setup(ctx, null, records => {
+    records.enemy1.instance.campaignParts = {
+      rightArm: { mesh: armMesh, hp: 12, maxHp: 12 }
+    };
+    records.enemy1.instance.campaignEnemyDefinition = {
+      stats: { maxHp: 40 },
+      partCollisionBounds: { rightArm: bounds }
+    };
+    records.enemy1.instance.campaignDamageCallbacks = {
+      onPartDamage(event) { partEvents.push({ stage: "damage", health: event.health }); },
+      onPartDestroyed(event) { partEvents.push({ stage: "destroyed", partId: event.partId }); }
+    };
+  });
+  gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+  }, { moveToward() {} });
+  const proxy = armMesh.metadata.campaignPartHitboxProxy;
+  assert.ok(proxy);
+  gameplay.activeRig.projectileProfiles.right = {
+    speed: 12, damage: 12, cooldown: 0.1, muzzleOffset: { x: 0.52, y: 0.45 }
+  };
+  let raycastChecks = 0;
+  scene.pickWithRay = (ray, predicate) => {
+    raycastChecks += 1;
+    if (predicate && predicate(proxy)) {
+      return { hit: true, distance: Math.min(ray.length, 0.1), pickedMesh: proxy,
+        pickedPoint: { x: 2.4, y: 1.45, z: 0 } };
+    }
+    return { hit: false };
+  };
+  gameplay.setEnabled(true);
+  ctx.dispatch("keydown", { code: "KeyJ", preventDefault() {} });
+  gameplay.update(0.2);
+  assert.ok(raycastChecks > 0, "the projectile update must query the scene raycast");
+  assert.equal(actors.enemy1.instance.campaignParts.rightArm.hp, 0);
+  assert.equal(actors.enemy1.instance.campaignParts.rightArm.destroyed, true);
+  assert.deepEqual(partEvents, [
+    { stage: "damage", health: 0 },
+    { stage: "destroyed", partId: "rightArm" }
+  ]);
+  assert.equal(proxy.checkCollisions, false);
+  assert.equal(proxy.isPickable, false);
+  assert.equal(proxy.isEnabled(), false);
+  assert.equal(gameplay.getProjectiles().length, 0, "the impacting projectile is consumed");
+  gameplay.dispose();
+});
+
 test("re-registering enemy parts rebuilds a hitbox when calibrated dimensions change", async () => {
   const ctx = await load();
   const firstBounds = {
