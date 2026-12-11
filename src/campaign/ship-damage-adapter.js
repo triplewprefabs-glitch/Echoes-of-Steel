@@ -110,6 +110,37 @@
       return result;
     }
 
+    function repairSector(id, amount) {
+      if (disposed || !Object.prototype.hasOwnProperty.call(sectors, id)) return null;
+      amount = Number(amount);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        throw new TypeError('sector repair must be a positive finite number');
+      }
+      var sector = sectors[id];
+      var previousStage = sector.stage;
+      var previousHealth = sector.health;
+      sector.health = Math.min(sector.maxHealth, sector.health + amount);
+      var applied = sector.health - previousHealth;
+      sector.ratio = sector.health / sector.maxHealth;
+      sector.stage = resolveStage(sector.ratio).id;
+      var result = getSnapshot().sectors.find(function (entry) { return entry.id === id; });
+      if (sector.stage !== previousStage) {
+        if (typeof options.applySectorVisualStage === 'function') options.applySectorVisualStage(result, { repaired: true });
+        if (typeof options.onSectorStageChange === 'function') options.onSectorStageChange(result, { repaired: true });
+        if (typeof options.onSectorConsequenceChange === 'function') {
+          sector.consequences.forEach(function (effect) {
+            options.onSectorConsequenceChange({ sectorId: id, effect: effect,
+              active: sector.stage === 'destroyed', stage: sector.stage, repaired: true });
+          });
+        }
+      }
+      if (applied > 0 && typeof options.onSectorRepaired === 'function') {
+        options.onSectorRepaired({ id: id, applied: applied, health: result.health,
+          maxHealth: result.maxHealth, ratio: result.ratio, stage: result.stage });
+      }
+      return result;
+    }
+
     function restore(snapshot) {
       if (disposed || !snapshot ||
           !Number.isFinite(snapshot.health) || snapshot.health < 0 ||
@@ -153,7 +184,7 @@
     }
 
     function dispose() { disposed = true; }
-    return Object.freeze({ update: update, restore: restore, damageSector: damageSector, getSnapshot: getSnapshot, dispose: dispose });
+    return Object.freeze({ update: update, restore: restore, damageSector: damageSector, repairSector: repairSector, getSnapshot: getSnapshot, dispose: dispose });
   }
 
   function createVisuals(options) {
