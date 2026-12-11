@@ -76,6 +76,34 @@ test("stage exporter rejects missing, out-of-image or non-finite entry/exit coor
   assert.throws(() => exporter.createStage({...baseOptions(), spawnPixel: { x: NaN, y: 10 }}), /must be finite/);
 });
 
+test("stage exporter rejects geometry rectangles outside the reference image", async () => {
+  const exporter = await loadExporter();
+  const invalidSelections = [
+    { x: -1, y: 10, width: 10, height: 10 },
+    { x: 10, y: -1, width: 10, height: 10 },
+    { x: 995, y: 10, width: 10, height: 10 },
+    { x: 10, y: 495, width: 10, height: 10 }
+  ];
+  for (const selection of invalidSelections) {
+    const options = baseOptions();
+    options.selections = [{ ...options.selections[0], ...selection }];
+    assert.throws(() => exporter.createStage(options), /must stay inside the reference image/);
+  }
+});
+
+test("stage exporter rejects malformed geometry pixel rectangles before calibration", async () => {
+  const exporter = await loadExporter();
+  for (const selection of [
+    { x: NaN, y: 0, width: 10, height: 10 },
+    { x: 0, y: 0, width: Infinity, height: 10 },
+    { x: 0, y: 0, width: 0, height: 10 }
+  ]) {
+    const options = baseOptions();
+    options.selections = [{ ...options.selections[0], ...selection }];
+    assert.throws(() => exporter.createStage(options), /finite|dimensions must be positive/);
+  }
+});
+
 test("stage exporter rejects invalid stage bounds and invalid geometry via scene schema", async () => {
   const exporter = await loadExporter();
   assert.throws(() => exporter.createStage({...baseOptions(), boundsDepth: 0}), /Stage depth/);
