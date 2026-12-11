@@ -34,6 +34,16 @@
     }
   }
 
+  function validateWorldPoint(point, worldWidth, worldHeight, label) {
+    if (!point || typeof point !== 'object') throw new TypeError(label + ' position is required');
+    if (!Number.isFinite(point.x) || !Number.isFinite(point.y) || !Number.isFinite(point.z)) {
+      throw new TypeError(label + ' world coordinates must be finite');
+    }
+    if (point.x < 0 || point.x > worldWidth || point.y < 0 || point.y > worldHeight) {
+      throw new RangeError(label + ' position must stay inside the calibrated world bounds');
+    }
+  }
+
   function convertActors(actors, calibration, options) {
     if (!Array.isArray(actors)) throw new TypeError('Stage actors must be an array');
     return actors.map(function (actor, index) {
@@ -49,6 +59,8 @@
       });
       delete converted.pixel;
       delete converted.z;
+      validateWorldPoint(converted.position, options.worldWidth, options.worldHeight,
+        'Actor ' + (index + 1));
       return converted;
     });
   }
