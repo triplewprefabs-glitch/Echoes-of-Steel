@@ -14,6 +14,7 @@ Este documento transforma as 12 referências externas em requisitos de construç
 8. **Caminho jogável:** definir spawn, saída, checkpoints, limites do mundo e rotas acessíveis antes de distribuir decoração, inimigos ou recompensas.
 9. **Campanha independente:** estes mapas são fases oficiais; o Editor de Mapas continua exclusivo para mapas multiplayer. O Modo Treino não deve ser modificado por estas definições.
 10. **Créditos:** as referências são mapas de Metal Warriors para SNES publicados no VGMaps, com Spanettone indicado como criador. Consultar a página de origem e seus termos antes de distribuir cópias locais das imagens.
+11. **Peça da campanha:** cada fase jogável deve conter exatamente um ator `pickup`, com `rewardId` válido. O pacote de calibração só pode ser importado como fase jogável quando houver uma única peça; não duplicar a recompensa em coop. A validação de fase jogável rejeita zero ou mais de uma peça.
 
 ## Fases e requisitos de blocagem
 
