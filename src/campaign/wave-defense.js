@@ -174,7 +174,7 @@
       if (health <= 0 && state !== 'defeat') {
         state = 'defeat';
         notify('onDefeat', snapshot());
-      } else if (!remainingSpawns && !alive.length) finishWave();
+      } else if (state !== 'defeat' && !remainingSpawns && !alive.length) finishWave();
       return { handled: true, applied: applied, health: health };
     }
     function destroyCore(reason) {
