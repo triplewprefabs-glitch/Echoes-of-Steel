@@ -20,7 +20,7 @@
       effects: STAGES[0].effects
     });
     var disposed = false;
-    var sectors = Object.create(null);
+    var sectors = Object.create(null);\n    var sectorConsequences = ["disable-command","disable-support","reduce-mobility","critical-core"];
     (Array.isArray(options.sectors) ? options.sectors : []).forEach(function (sector) {
       if (!sector || typeof sector.id !== 'string' || !sector.id || sectors[sector.id]) {
         throw new TypeError('ship damage sectors require unique non-empty ids');
@@ -73,7 +73,7 @@
           var sector = sectors[id];
           var stage = resolveStage(sector.ratio);
           return { id: id, health: sector.health, maxHealth: sector.maxHealth,
-            ratio: sector.ratio, stage: sector.stage, effects: stage.effects.slice() };
+            ratio: sector.ratio, stage: sector.stage, effects: stage.effects.slice(), consequences: sector.consequences.slice() };
         })
       });
     }
@@ -91,6 +91,12 @@
       if (sector.stage !== previousStage) {
         if (typeof options.applySectorVisualStage === 'function') options.applySectorVisualStage(result);
         if (typeof options.onSectorStageChange === 'function') options.onSectorStageChange(result);
+      }
+      if (sector.stage !== previousStage && typeof options.onSectorConsequenceChange === 'function') {
+        sector.consequences.forEach(function (effect) {
+          options.onSectorConsequenceChange({ sectorId: id, effect: effect,
+            active: sector.stage === 'destroyed', stage: sector.stage });
+        });
       }
       if (typeof options.onSectorDamaged === 'function') options.onSectorDamaged({
         id: id, applied: Math.min(amount, result.health + amount), health: result.health,
