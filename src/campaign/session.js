@@ -170,7 +170,8 @@
     function claimCampaignPickup(event) {
       if (!event || typeof event.rewardId !== 'string' || !event.rewardId.trim() ||
           typeof event.actorId !== 'string' || !event.actorId.trim()) return false;
-      var defaultPlayerId = cooperative ? cooperative.getSnapshot().playerIds[0] : 'local-player';
+      var defaultPlayerId = networkSync ? options.network.localPlayerId :
+        (cooperative ? cooperative.getSnapshot().playerIds[0] : 'local-player');
       var playerId = typeof event.playerId === 'string' && event.playerId.trim() ?
         event.playerId.trim() : defaultPlayerId;
       var request = Object.freeze({
