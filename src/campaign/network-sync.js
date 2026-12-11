@@ -133,7 +133,11 @@
           Math.abs(sector.health / sector.maxHealth - sector.ratio) > 0.0001 ||
           !['intact', 'damaged', 'critical', 'severe', 'destroyed'].includes(sector.stage) ||
           sector.stage !== (sector.ratio <= 0 ? 'destroyed' : sector.ratio <= 0.25 ? 'severe' :
-            sector.ratio <= 0.5 ? 'critical' : sector.ratio <= 0.75 ? 'damaged' : 'intact')) return null;
+            sector.ratio <= 0.5 ? 'critical' : sector.ratio <= 0.75 ? 'damaged' : 'intact') ||
+          (sector.consequences != null && (!Array.isArray(sector.consequences) || sector.consequences.length > 4 ||
+            sector.consequences.some(function (effect) {
+              return ['disable-command', 'disable-support', 'reduce-mobility', 'critical-core'].indexOf(effect) < 0;
+            }) || new Set(sector.consequences).size !== sector.consequences.length))) return null;
       sectorIds.add(sector.id);
     }
     if (value.waveDefense.wave > value.waveDefense.totalWaves ||
@@ -159,7 +163,8 @@
         sectors: sectorSnapshots.map(function (sector) { return {
           id: sector.id, health: sector.health, maxHealth: sector.maxHealth,
           ratio: sector.ratio, stage: sector.stage,
-          consequences: Array.isArray(sector.consequences) ? sector.consequences.slice() : [],\n          effects: Array.isArray(sector.effects) ? sector.effects.filter(function (effect) {
+          consequences: Array.isArray(sector.consequences) ? sector.consequences.slice() : [],
+          effects: Array.isArray(sector.effects) ? sector.effects.filter(function (effect) {
             return ['impact-marks', 'darkened-hull', 'smoke', 'fire', 'wreckage'].includes(effect);
           }) : []
         }; }),
