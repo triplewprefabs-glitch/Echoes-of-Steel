@@ -320,3 +320,37 @@ test("client pickup claim remains pending until host result and resolves false o
   client.dispose();
   assert.equal(await pending, false);
 });
+
+
+test("host pickup broadcasts are applied by clients even when they did not request the pickup", async () => {
+  const Network = await load();
+  const bus = createBus();
+  const replicated = [];
+  const host = Network.create({
+    role: "host",
+    sessionId: "host-pickup",
+    localPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: bus.endpoint(),
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [] }),
+    authorizePickupClaim: () => true
+  });
+  const client = Network.create({
+    role: "client",
+    sessionId: "host-pickup",
+    localPlayerId: "guest",
+    hostPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: bus.endpoint(),
+    getLocalSnapshot: () => ({ player: player("guest", 1), enemies: [] }),
+    onPickupClaim: claim => replicated.push(claim)
+  });
+  assert.equal(host.claimPickup({
+    stageId: "stage-1", pickupId: "single-piece", playerId: "host", rewardId: "part-alpha"
+  }), true);
+  assert.equal(replicated.length, 1);
+  assert.equal(replicated[0].playerId, "host");
+  assert.equal(replicated[0].pickupId, "single-piece");
+  host.dispose();
+  client.dispose();
+});
