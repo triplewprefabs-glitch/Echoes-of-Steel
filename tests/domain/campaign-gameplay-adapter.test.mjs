@@ -626,11 +626,22 @@ test("destroyed enemy parts detach, fall, and are removed after their lifetime",
     arm.parent=enemy.root;
     arm.position.set(.25,1,0);
     enemy.campaignParts={rightArm:{hp:1,maxHp:1,mesh:arm}};
+    enemy.campaignEnemyDefinition={partCollisionBounds:{rightArm:{
+      size:{width:0.5,height:0.9,depth:0.3},offset:{x:0.1,y:0.2,z:0}
+    }}};
     enemy.campaignDamageCallbacks={onPartDetached:part=>detachedEvents.push(part)};
   });
+  gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:8,attackRange:3,attackCooldown:0.5,damage:5,chaseSpeed:2
+  },{moveToward(){}});
   const arm=actors.enemy1.instance.campaignParts.rightArm.mesh;
+  const hitbox=arm.metadata.campaignPartHitboxProxy;
+  assert.ok(hitbox);
   const result=gameplay.damageEnemyPart("enemy1","rightArm",1,"player-shot");
   assert.equal(result.destroyed,true);
+  assert.equal(hitbox.checkCollisions,false,"destroyed part hitboxes stop blocking projectiles");
+  assert.equal(hitbox.isPickable,false,"destroyed part hitboxes stop receiving ray hits");
+  assert.equal(hitbox.isEnabled(),false);
   assert.equal(arm.parent,null);
   assert.deepEqual([arm.position.x,arm.position.y,arm.position.z],[2.25,2,0],
     "detaching a child part must preserve its world-space position");
