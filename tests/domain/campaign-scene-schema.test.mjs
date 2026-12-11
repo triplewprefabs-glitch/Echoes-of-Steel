@@ -460,3 +460,12 @@ test("campaign scene schema ignores non-collidable and decorative geometry for s
   });
   assert.equal(schema.validateStage(stage), true);
 });
+
+
+test("campaign scene schema defers spawn checks for rotated geometry until its rotation convention is defined", async () => {
+  const schema = await loadSchema();
+  const stage = validStage();
+  stage.geometry[0].rotation = { x: 0, y: 0, z: Math.PI / 4 };
+  stage.actors[0].position = { x: 60, y: 0, z: 0 };
+  assert.equal(schema.validateStage(stage), true);
+});
