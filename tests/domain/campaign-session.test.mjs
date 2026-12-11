@@ -383,3 +383,54 @@ test("campaign session forwards base damage into progressive allied ship visual 
   assert.equal(session.getShipDamageSnapshot().id,"destroyed");
   session.dispose();
 });
+
+
+test("campaign session repairs sectors authoritatively and retains shared effects until every sector is repaired", async () => {
+  const ctx = await load();
+  setup(ctx);
+  const availability = [];
+  const session = ctx.MWCampaignSession.create({
+    BABYLON: {}, scene: {},
+    stage: { id: "sector-repair-stage" },
+    originalMech: { mechDefinitionId: "starter", loadout: {} },
+    mechState: {}, resolveMechStats() {},
+    waveDefense: {
+      baseHealth: 50,
+      targetId: "ship-core",
+      waves: [{ count: 1, spawnInterval: 0 }],
+      sectors: [
+        { id: "left-engine", targetId: "ship-core", maxHealth: 10, health: 0, consequences: ["reduce-mobility"] },
+        { id: "right-engine", targetId: "ship-core", maxHealth: 10, health: 0, consequences: ["reduce-mobility"] }
+      ]
+    },
+    onDefenseSupportAvailability: event => availability.push(event.available)
+  });
+  assert.deepEqual(session.getDefenseConsequences(), ["reduce-mobility"]);
+  assert.equal(session.repairShipSector("left-engine", 10).stage, "intact");
+  assert.deepEqual(session.getDefenseConsequences(), ["reduce-mobility"]);
+  assert.equal(session.repairShipSector("right-engine", 10).stage, "intact");
+  assert.deepEqual(session.getDefenseConsequences(), []);
+  assert.equal(session.repairShipSector("unknown", 10), null);
+  session.dispose();
+});
+
+test("network clients cannot directly repair authoritative ship sectors", async () => {
+  const ctx = await load();
+  setup(ctx);
+  const transport = { subscribe() { return () => {}; }, send() {}, broadcast() {} };
+  const session = ctx.MWCampaignSession.create({
+    BABYLON: {}, scene: {}, stage: { id: "client-sector-repair" },
+    cooperativePlayerIds: ["host", "guest"],
+    network: { role: "client", sessionId: "repair-session", localPlayerId: "guest", hostPlayerId: "host",
+      playerIds: ["host", "guest"], transport, tickInterval: 0.05 },
+    originalMech: { mechDefinitionId: "starter", loadout: {} },
+    mechState: {}, resolveMechStats() {},
+    waveDefense: {
+      baseHealth: 50, targetId: "ship-core", waves: [{ count: 1, spawnInterval: 0 }],
+      sectors: [{ id: "engine", targetId: "ship-core", maxHealth: 10, health: 0 }]
+    }
+  });
+  assert.equal(session.repairShipSector("engine", 10), null);
+  assert.equal(session.getShipDamageSnapshot().sectors[0].health, 0);
+  session.dispose();
+});
