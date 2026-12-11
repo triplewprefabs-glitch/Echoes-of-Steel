@@ -583,7 +583,7 @@
             }
           })
         });
-        if (defenseConfig.autoStart === true) waveDefense.start();
+        if (defenseConfig.autoStart === true && (!options.network || options.network.role !== 'client')) waveDefense.start();
       }
     } catch (error) {
       try { if (waveDefense) waveDefense.dispose(); } catch (_) {}
