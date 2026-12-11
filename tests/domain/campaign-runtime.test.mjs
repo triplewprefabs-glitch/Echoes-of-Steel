@@ -62,7 +62,7 @@ test("campaign runtime loads isolated stage and routes solid projectile hits to 
 test("loaded campaign stage exposes shared physics registration for external fragments", async () => {
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
-  const runtime = Runtime.create({ BABYLON, scene: {} });
+  const runtime = Runtime.create({ BABYLON, scene: {}, actorFactory: descriptor => ({ descriptor, dispose() {} }) });
   const loaded = runtime.load(makeStage());
   assert.equal(typeof loaded.registerExternalFragment, "function");
   const fragment = BABYLON.MeshBuilder.CreateBox("ship-fragment", {
@@ -173,8 +173,8 @@ test("campaign runtime disposes previous stage geometry and actors before loadin
 test("campaign runtime rejects uncalibrated placeholder stages without unloading the active stage", async () => {
   const Runtime = await loadRuntime();
   const BABYLON = fakeBabylon();
-  const runtime = Runtime.create({ BABYLON, scene: {} });
-  runtime.load(makeStage(), { actorFactory: descriptor => ({ descriptor, dispose() {} }) });
+  const runtime = Runtime.create({ BABYLON, scene: {}, actorFactory: descriptor => ({ descriptor, dispose() {} }) });
+  runtime.load(makeStage());
   const activeMeshes = BABYLON.created.slice();
   assert.throws(() => runtime.load({ ...makeStage(), id: "placeholder", geometry: [] }), /calibrated 3D geometry/);
   assert.equal(runtime.stageId, "campaign-01");
