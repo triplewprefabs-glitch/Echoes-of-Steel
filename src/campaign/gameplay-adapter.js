@@ -24,6 +24,7 @@
     var projectiles = [];
     var detachedParts = [];
     var bloodEffects = [];
+    var remotePlayerVisuals = Object.create(null);
     var pendingPickupClaims = Object.create(null);
     var enemyBehaviors = [];
     var enemyBehaviorByActorId = Object.create(null);
@@ -89,6 +90,89 @@
         }
       });
     }
+    function disposeRemotePlayerVisual(entry) {
+      if (!entry) return;
+      if (entry.visual && typeof entry.visual.dispose === 'function') entry.visual.dispose();
+      else if (entry.root && typeof entry.root.dispose === 'function') entry.root.dispose(false, true);
+      if (entry.material && typeof entry.material.dispose === 'function') entry.material.dispose();
+    }
+
+    function createRemotePilotVisual(playerId) {
+      var group = new B.TransformNode('campaign-remote-pilot-' + playerId, scene);
+      var material = new B.StandardMaterial('campaign-remote-pilot-material-' + playerId, scene);
+      material.diffuseColor = new B.Color3(0.18, 0.62, 0.92);
+      material.emissiveColor = new B.Color3(0.015, 0.045, 0.08);
+      var body = B.MeshBuilder.CreateBox('campaign-remote-pilot-body-' + playerId,
+        { width: 0.34, height: 0.52, depth: 0.24 }, scene);
+      body.parent = group; body.position.y = 0.70; body.material = material;
+      var head = B.MeshBuilder.CreateSphere('campaign-remote-pilot-head-' + playerId,
+        { diameter: 0.24, segments: 10 }, scene);
+      head.parent = group; head.position.y = 1.08; head.material = material;
+      var legs = B.MeshBuilder.CreateBox('campaign-remote-pilot-legs-' + playerId,
+        { width: 0.30, height: 0.42, depth: 0.20 }, scene);
+      legs.parent = group; legs.position.y = 0.22; legs.material = material;
+      return { root: group, material: material, halfHeight: 0.48 };
+    }
+
+    function createRemoteMechVisual(state) {
+      var descriptor = {
+        id: 'campaign-remote-player-' + state.playerId,
+        kind: 'neutral-mech',
+        mechDefinitionId: state.mechDefinitionId,
+        loadout: state.loadout,
+        position: { x: state.position.x, y: state.position.y - 0.9, z: state.position.z },
+        source: 'remote'
+      };
+      var stats = options.resolveMechStats(descriptor, { remote: true }) || {};
+      var halfHeight = Number(stats.colliderHalfHeight) > 0 ? Number(stats.colliderHalfHeight) : 0.9;
+      descriptor.position.y = state.position.y - halfHeight;
+      var visual = null;
+      if (typeof options.spawnMechVisual === 'function') {
+        visual = options.spawnMechVisual(descriptor, { scene: scene, remote: true });
+      } else if (root.MWCampaignVisuals &&
+          typeof root.MWCampaignVisuals.createNeutralMech === 'function' && state.loadout) {
+        visual = root.MWCampaignVisuals.createNeutralMech(descriptor, {
+          stageId: options.stageId || null, stageNumber: options.stageNumber || 1, remote: true
+        });
+      }
+      if (!visual) return null;
+      var visualRoot = visual.root || visual;
+      if (!visualRoot || !visualRoot.position) {
+        if (typeof visual.dispose === 'function') visual.dispose();
+        return null;
+      }
+      return { root: visualRoot, visual: visual, halfHeight: halfHeight };
+    }
+
+    function applyRemotePlayerState(state) {
+      if (disposed || !state || typeof state.playerId !== 'string' || !state.playerId.trim() ||
+          !state.position || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(state.position[key]); })) return false;
+      var mode = state.mode === 'pilot' ? 'pilot' : 'mech';
+      var signature = JSON.stringify([mode, state.mechDefinitionId || null, state.loadout || null]);
+      var entry = remotePlayerVisuals[state.playerId];
+      if (!entry || entry.signature !== signature) {
+        disposeRemotePlayerVisual(entry);
+        entry = mode === 'pilot' ? createRemotePilotVisual(state.playerId) : createRemoteMechVisual(state);
+        if (!entry) entry = createRemotePilotVisual(state.playerId);
+        entry.signature = signature;
+        remotePlayerVisuals[state.playerId] = entry;
+      }
+      if (entry.root.position && typeof entry.root.position.set === 'function') {
+        entry.root.position.set(state.position.x, state.position.y - entry.halfHeight, state.position.z);
+      }
+      if (entry.root.rotation) entry.root.rotation.y = state.facing === -1 ? Math.PI : 0;
+      if (typeof entry.root.setEnabled === 'function') entry.root.setEnabled(state.defeated !== true);
+      return true;
+    }
+
+    function removeRemotePlayer(playerId) {
+      var entry = remotePlayerVisuals[playerId];
+      if (!entry) return false;
+      disposeRemotePlayerVisual(entry);
+      delete remotePlayerVisuals[playerId];
+      return true;
+    }
+
     function createCollider(name, position, halfWidth, halfHeight, halfDepth) {
       var mesh = B.MeshBuilder.CreateBox(name, {
         width: halfWidth * 2, height: halfHeight * 2, depth: halfDepth * 2
@@ -1939,6 +2023,7 @@
         if (effect.material && typeof effect.material.dispose === 'function') effect.material.dispose();
       });
       bloodEffects.length = 0;
+      Object.keys(remotePlayerVisuals).forEach(function (id) { removeRemotePlayer(id); });
       enemyBehaviors.forEach(function (behavior) { behavior.dispose(); });
       enemyBehaviors.length = 0;
       enemyPhysicsRoots.forEach(function (physicsRoot) {
@@ -2023,6 +2108,7 @@
           maxHp: Number.isFinite(rig.maxHp) ? rig.maxHp : 0,
           mode: controller && controller.mode === 'pilot' ? 'pilot' : 'mech',
           mechDefinitionId: rig.mechDefinitionId || (rig.loadout && rig.loadout.mechDefinitionId) || null,
+          loadout: controller && controller.mode === 'mech' && rig.loadout ? JSON.parse(JSON.stringify(rig.loadout)) : null,
           defeated: playerDefeated
         };
         var enemies = typeof actorFactory.getActors === 'function' ? actorFactory.getActors().filter(function (actor) {
@@ -2049,6 +2135,8 @@
         }).filter(Boolean) : [];
         return { player: player, enemies: enemies };
       },
+      applyRemotePlayerState: applyRemotePlayerState,
+      removeRemotePlayer: removeRemotePlayer,
       applyNetworkEnemyState: function (state) {
         if (!state || typeof state.actorId !== 'string' ||
             !state.position || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(state.position[key]); })) return false;
