@@ -120,3 +120,24 @@ test("ship damage visual adapter attaches marks, smoke, fire and wreckage to con
   assert.equal(hull.material, originalMaterial);
   assert.ok(created.every(item => item.disposed));
 });
+
+
+test("ship damage adapter restores validated health and visual damage stage", async () => {
+  const adapter = await load();
+  const applied = [];
+  const damage = adapter.create({
+    maxHealth: 100,
+    applyVisualStage: stage => applied.push(stage.id)
+  });
+  assert.equal(damage.restore({
+    id: "critical", ratio: 0.5, health: 50, maxHealth: 100,
+    effects: ["impact-marks", "darkened-hull", "smoke"]
+  }), true);
+  assert.equal(damage.getSnapshot().health, 50);
+  assert.equal(damage.getSnapshot().id, "critical");
+  assert.deepEqual(applied, ["critical"]);
+  assert.equal(damage.restore({
+    id: "intact", ratio: 0.2, health: 20, maxHealth: 100, effects: []
+  }), false);
+  assert.equal(damage.getSnapshot().health, 50);
+});
