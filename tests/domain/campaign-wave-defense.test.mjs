@@ -123,3 +123,29 @@ test("wave defense spawns the three allied-ship attacker classes from mixed comp
   spawned.forEach(item => defense.reportEnemyDefeated(item.id));
   assert.equal(defense.getSnapshot().state, "victory");
 });
+
+
+test("wave defense restores an authoritative snapshot without spawning client enemies", async () => {
+  const api = await load();
+  const hostSpawns = [];
+  const config = { baseHealth: 90, waves: [{ count: 3, spawnInterval: 0.2 }], spawnEnemy(type, meta) {
+    const id = "host-" + (hostSpawns.length + 1); hostSpawns.push(id); return id;
+  } };
+  const host = api.create(config);
+  host.start();
+  host.update(0.01);
+  const snapshot = host.getSnapshot();
+  const clientSpawns = [];
+  const client = api.create({
+    baseHealth: 90, waves: [{ count: 3, spawnInterval: 0.2 }],
+    spawnEnemy() { clientSpawns.push("unexpected"); return "unexpected"; }
+  });
+  assert.equal(client.restore(snapshot), true);
+  assert.equal(client.getSnapshot().state, "active");
+  assert.equal(client.getSnapshot().alive, 1);
+  assert.equal(client.getSnapshot().remainingSpawns, 2);
+  assert.equal(client.restore({ ...snapshot, baseHealth: 999 }), false);
+  assert.equal(clientSpawns.length, 0);
+  host.dispose();
+  client.dispose();
+});
