@@ -1487,17 +1487,31 @@ test("pilot collects a nearby hidden reward pickup once with the existing intera
   gameplay.dispose();
 });
 
-test("dynamic enemy removal disposes its AI behavior and campaign collider",async()=>{
-  const ctx=await load(),{gameplay,actors}=setup(ctx);
+test("dynamic enemy removal disposes its AI behavior, collider, and calibrated part hitboxes",async()=>{
+  const ctx=await load();
+  const armMesh=new FakeMesh("enemy-removal-arm");
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    records.enemy1.instance.campaignParts={leftArm:{mesh:armMesh,hp:20,maxHp:20}};
+    records.enemy1.instance.campaignEnemyDefinition={
+      stats:{maxHp:40},
+      partCollisionBounds:{leftArm:{
+        size:{width:.4,height:.8,depth:.3},
+        offset:{x:0,y:.1,z:0}
+      }}
+    };
+  });
   const behavior=gameplay.createEnemyBehavior("enemy1",{
     detectionRange:10,attackRange:2,attackCooldown:1,damage:5,chaseSpeed:2
   });
   const physics=actors.enemy1.instance.physicsRoot;
+  const proxy=armMesh.metadata.campaignPartHitboxProxy;
   assert.ok(physics);
+  assert.ok(proxy);
   assert.equal(behavior.getSnapshot().disposed,false);
   assert.equal(gameplay.removeEnemyActor("enemy1"),true);
   assert.equal(behavior.getSnapshot().disposed,true);
   assert.equal(physics.isDisposed(),true);
+  assert.equal(proxy.isDisposed(),true,"removing an enemy must not leave its child hitbox in the scene");
   assert.equal(gameplay.removeEnemyActor("enemy1"),false);
   gameplay.dispose();
 });
