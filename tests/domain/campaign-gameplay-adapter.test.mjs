@@ -1711,6 +1711,46 @@ test("enemy part collision bounds configure individual prefab hitboxes", async (
   gameplay.dispose();
 });
 
+test("calibrated part hitboxes inherit the prefab part transform hierarchy", async () => {
+  const ctx = await load();
+  const parent = new FakeNode("enemy-armature");
+  parent.position.set(3, 2, -1);
+  parent.scaling.set(1.5, 0.8, 2);
+  parent.rotation = new Vector3(0, Math.PI / 2, 0);
+  const armMesh = new FakeMesh("enemy-transformed-arm");
+  armMesh.parent = parent;
+  armMesh.position.set(0.4, 0.7, 0.2);
+  armMesh.rotation = new Vector3(0.2, 0.6, -0.1);
+  armMesh.scaling.set(0.9, 1.1, 1.2);
+  const bounds = {
+    size: { width: 0.5, height: 0.9, depth: 0.3 },
+    offset: { x: 0.1, y: -0.05, z: 0.02 }
+  };
+  const { gameplay } = setup(ctx, null, records => {
+    records.enemy1.instance.campaignParts = {
+      rightArm: { mesh: armMesh, hp: 20, maxHp: 20 }
+    };
+    records.enemy1.instance.campaignEnemyDefinition = {
+      stats: { maxHp: 40 },
+      partCollisionBounds: { rightArm: bounds }
+    };
+  });
+  gameplay.createEnemyBehavior("enemy1", {
+    detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+  }, { moveToward() {} });
+  const proxy = armMesh.metadata.campaignPartHitboxProxy;
+  assert.ok(proxy);
+  assert.equal(proxy.parent, armMesh, "the proxy must remain below the animated part mesh");
+  assert.equal(armMesh.parent, parent, "the prefab armature hierarchy must remain intact");
+  assert.deepEqual([armMesh.position.x, armMesh.position.y, armMesh.position.z], [0.4, 0.7, 0.2]);
+  assert.deepEqual([armMesh.scaling.x, armMesh.scaling.y, armMesh.scaling.z], [0.9, 1.1, 1.2]);
+  assert.deepEqual([armMesh.rotation.x, armMesh.rotation.y, armMesh.rotation.z], [0.2, 0.6, -0.1]);
+  assert.deepEqual([proxy.position.x, proxy.position.y, proxy.position.z], [0.1, -0.05, 0.02]);
+  assert.deepEqual([proxy.scaling.x, proxy.scaling.y, proxy.scaling.z], [1, 1, 1]);
+  assert.deepEqual(proxy.geometryOptions, { width: 0.5, height: 0.9, depth: 0.3 });
+  gameplay.dispose();
+});
+
 test("player projectile raycast damages and disables the calibrated enemy part hitbox", async () => {
   const ctx = await load();
   const armMesh = new FakeMesh("enemy-raycast-arm");
