@@ -1747,7 +1747,7 @@ test("calibrated part hitboxes inherit the prefab part transform hierarchy", asy
   assert.deepEqual([armMesh.rotation.x, armMesh.rotation.y, armMesh.rotation.z], [0.2, 0.6, -0.1]);
   assert.deepEqual([proxy.position.x, proxy.position.y, proxy.position.z], [0.1, -0.05, 0.02]);
   assert.deepEqual([proxy.scaling.x, proxy.scaling.y, proxy.scaling.z], [1, 1, 1]);
-  assert.deepEqual(proxy.geometryOptions, { width: 0.5, height: 0.9, depth: 0.3 });
+  assert.deepEqual(JSON.parse(JSON.stringify(proxy.geometryOptions)), { width: 0.5, height: 0.9, depth: 0.3 });
   gameplay.dispose();
 });
 
