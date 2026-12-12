@@ -1590,6 +1590,24 @@
 
     function removeEnemyActor(actorId) {
       var removed = false;
+      // Part hitbox proxies are children of visual part meshes, not the
+      // physics root. Dispose them explicitly when the actor leaves the stage.
+      if (typeof actorFactory.getActors === 'function') {
+        var actorRecord = actorFactory.getActors().find(function (actor) {
+          return actor && actor.campaignActorId === actorId;
+        });
+        var actorParts = actorRecord && (actorRecord.campaignParts || actorRecord.parts) || {};
+        Object.keys(actorParts).forEach(function (partId) {
+          var part = actorParts[partId];
+          var mesh = part && (part.mesh || part.root || part.node);
+          var proxy = mesh && mesh.metadata && mesh.metadata.campaignPartHitboxProxy;
+          if (proxy && typeof proxy.dispose === 'function' &&
+              !(typeof proxy.isDisposed === 'function' && proxy.isDisposed())) {
+            proxy.dispose();
+            removed = true;
+          }
+        });
+      }
       var behavior = enemyBehaviorByActorId[actorId];
       if (behavior) {
         behavior.dispose();
