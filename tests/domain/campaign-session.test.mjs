@@ -44,7 +44,10 @@ test("campaign session wires stage runtime, actor factory, gameplay and progress
   const session=ctx.MWCampaignSession.create({BABYLON:{},scene:{},stage:{id:"stage-1"},originalMech:{mechDefinitionId:"starter",loadout:{}},mechState:{},resolveMechStats(){},progression,onPlayerDefeated(){}});
   session.update(.016);
   assert.equal(session.saveForNextStage().playerMode,"mech");
-  session.completeStage();
+  assert.equal(session.completed,false);
+  assert.equal(session.completeStage().playerMode,"mech");
+  assert.equal(session.completed,true);
+  assert.equal(session.completeStage(),false,"a repeated exit/result callback must not complete the same stage twice");
   session.dispose();
   assert.equal(session.active,false);
   assert.deepEqual(calls,["factory-create","runtime-create","validate","load:stage-1","actor:neutral","gameplay-create:stage-1","defeat-handler:function","enabled:true","update:0.016","save","save","complete:stage-1","gameplay-dispose","runtime-dispose","factory-dispose"]);
