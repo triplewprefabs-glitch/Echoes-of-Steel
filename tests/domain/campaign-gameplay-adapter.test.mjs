@@ -960,10 +960,15 @@ test("enemy targeting and directed projectiles account for depth and hit the 3D 
   });
   behavior.update(0.1);
   assert.equal(behavior.getSnapshot().state,"attack");
+  assert.equal(gameplay.getProjectiles().length,1,"the enemy attack must create one directed projectile");
+  assert.equal(gameplay.getProjectiles()[0].targetActorId,gameplay.playerTargetId);
   scene.pickWithRay=()=>({hit:false});
   gameplay.setEnabled(true);
   gameplay.update(0.25); // The previously created projectile advances and hits the stationary 3D target.
-  assert.equal(gameplay.pilot.hp,83);
+  assert.equal(gameplay.pilot.hp,83,
+    "directed projectile must damage the pilot; remaining projectiles: " +
+    JSON.stringify(gameplay.getProjectiles().map(p=>({x:p.x,y:p.y,z:p.z,targetActorId:p.targetActorId}))) +
+    "; pilot position: " + JSON.stringify({x:gameplay.pilot.physicsRoot.position.x,y:gameplay.pilot.physicsRoot.position.y,z:gameplay.pilot.physicsRoot.position.z}));
   behavior.dispose();
   gameplay.dispose();
 });
