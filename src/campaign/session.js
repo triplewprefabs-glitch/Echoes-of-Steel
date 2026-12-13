@@ -71,6 +71,7 @@
     var loadedStage = null;
     var disposed = false;
     var exitReached = false;
+    var stageCompleted = false;
     var defenseOutcome = null;
     var missionResultView = null;
     var objectives = root.MWCampaignObjectives ? root.MWCampaignObjectives.create(stage.objectives || [], {
@@ -645,10 +646,13 @@
       return gameplay.saveForNextStage();
     }
     function completeStage() {
+      if (disposed) throw new Error('Campaign session is disposed');
+      if (stageCompleted) return false;
       var saved = saveForNextStage();
       if (options.progression && typeof options.progression.completeStage === 'function') {
         options.progression.completeStage(stage.id);
       }
+      stageCompleted = true;
       return saved;
     }
     function update(dt) {
@@ -909,6 +913,7 @@
       completeStage: completeStage,
       dispose: dispose,
       get active() { return !disposed; },
+      get completed() { return stageCompleted; },
       get mechState() { return mechState.get(); }
     });
   }
