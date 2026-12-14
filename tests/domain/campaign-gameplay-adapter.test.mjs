@@ -642,7 +642,7 @@ test("destroyed enemy parts detach, fall, and are removed after their lifetime",
   assert.equal(result.destroyed,true);
   assert.equal(hitbox.checkCollisions,false,"destroyed part hitboxes stop blocking projectiles");
   assert.equal(hitbox.isPickable,false,"destroyed part hitboxes stop receiving ray hits");
-  assert.equal(hitbox.isEnabled(),false);
+  assert.equal(hitbox.isDisposed(),true,"destroyed part hitbox proxies are disposed");
   assert.equal(arm.parent,null);
   assert.deepEqual([arm.position.x,arm.position.y,arm.position.z],[2.25,2,0],
     "detaching a child part must preserve its world-space position");
@@ -1757,7 +1757,7 @@ test("calibrated part hitboxes inherit the prefab part transform hierarchy", asy
   gameplay.dispose();
 });
 
-test("player projectile raycast damages and disables the calibrated enemy part hitbox", async () => {
+test("player projectile raycast damages and disposes the calibrated enemy part hitbox", async () => {
   const ctx = await load();
   const armMesh = new FakeMesh("enemy-raycast-arm");
   armMesh.position.set(2.4, 1.45, 0);
@@ -1808,7 +1808,7 @@ test("player projectile raycast damages and disables the calibrated enemy part h
   ]);
   assert.equal(proxy.checkCollisions, false);
   assert.equal(proxy.isPickable, false);
-  assert.equal(proxy.isEnabled(), false);
+  assert.equal(proxy.isDisposed(), true);
   assert.equal(gameplay.getProjectiles().length, 0, "the impacting projectile is consumed");
   gameplay.dispose();
 });
