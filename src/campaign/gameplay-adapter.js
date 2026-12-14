@@ -860,11 +860,19 @@
         var mesh = part.mesh || part.root || part.node;
         var hitboxProxy = mesh && mesh.metadata && mesh.metadata.campaignPartHitboxProxy;
         if (hitboxProxy) {
+          // A detached, destroyed part no longer participates in combat.
+          // Dispose the proxy rather than merely disabling it: Babylon ray
+          // picking can still visit disabled child meshes in some pick paths.
           hitboxProxy.checkCollisions = false;
           hitboxProxy.isPickable = false;
-          if (typeof hitboxProxy.setEnabled === 'function') hitboxProxy.setEnabled(false);
+          if (typeof hitboxProxy.dispose === 'function' &&
+              !(typeof hitboxProxy.isDisposed === 'function' && hitboxProxy.isDisposed())) {
+            hitboxProxy.dispose();
+          }
+          if (mesh && mesh.metadata) delete mesh.metadata.campaignPartHitboxProxy;
         }
         var detached = detachEnemyPart(mesh, event);
+        if (detached && hitboxProxy) mesh.isPickable = false;
         if (typeof callbacks.onPartDestroyed === 'function') callbacks.onPartDestroyed(event);
         if (detached && typeof callbacks.onPartDetached === 'function') callbacks.onPartDetached(detached);
         if (typeof part.onDestroyed === 'function') part.onDestroyed(event);
