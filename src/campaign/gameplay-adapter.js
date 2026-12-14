@@ -872,7 +872,10 @@
           if (mesh && mesh.metadata) delete mesh.metadata.campaignPartHitboxProxy;
         }
         var detached = detachEnemyPart(mesh, event);
-        if (hitboxProxy) mesh.isPickable = false;
+        if (hitboxProxy) {
+          mesh.isPickable = false;
+          mesh.checkCollisions = false;
+        }
         if (typeof callbacks.onPartDestroyed === 'function') callbacks.onPartDestroyed(event);
         if (detached && typeof callbacks.onPartDetached === 'function') callbacks.onPartDetached(detached);
         if (typeof part.onDestroyed === 'function') part.onDestroyed(event);
