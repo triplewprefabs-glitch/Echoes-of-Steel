@@ -1921,8 +1921,54 @@ test("Babylon NullEngine raycasts the invisible part proxy and stops hitting it 
     assert.equal(damage.destroyed, true);
     assert.equal(proxy.isPickable, false);
     assert.equal(proxy.isDisposed(), true, "destroyed part proxies must be disposed");
-    const secondPick = scene.pickWithRay(ray, mesh => mesh === proxy);
+    assert.equal(armMesh.isPickable, false, "the detached visual mesh must not become an uncalibrated hit target");
+    const secondPick = scene.pickWithRay(ray, mesh => mesh === proxy || mesh === armMesh);
     assert.equal(secondPick.hit, false, "destroyed part hitboxes must no longer be raycast targets");
+  } finally {
+    if (gameplay) gameplay.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
+test("Babylon NullEngine removes every enemy part hitbox when its actor is removed", async () => {
+  const engine = new Babylon.NullEngine();
+  const scene = new Babylon.Scene(engine);
+  let gameplay = null;
+  try {
+    const ctx = await load(Babylon);
+    const armMesh = Babylon.MeshBuilder.CreateBox("babylon-remove-arm", { size: 1 }, scene);
+    armMesh.position.set(0.5, 1, 0);
+    const bounds = {
+      size: { width: 0.5, height: 0.8, depth: 0.3 },
+      offset: { x: 0.02, y: 0.04, z: 0 }
+    };
+    const setupResult = setup(ctx, null, records => {
+      records.enemy1.instance.campaignParts = {
+        leftArm: { mesh: armMesh, hp: 20, maxHp: 20 }
+      };
+      records.enemy1.instance.campaignEnemyDefinition = {
+        stats: { maxHp: 40 },
+        partCollisionBounds: { leftArm: bounds }
+      };
+    }, null, Babylon, scene);
+    gameplay = setupResult.gameplay;
+    gameplay.createEnemyBehavior("enemy1", {
+      detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+    }, { moveToward() {} });
+    const proxy = armMesh.metadata.campaignPartHitboxProxy;
+    assert.ok(proxy);
+    assert.equal(scene.pickWithRay(new Babylon.Ray(
+      proxy.getAbsolutePosition().add(new Babylon.Vector3(0, 0, -4)),
+      new Babylon.Vector3(0, 0, 1), 8
+    ), mesh => mesh === proxy).hit, true);
+    assert.equal(gameplay.removeEnemyActor("enemy1"), true);
+    assert.equal(proxy.isDisposed(), true, "actor removal disposes the child hitbox proxy");
+    assert.equal(scene.getMeshByUniqueId(proxy.uniqueId), null,
+      "removed enemy hitboxes must no longer exist in the Babylon scene");
+    assert.equal(scene.pickWithRay(new Babylon.Ray(
+      new Babylon.Vector3(0.52, 1.04, -4), new Babylon.Vector3(0, 0, 1), 8
+    ), mesh => mesh === proxy).hit, false);
   } finally {
     if (gameplay) gameplay.dispose();
     scene.dispose();
