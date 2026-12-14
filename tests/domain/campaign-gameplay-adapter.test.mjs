@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
+import * as Babylon from "@babylonjs/core";
 
 class Vector3 {
   constructor(x=0,y=0,z=0){this.x=x;this.y=y;this.z=z;}
