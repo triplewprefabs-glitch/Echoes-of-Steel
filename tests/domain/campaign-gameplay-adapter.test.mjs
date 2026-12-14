@@ -43,9 +43,9 @@ const B={
   Color3:class {constructor(r,g,b){this.r=r;this.g=g;this.b=b;} static FromHexString(){return new this(0,1,1);}},
   Ray:class {constructor(origin,direction,length){Object.assign(this,{origin,direction,length});}}
 };
-async function load() {
+async function load(engine = B) {
   const listeners={};
-  const context={Object,Array,JSON,Error,TypeError,Number,String,Math,Map,Set,BABYLON:B,
+  const context={Object,Array,JSON,Error,TypeError,Number,String,Math,Map,Set,BABYLON:engine,
     addEventListener:(n,fn)=>{(listeners[n]||(listeners[n]=[])).push(fn);},
     removeEventListener:(n,fn)=>{listeners[n]=(listeners[n]||[]).filter(x=>x!==fn);},
     dispatch:(n,e)=>{(listeners[n]||[]).forEach(fn=>fn(e));}, listeners};
@@ -55,11 +55,11 @@ async function load() {
   vm.runInNewContext(await readFile(new URL("../../src/campaign/enemy-behavior.js",import.meta.url),"utf8"),context);
   return context;
 }
-function setup(ctx, campaignRuntime, configureActors, callbacks) {
-  const scene={collisionsEnabled:false,pickWithRay:()=>campaignRuntime?({hit:true,distance:0.5}):({hit:false})};
+function setup(ctx, campaignRuntime, configureActors, callbacks, engine = B, engineScene = null) {
+  const scene=engineScene || {collisionsEnabled:false,pickWithRay:()=>campaignRuntime?({hit:true,distance:0.5}):({hit:false})};
   const state={value:null,begin(){return this.value||this.set({mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"},source:"original"});},
     get(){return this.value&&JSON.parse(JSON.stringify(this.value));},set(v){this.value={version:2,...v};return this.get();}};
-  const visualRoot=new FakeNode("mech-visual");
+  const visualRoot=engineScene ? new engine.TransformNode("mech-visual", engineScene) : new FakeNode("mech-visual");
   const actors={
     wreck:{descriptor:{id:"wreck",kind:"neutral-mech",pilotable:true,mechDefinitionId:"abandoned",loadout:{bodyType:"spider",headId:"h2",rightArmId:"r2",leftArmId:"l2"}},instance:{
       root:new FakeNode("wreck-visual"),position:new Vector3(4,1,0),hp:100,maxHp:100,dispose(){this.disposed=true;},campaignActorId:"wreck",campaignKind:"neutral-mech",pilotable:true
@@ -72,7 +72,7 @@ function setup(ctx, campaignRuntime, configureActors, callbacks) {
   const actorFactory={getActor:id=>actors[id]||null,getActors:()=>Object.keys(actors).map(id=>actors[id].instance)};
   if(typeof configureActors==="function") configureActors(actors);
   ctx.MWCampaignVisuals={createNeutralMech(){return {root:visualRoot,position:visualRoot.position,dispose(){visualRoot.dispose();}};}};
-  const gameplay=ctx.MWCampaignGameplay.create({BABYLON:B,scene,actorFactory,mechState:state,
+  const gameplay=ctx.MWCampaignGameplay.create({BABYLON:engine,scene,actorFactory,mechState:state,
     originalMech:{mechDefinitionId:"starter",loadout:{bodyType:"biped",headId:"h",rightArmId:"r",leftArmId:"l"}},
     resolveMechStats:()=>({maxHp:100,moveSpeed:4,jumpSpeed:7,gravity:-10,projectiles:(campaignRuntime && campaignRuntime.projectiles) || {right:{speed:12,damage:8,cooldown:.2}}}),
     campaignRuntime,
@@ -1874,4 +1874,77 @@ test("calibrated neutral mech bounds survive activation and size its physics col
   );
   assert.deepEqual(JSON.parse(JSON.stringify(rig.physicsRoot.metadata.campaignCollisionBounds)), bounds);
   gameplay.dispose();
+});
+
+
+test("Babylon NullEngine applies the full prefab transform matrix to calibrated part hitboxes", async () => {
+  const engine = new Babylon.NullEngine();
+  const scene = new Babylon.Scene(engine);
+  try {
+    const ctx = await load(Babylon);
+    const parent = new Babylon.TransformNode("babylon-enemy-armature", scene);
+    parent.position.set(3, 2, -1);
+    parent.scaling.set(1.5, 0.8, 2);
+    parent.rotation.set(0.15, Math.PI / 2, -0.2);
+    const armMesh = Babylon.MeshBuilder.CreateBox("babylon-enemy-arm", { size: 1 }, scene);
+    armMesh.parent = parent;
+    armMesh.position.set(0.4, 0.7, 0.2);
+    armMesh.rotation.set(0.2, 0.6, -0.1);
+    armMesh.scaling.set(0.9, 1.1, 1.2);
+    const bounds = {
+      size: { width: 0.5, height: 0.9, depth: 0.3 },
+      offset: { x: 0.1, y: -0.05, z: 0.02 }
+    };
+    const { gameplay } = setup(ctx, null, records => {
+      records.enemy1.instance.campaignParts = {
+        rightArm: { mesh: armMesh, hp: 20, maxHp: 20 }
+      };
+      records.enemy1.instance.campaignEnemyDefinition = {
+        stats: { maxHp: 40 },
+        partCollisionBounds: { rightArm: bounds }
+      };
+    }, null, Babylon, scene);
+
+    gameplay.createEnemyBehavior("enemy1", {
+      detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+    }, { moveToward() {} });
+
+    const proxy = armMesh.metadata.campaignPartHitboxProxy;
+    assert.ok(proxy, "adapter creates a Babylon mesh proxy");
+    assert.equal(proxy.parent, armMesh);
+    armMesh.computeWorldMatrix(true);
+    proxy.computeWorldMatrix(true);
+
+    const localCenter = new Babylon.Vector3(bounds.offset.x, bounds.offset.y, bounds.offset.z);
+    const expectedCenter = Babylon.Vector3.TransformCoordinates(localCenter, armMesh.getWorldMatrix());
+    const actualCenter = proxy.getAbsolutePosition();
+    const close = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-5,
+      `expected ${expected}, received ${actual}`);
+    close(actualCenter.x, expectedCenter.x);
+    close(actualCenter.y, expectedCenter.y);
+    close(actualCenter.z, expectedCenter.z);
+
+    const half = [bounds.size.width / 2, bounds.size.height / 2, bounds.size.depth / 2];
+    const expectedCorners = [];
+    for (const x of [-half[0], half[0]]) {
+      for (const y of [-half[1], half[1]]) {
+        for (const z of [-half[2], half[2]]) {
+          expectedCorners.push(Babylon.Vector3.TransformCoordinates(
+            new Babylon.Vector3(bounds.offset.x + x, bounds.offset.y + y, bounds.offset.z + z),
+            armMesh.getWorldMatrix()
+          ));
+        }
+      }
+    }
+    const expectedMin = [0, 1, 2].map(axis => Math.min(...expectedCorners.map(point => [point.x, point.y, point.z][axis])));
+    const expectedMax = [0, 1, 2].map(axis => Math.max(...expectedCorners.map(point => [point.x, point.y, point.z][axis])));
+    const box = proxy.getBoundingInfo().boundingBox;
+    [box.minimumWorld.x, box.minimumWorld.y, box.minimumWorld.z].forEach((value, axis) => close(value, expectedMin[axis]));
+    [box.maximumWorld.x, box.maximumWorld.y, box.maximumWorld.z].forEach((value, axis) => close(value, expectedMax[axis]));
+
+    gameplay.dispose();
+  } finally {
+    scene.dispose();
+    engine.dispose();
+  }
 });
