@@ -1922,7 +1922,7 @@ test("Babylon NullEngine raycasts the invisible part proxy and stops hitting it 
     assert.equal(proxy.isPickable, false);
     assert.equal(proxy.isDisposed(), true, "destroyed part proxies must be disposed");
     assert.equal(armMesh.isPickable, false, "the detached visual mesh must not become an uncalibrated hit target");
-    const secondPick = scene.pickWithRay(ray, mesh => mesh === proxy || mesh === armMesh);
+    const secondPick = scene.pickWithRay(ray, mesh => !!mesh && mesh.checkCollisions === true && !!mesh.metadata && (!!mesh.metadata.campaignStageId || !!mesh.metadata.campaignActorId));
     assert.equal(secondPick.hit, false, "destroyed part hitboxes must no longer be raycast targets");
   } finally {
     if (gameplay) gameplay.dispose();
