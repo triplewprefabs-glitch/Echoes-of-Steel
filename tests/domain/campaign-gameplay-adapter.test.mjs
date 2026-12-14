@@ -1920,7 +1920,7 @@ test("Babylon NullEngine raycasts the invisible part proxy and stops hitting it 
     const damage = gameplay.damageEnemyPart("enemy1", "rightArm", 10, "babylon-raycast-test", center);
     assert.equal(damage.destroyed, true);
     assert.equal(proxy.isPickable, false);
-    assert.equal(proxy.isEnabled(), false);
+    assert.equal(proxy.isDisposed(), true, "destroyed part proxies must be disposed");
     const secondPick = scene.pickWithRay(ray, mesh => mesh === proxy);
     assert.equal(secondPick.hit, false, "destroyed part hitboxes must no longer be raycast targets");
   } finally {
