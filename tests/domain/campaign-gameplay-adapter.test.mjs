@@ -1878,6 +1878,58 @@ test("calibrated neutral mech bounds survive activation and size its physics col
 });
 
 
+test("Babylon NullEngine raycasts the invisible part proxy and stops hitting it after destruction", async () => {
+  const engine = new Babylon.NullEngine();
+  const scene = new Babylon.Scene(engine);
+  let gameplay = null;
+  try {
+    const ctx = await load(Babylon);
+    const armMesh = Babylon.MeshBuilder.CreateBox("babylon-raycast-arm", { size: 1 }, scene);
+    armMesh.position.set(0, 1.2, 0);
+    const bounds = {
+      size: { width: 0.6, height: 0.8, depth: 0.4 },
+      offset: { x: 0, y: 0, z: 0 }
+    };
+    const setupResult = setup(ctx, null, records => {
+      records.enemy1.instance.campaignParts = {
+        rightArm: { mesh: armMesh, hp: 10, maxHp: 10 }
+      };
+      records.enemy1.instance.campaignEnemyDefinition = {
+        stats: { maxHp: 40 },
+        partCollisionBounds: { rightArm: bounds }
+      };
+    }, null, Babylon, scene);
+    gameplay = setupResult.gameplay;
+    gameplay.createEnemyBehavior("enemy1", {
+      detectionRange: 8, attackRange: 3, attackCooldown: 0.5, damage: 5, chaseSpeed: 2
+    }, { moveToward() {} });
+
+    const proxy = armMesh.metadata.campaignPartHitboxProxy;
+    assert.ok(proxy, "calibrated hitbox proxy exists");
+    assert.equal(proxy.visibility, 0, "the raycast proxy remains invisible");
+    assert.equal(proxy.isVisible, true, "Babylon must keep the proxy eligible for picking");
+    armMesh.computeWorldMatrix(true);
+    proxy.computeWorldMatrix(true);
+    const center = proxy.getAbsolutePosition();
+    const origin = center.add(new Babylon.Vector3(0, 0, -5));
+    const ray = new Babylon.Ray(origin, new Babylon.Vector3(0, 0, 1), 10);
+    const firstPick = scene.pickWithRay(ray, mesh => mesh === proxy);
+    assert.equal(firstPick.hit, true, "the real Babylon scene raycast must hit the invisible proxy");
+    assert.equal(firstPick.pickedMesh, proxy);
+
+    const damage = gameplay.damageEnemyPart("enemy1", "rightArm", 10, "babylon-raycast-test", center);
+    assert.equal(damage.destroyed, true);
+    assert.equal(proxy.isPickable, false);
+    assert.equal(proxy.isEnabled(), false);
+    const secondPick = scene.pickWithRay(ray, mesh => mesh === proxy);
+    assert.equal(secondPick.hit, false, "destroyed part hitboxes must no longer be raycast targets");
+  } finally {
+    if (gameplay) gameplay.dispose();
+    scene.dispose();
+    engine.dispose();
+  }
+});
+
 test("Babylon NullEngine applies the full prefab transform matrix to calibrated part hitboxes", async () => {
   const engine = new Babylon.NullEngine();
   const scene = new Babylon.Scene(engine);
