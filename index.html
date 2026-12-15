@@ -4291,6 +4291,7 @@
         var wormPhaseElapsed = 0;
         var wormPhaseDuration = 1;
         var wormAnimationTime = 0;
+        var wormAttackPulseRemaining = 0;
         var wormSegmentBaseY = (parts.segments || []).map(function (segment) { return segment.position.y; });
         if (deviceType === 'boss_metal_worm') {
           [parts.head, parts.jaw].concat(parts.segments || []).forEach(function (part) {
@@ -4313,10 +4314,17 @@
               else wormLavaRing.isVisible = wormVisualPhase !== 'surface-attack';
             }
           },
+          onAttack: function (event) {
+            if (!event || event.bossType !== 'metal_worm') return;
+            wormAttackPulseRemaining = 0.32;
+          },
           updateAnimation: function (dt) {
             var delta = Number.isFinite(dt) ? Math.max(0, Math.min(dt, 0.1)) : 0;
             wormPhaseElapsed += delta;
             wormAnimationTime += delta;
+            wormAttackPulseRemaining = Math.max(0, wormAttackPulseRemaining - delta);
+            var attackPulse = wormAttackPulseRemaining > 0
+              ? 1 + (wormAttackPulseRemaining / 0.32) * 0.32 : 1;
             var progress = Math.min(1, wormPhaseElapsed / wormPhaseDuration);
             var emergence = wormVisualPhase === 'lava-emergence' ? progress : 1;
             (parts.segments || []).forEach(function (segment, index) {
@@ -4332,13 +4340,14 @@
                 (wormVisualPhase === 'surface-attack' ? Math.sin(wormAnimationTime * 7) * 0.06 : 0);
               parts.head.rotation.z = wormVisualPhase === 'surface-attack'
                 ? Math.sin(wormAnimationTime * 7) * 0.10 : 0;
+              if (wormAttackPulseRemaining > 0) parts.head.scaling.set(attackPulse, attackPulse, attackPulse);
             }
             if (parts.jaw) {
               parts.jaw.rotation.z = wormVisualPhase === 'surface-attack'
                 ? -0.18 - Math.max(0, Math.sin(wormAnimationTime * 7)) * 0.18 : 0;
             }
             if (wormLavaRing && wormVisualPhase !== 'surface-attack') {
-              var pulse = 1 + Math.sin(wormAnimationTime * 4) * 0.08;
+              var pulse = (1 + Math.sin(wormAnimationTime * 4) * 0.08) * attackPulse;
               wormLavaRing.scaling.set(pulse, 1, pulse);
             }
           }
