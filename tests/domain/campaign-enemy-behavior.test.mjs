@@ -74,6 +74,39 @@ test("enemy behavior rejects unknown aerial tactics", async () => {
 });
 
 
+test("metallic worm boss cycles through subterranean, lava emergence and surface attack phases", async () => {
+  const api = await load();
+  const phases = [], undergroundMoves = [], lavaEmergences = [], undergroundAttacks = [];
+  const behavior = api.create({
+    combat: createCombat(7),
+    config: { ...config, tactic: "boss-underground-lava", bossPhaseDuration: 0.1 },
+    callbacks: {
+      moveToward() {},
+      moveUnderground(position, speed, dt) { undergroundMoves.push({ position, speed, dt }); },
+      emergeFromLava(position, dt) { lavaEmergences.push({ position, dt }); },
+      attackUnderground(id, options) { undergroundAttacks.push({ id, damage: options.damage }); },
+      onAttackPhase(event) { phases.push(event.phaseType); }
+    }
+  });
+  behavior.update(0.05);
+  assert.equal(undergroundMoves.length, 1);
+  assert.equal(undergroundAttacks.length, 1);
+  behavior.update(0.1);
+  assert.equal(lavaEmergences.length, 1);
+  behavior.update(0.1);
+  assert.equal(phases.join(","), "subterranean,lava-emergence,surface-attack");
+  assert.equal(behavior.getSnapshot().state, "attack");
+});
+
+test("underground lava boss tactic requires a phase duration", async () => {
+  const api = await load();
+  assert.throws(() => api.create({
+    combat: createCombat(),
+    config: { ...config, tactic: "boss-underground-lava" },
+    callbacks: { moveToward() {} }
+  }), /bossPhaseDuration/);
+});
+
 test("flying mech boss uses a dedicated aerial sweep pattern and reverses its orbit", async () => {
   const api = await load();
   const strafes = [], phases = [], attacks = [];
