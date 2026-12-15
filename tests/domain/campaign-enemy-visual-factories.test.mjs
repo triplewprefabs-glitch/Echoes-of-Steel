@@ -88,12 +88,15 @@ test("campaign gameplay adapter displays and updates the top-screen boss health 
   assert.match(source, /disposeBossHealthBar\(\)/);
 });
 
-test("flying mech boss cannot receive body or part damage before its encounter starts", async () => {
+test("flying mech boss is a dedicated non-stealable boss actor, not a player mech", async () => {
+  const visuals = await readFile(new URL("../../index.html", import.meta.url), "utf8");
   const gameplay = await readFile(new URL("../../src/campaign/gameplay-adapter.js", import.meta.url), "utf8");
   const session = await readFile(new URL("../../src/campaign/session.js", import.meta.url), "utf8");
+  assert.match(visuals, /registerCampaignEnemyVisual\('mw\.boss\.flyer-mech',[\s\S]*?createCampaignFlyerMechBossVisual\(/);
+  assert.match(visuals, /function createCampaignFlyerMechBossVisual\([\s\S]*?campaignBossType: 'flyer_mech'[\s\S]*?campaignPlayerMech: false[\s\S]*?campaignStealable: false/);
   assert.match(gameplay, /options\.canDamageEnemy\(record, enemy, null\)/);
   assert.match(gameplay, /options\.canDamageEnemy\(record, enemy, partId\)/);
   assert.match(gameplay, /reason: 'boss-fight-not-active'/);
-  assert.match(session, /visualConfig\.bossType === 'flyer_mech'/);
-  assert.match(session, /return !isFlyingMechBoss \|\| bossEncounterStarted/);
+  assert.match(session, /var isCampaignBoss = visualConfig\.archetype === 'boss'/);
+  assert.match(session, /return !isCampaignBoss \|\| bossEncounterStarted/);
 });
