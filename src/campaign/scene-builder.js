@@ -661,6 +661,8 @@
           collidable: item.collidable,
           campaignBurrowable: item.burrowable === true,
           campaignBurrowDepth: item.burrowable === true ? item.burrowDepth : null,
+          campaignLavaVent: item.lavaVent === true,
+          campaignLavaVentRadius: item.lavaVent === true ? item.lavaVentRadius : null,
           campaignGeometrySize: { width: item.size.width, height: item.size.height, depth: item.size.depth }
         };
         if (item.collidable) {
