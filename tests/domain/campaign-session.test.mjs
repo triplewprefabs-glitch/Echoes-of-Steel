@@ -440,6 +440,57 @@ test("network clients cannot directly repair authoritative ship sectors", async 
   session.dispose();
 });
 
+test("campaign boss encounter keeps exactly three metallic worms in co-op and waits for all defeats", async () => {
+  const ctx = await load();
+  setup(ctx);
+  const spawned = [];
+  const despawned = [];
+  const players = Array.from({ length: 8 }, (_, index) => "pilot-" + (index + 1));
+  const session = ctx.MWCampaignSession.create({
+    BABYLON: {}, scene: {},
+    stage: {
+      id: "mission-7-worm-bosses",
+      objectives: [{ id: "lava-gate", type: "destroy", targetId: "lava-gate", description: "Open the lava route", count: 1 }],
+      bossEncounter: { triggerObjectiveId: "lava-gate" },
+      encounters: {
+        autoStart: false,
+        spawnPoints: [{ id: "worm-entry", anchorId: "ship-spawn", offset: { x: 0, y: 0, z: 0 } }],
+        waves: [{ units: [{
+          enemyDefinitionId: "giant-metallic-worm",
+          count: 3,
+          spawnPointId: "worm-entry",
+          scaleWithCoop: false
+        }] }]
+      }
+    },
+    cooperativePlayerIds: players,
+    originalMech: { mechDefinitionId: "starter", loadout: {} },
+    mechState: {}, resolveMechStats() {},
+    spawnEncounterEnemy(definitionId, meta) {
+      const id = "metal-worm-" + (spawned.length + 1);
+      spawned.push({ id, definitionId, meta });
+      return id;
+    },
+    despawnEncounterEnemy(id) { despawned.push(id); }
+  });
+  ctx.__campaignRuntimeOptions.onStructureDestroyed({ id: "lava-gate" });
+  assert.equal(session.getBossEncounterSnapshot().started, true);
+  session.update(0.016);
+  assert.equal(spawned.length, 3);
+  assert.ok(spawned.every(actor => actor.definitionId === "giant-metallic-worm"));
+  assert.equal(session.getCooperativeScaling().plannedEnemyCount, 0,
+    "fixed-count boss actors must not inflate the co-op ordinary-enemy budget");
+  assert.equal(session.getEncounterSnapshot().alive, 3);
+  assert.equal(session.reportEncounterEnemyDefeated("metal-worm-1"), true);
+  assert.equal(session.getEncounterSnapshot().state, "active");
+  assert.equal(session.reportEncounterEnemyDefeated("metal-worm-2"), true);
+  assert.equal(session.getEncounterSnapshot().state, "active");
+  assert.equal(session.reportEncounterEnemyDefeated("metal-worm-3"), true);
+  assert.equal(session.getEncounterSnapshot().state, "victory");
+  assert.deepEqual(despawned, ["metal-worm-1", "metal-worm-2", "metal-worm-3"]);
+  session.dispose();
+});
+
 test("campaign boss encounter waits for its objective trigger and then starts exactly once", async () => {
   const ctx = await load();
   const calls = setup(ctx);
