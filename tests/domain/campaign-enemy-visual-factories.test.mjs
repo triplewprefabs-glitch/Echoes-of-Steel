@@ -173,3 +173,12 @@ test("metallic worm attack events reach the dedicated visual callback", async ()
   assert.match(gameplay, /campaignBossLastAttack: attackEvent/);
   assert.match(visuals, /onAttack: function \(event\)[\s\S]*?wormAttackPulseRemaining = 0\.32/);
 });
+
+
+test("metallic worm lava emergence expands a dedicated ground ring", async () => {
+  const source = await readFile(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(source, /campaign-boss-worm-eruption-ring-/);
+  assert.match(source, /wormEruptionRing\.setEnabled\(erupting\)/);
+  assert.match(source, /wormVisualPhase === 'lava-emergence'[\s\S]*?eruptionScale = 0\.55 \+ progress \* 0\.95/);
+  assert.match(source, /wormEruptionRing\.scaling\.set\(eruptionScale, 1, eruptionScale\)/);
+});
