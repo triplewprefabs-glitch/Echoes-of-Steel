@@ -66,6 +66,13 @@
     spider_enemy: 'mw.mech.spider',
     flyer_enemy: 'mw.mech.flyer'
   };
+  var BOSS_VISUAL_IDS = {
+    enemy_ship: 'mw.boss.enemy-ship',
+    ground_cannon: 'mw.boss.ground-cannon',
+    flyer_mech: 'mw.boss.flyer-mech',
+    metal_worm: 'mw.boss.metal-worm',
+    superweapon: 'mw.boss.superweapon'
+  };
   function validateVisualConfig(value) {
     if (value == null) return null;
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -77,6 +84,12 @@
     var normalized = clone(value);
     if (value.bodyType != null && ['biped', 'spider', 'tank', 'flyer'].indexOf(value.bodyType) < 0) {
       throw new TypeError('Enemy visualConfig.bodyType must be biped, spider, tank or flyer');
+    }
+    if (value.archetype === 'boss') {
+      if (typeof value.bossType !== 'string' || !BOSS_VISUAL_IDS[value.bossType]) {
+        throw new TypeError('Enemy visualConfig.bossType must be enemy_ship, ground_cannon, flyer_mech, metal_worm or superweapon');
+      }
+      normalized.bossType = value.bossType;
     }
     if (value.archetype.indexOf('mech_') === 0 || value.archetype === 'spider_enemy' || value.archetype === 'flyer_enemy') {
       if (value.bodyType == null) {
@@ -130,7 +143,9 @@
     var visualConfig = validateVisualConfig(definition.visualConfig);
     var visualId = typeof definition.visualId === 'string' && definition.visualId.trim()
       ? definition.visualId
-      : visualConfig && ARCHETYPE_VISUAL_IDS[visualConfig.archetype];
+      : visualConfig && (visualConfig.archetype === 'boss'
+        ? BOSS_VISUAL_IDS[visualConfig.bossType]
+        : ARCHETYPE_VISUAL_IDS[visualConfig.archetype]);
     if (typeof visualId !== 'string' || !visualId.trim()) {
       throw new TypeError('Enemy definition.visualId must be a non-empty string or map from visualConfig.archetype');
     }
