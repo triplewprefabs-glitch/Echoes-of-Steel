@@ -4142,6 +4142,7 @@
         var parts = {};
         var wormLavaMaterial = null;
         var wormLavaRing = null;
+        var wormEruptionRing = null;
         function attach(mesh, position, material) {
           mesh.material = material;
           mesh.position.set(position[0], position[1], position[2]);
@@ -4188,6 +4189,10 @@
             { diameter: 1.9, thickness: 0.12, tessellation: 24 }, scene), [0, -0.48, 0], wormLavaMaterial);
           wormLavaRing.isPickable = false;
           wormLavaRing.setEnabled(true);
+          wormEruptionRing = attach(B.MeshBuilder.CreateTorus('campaign-boss-worm-eruption-ring-' + descriptor.id,
+            { diameter: 2.45, thickness: 0.16, tessellation: 24 }, scene), [0, -0.38, 0], wormLavaMaterial);
+          wormEruptionRing.isPickable = false;
+          wormEruptionRing.setEnabled(false);
           [parts.head, parts.jaw].concat(parts.segments).forEach(function (part) {
             if (part && typeof part.setEnabled === 'function') part.setEnabled(false);
           });
@@ -4313,6 +4318,11 @@
               if (typeof wormLavaRing.setEnabled === 'function') wormLavaRing.setEnabled(wormVisualPhase !== 'surface-attack');
               else wormLavaRing.isVisible = wormVisualPhase !== 'surface-attack';
             }
+            if (wormEruptionRing) {
+              var erupting = wormVisualPhase === 'lava-emergence';
+              if (typeof wormEruptionRing.setEnabled === 'function') wormEruptionRing.setEnabled(erupting);
+              else wormEruptionRing.isVisible = erupting;
+            }
           },
           onAttack: function (event) {
             if (!event || event.bossType !== 'metal_worm') return;
@@ -4349,6 +4359,11 @@
             if (wormLavaRing && wormVisualPhase !== 'surface-attack') {
               var pulse = (1 + Math.sin(wormAnimationTime * 4) * 0.08) * attackPulse;
               wormLavaRing.scaling.set(pulse, 1, pulse);
+            }
+            if (wormEruptionRing && wormVisualPhase === 'lava-emergence') {
+              var eruptionScale = 0.55 + progress * 0.95;
+              wormEruptionRing.scaling.set(eruptionScale, 1, eruptionScale);
+              wormEruptionRing.rotation.y = wormAnimationTime * 0.7;
             }
           }
         } : null;
