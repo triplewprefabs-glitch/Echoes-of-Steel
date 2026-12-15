@@ -205,7 +205,7 @@
         throw new TypeError('Enemy behavior.weaponSide must reference a registered weapon profile');
       }
       if (behavior.tactic != null && [
-        'intercept', 'standoff-strafe', 'swarm-dive', 'boss-aerial-sweep'
+        'intercept', 'standoff-strafe', 'swarm-dive', 'boss-aerial-sweep', 'boss-underground-lava'
       ].indexOf(behavior.tactic) < 0) {
         throw new TypeError('Enemy behavior.tactic is not supported');
       }
@@ -213,6 +213,22 @@
           visualConfig.bossType === 'flyer_mech' && behavior.tactic != null &&
           behavior.tactic !== 'boss-aerial-sweep') {
         throw new TypeError('Flying mech boss behavior.tactic must be boss-aerial-sweep');
+      }
+      if (behavior.tactic === 'boss-underground-lava') {
+        if (!visualConfig || visualConfig.archetype !== 'boss' || visualConfig.bossType !== 'metal_worm') {
+          throw new TypeError('boss-underground-lava tactic requires a metallic worm boss');
+        }
+        if (!Number.isFinite(behavior.bossPhaseDuration) || behavior.bossPhaseDuration <= 0) {
+          throw new TypeError('Metal worm boss behavior.bossPhaseDuration must be positive and finite');
+        }
+        if (behavior.wormAttackSequence != null &&
+            (!Array.isArray(behavior.wormAttackSequence) || behavior.wormAttackSequence.length < 2 ||
+             behavior.wormAttackSequence.length > 6 ||
+             behavior.wormAttackSequence.some(function (phase) {
+               return ['subterranean', 'lava-emergence', 'surface-attack'].indexOf(phase) < 0;
+             }))) {
+          throw new TypeError('Metal worm boss behavior.wormAttackSequence must contain 2 to 6 supported phases');
+        }
       }
       if (behavior.tactic === 'boss-aerial-sweep') {
         ['sweepDuration', 'bossPhaseDuration', 'diveSpeed'].forEach(function (key) {
