@@ -24,7 +24,7 @@
       return Object.assign({}, source, {
         units: source.units.map(function (unit) {
           return Object.assign({}, unit, {
-            count: Math.max(1, Math.ceil(unit.count * factor))
+            count: unit.scaleWithCoop === false ? unit.count : Math.max(1, Math.ceil(unit.count * factor))
           });
         })
       });
