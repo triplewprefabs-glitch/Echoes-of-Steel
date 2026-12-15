@@ -66,7 +66,7 @@
         if (!attack || !Number.isInteger(attack.attackIndex) || attack.attackIndex < 1 ||
             !validId(attack.targetId) || !Number.isFinite(attack.damage) || attack.damage <= 0 ||
             ['subterranean', 'lava-emergence', 'surface-attack', 'sweep', 'dive', 'volley'].indexOf(attack.phaseType) < 0 ||
-            (attack.attackType != null && attack.attackType !== 'underground-strike')) return null;
+            (attack.attackType != null && ['underground-strike', 'surface-strike'].indexOf(attack.attackType) < 0)) return null;
         lastAttack = {
           attackIndex: attack.attackIndex, targetId: attack.targetId,
           damage: attack.damage, phaseType: attack.phaseType,
