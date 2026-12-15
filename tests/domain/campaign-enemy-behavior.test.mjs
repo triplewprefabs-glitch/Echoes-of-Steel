@@ -141,10 +141,10 @@ test("flying mech boss cycles through sweep, dive and volley phases", async () =
     }
   });
   behavior.update(0.11);
-  behavior.update(0.11);
   assert.equal(behavior.getSnapshot().bossPhase, "dive");
   assert.equal(dives.length, 1);
   assert.equal(dives[0].speed, 6);
+  behavior.update(0.11);
   assert.equal(behavior.getSnapshot().bossPhase, "volley");
   assert.deepEqual(phases, ["sweep", "dive", "volley"]);
   assert.equal(attacks.length, 2);
