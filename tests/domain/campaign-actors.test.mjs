@@ -84,3 +84,39 @@ test("campaign actor factory propagates measured collision bounds to adapters an
   assert.equal(collider.metadata.campaignActorId, "mech-calibrated");
   factory.dispose();
 });
+
+
+test("flying mech campaign boss receives dedicated AI and cannot become a player mech", async () => {
+  const ctx = await load();
+  const visualRoot = { metadata: { visual: true } };
+  const physicsRoot = { metadata: { physics: true } };
+  const factory = ctx.MWCampaignActorFactory.create({
+    mechState: ctx.MWCampaignMechState.create(),
+    spawnMech() { throw new Error("boss must not use the player mech adapter"); },
+    spawnEnemy() { return { root: visualRoot, physicsRoot, dispose() {} }; },
+    enemyCatalog: {
+      resolve() {
+        return {
+          id: "boss-flyer-test",
+          visualConfig: { archetype: "boss", bossType: "flyer_mech" },
+          behavior: {
+            detectionRange: 40, attackRange: 12, attackCooldown: 0.8,
+            damage: 15, chaseSpeed: 4, weaponSide: "right"
+          }
+        };
+      }
+    }
+  });
+  const boss = factory.create({
+    id: "mission-06-boss", kind: "enemy", enemyDefinitionId: "boss-flyer-test"
+  }, { stageId: "mission-06" });
+  assert.equal(boss.instance.campaignBossActor, true);
+  assert.equal(boss.instance.campaignBossType, "flyer_mech");
+  assert.equal(boss.instance.pilotable, false);
+  assert.equal(boss.instance.campaignStealable, false);
+  assert.equal(boss.instance.campaignBehaviorConfig.tactic, "boss-aerial-sweep");
+  assert.equal(visualRoot.metadata.campaignPlayerMech, false);
+  assert.equal(physicsRoot.metadata.campaignStealable, false);
+  assert.throws(() => factory.claim("mission-06-boss"), /not a claimable/);
+  factory.dispose();
+});
