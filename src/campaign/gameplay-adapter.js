@@ -638,6 +638,82 @@
       return activeRig || pilot;
     }
 
+    var bossHealthBar = null;
+    function isBossEnemy(actor) {
+      var definition = actor && (actor.campaignEnemyDefinition || {});
+      var visualId = definition.visualId || '';
+      return !!(definition.visualConfig && definition.visualConfig.archetype === 'boss') ||
+        visualId.indexOf('mw.boss.') === 0;
+    }
+    function ensureBossHealthBar() {
+      if (bossHealthBar || !root.document || !root.document.createElement || !root.document.body) return bossHealthBar;
+      var panel = root.document.createElement('div');
+      panel.setAttribute('data-mw-campaign-boss-hud', 'true');
+      panel.style.position = 'fixed';
+      panel.style.left = '50%';
+      panel.style.top = '14px';
+      panel.style.transform = 'translateX(-50%)';
+      panel.style.width = 'min( min(560px, 72vw), 560px)';
+      panel.style.zIndex = '10000';
+      panel.style.pointerEvents = 'none';
+      panel.style.padding = '7px 12px 9px';
+      panel.style.background = 'rgba(8, 12, 18, 0.88)';
+      panel.style.border = '1px solid #64748b';
+      panel.style.boxSizing = 'border-box';
+      panel.style.display = 'none';
+      var label = root.document.createElement('div');
+      label.style.color = '#f8fafc';
+      label.style.font = 'bold 12px monospace';
+      label.style.textAlign = 'center';
+      label.style.letterSpacing = '1px';
+      label.style.marginBottom = '5px';
+      var track = root.document.createElement('div');
+      track.style.height = '12px';
+      track.style.background = '#27151a';
+      track.style.border = '1px solid #cbd5e1';
+      var fill = root.document.createElement('div');
+      fill.style.height = '100%';
+      fill.style.width = '100%';
+      fill.style.background = '#dc2626';
+      fill.style.transition = 'width 100ms linear';
+      track.appendChild(fill);
+      panel.appendChild(label);
+      panel.appendChild(track);
+      root.document.body.appendChild(panel);
+      bossHealthBar = { panel: panel, label: label, fill: fill };
+      return bossHealthBar;
+    }
+    function updateBossHealthBar(actor, health, maxHp) {
+      if (!isBossEnemy(actor)) return false;
+      var hud = ensureBossHealthBar();
+      if (!hud) return false;
+      var ratio = maxHp > 0 ? Math.max(0, Math.min(1, health / maxHp)) : 0;
+      hud.label.textContent = (actor.campaignEnemyDefinition.name || 'BOSS').toUpperCase();
+      hud.fill.style.width = (ratio * 100) + '%';
+      hud.fill.style.background = ratio <= 0.2 ? '#f97316' : '#dc2626';
+      hud.panel.style.display = health > 0 ? 'block' : 'none';
+      return true;
+    }
+    function initializeBossHealthBar() {
+      if (typeof actorFactory.getActors !== 'function') return;
+      var boss = actorFactory.getActors().find(function (actor) {
+        return actor && actor.campaignKind === 'enemy' && isBossEnemy(actor);
+      });
+      if (boss) {
+        var definition = boss.campaignEnemyDefinition || {};
+        var maxHp = Number(boss.maxHp) || Number(definition.stats && definition.stats.maxHp) || 0;
+        if (!(Number(boss.hp) > 0)) boss.hp = maxHp;
+        boss.maxHp = maxHp;
+        updateBossHealthBar(boss, boss.hp, maxHp);
+      }
+    }
+    function disposeBossHealthBar() {
+      if (bossHealthBar && bossHealthBar.panel && bossHealthBar.panel.parentNode) {
+        bossHealthBar.panel.parentNode.removeChild(bossHealthBar.panel);
+      }
+      bossHealthBar = null;
+    }
+
     function damageEnemy(actorId, amount, source, hitPosition) {
       if (!enemyAuthority) {
         var request = { targetType: 'enemy', actorId: actorId, damage: Number(amount), source: source || null, hitPosition: hitPosition || null };
@@ -676,6 +752,7 @@
         healthPercent <= 0.30 ? 'severe' :
         healthPercent <= 0.50 ? 'heavy' :
         healthPercent <= 0.75 ? 'damaged' : 'intact';
+      updateBossHealthBar(enemy, health, maxHp);
       var event = {
         actorId: actorId, actor: enemy, damage: before - health, health: health,
         maxHp: maxHp, healthPercent: healthPercent, stage: damageStage, source: source || null,
@@ -2170,6 +2247,7 @@
       if (disposed) return;
       disposed = true;
       enabled = false;
+      disposeBossHealthBar();
       if (root.removeEventListener) {
         root.removeEventListener('keydown', onKeyDown);
         root.removeEventListener('keyup', onKeyUp);
@@ -2211,6 +2289,7 @@
       catch (error) { dispose(); throw error; }
     }
     bindEnemyCombatAdapters();
+    initializeBossHealthBar();
     return Object.freeze({
       controller: controller,
       update: update,
