@@ -463,6 +463,7 @@ test("campaign boss encounter waits for its objective trigger and then starts ex
   assert.equal(session.reportObjectiveProgress("reactor-core", 1), true);
   assert.equal(session.getBossEncounterSnapshot().started, true);
   assert.equal(session.getEncounterSnapshot().state, "active");
+  session.update(0.016);
   assert.equal(calls.includes("actor:boss-trigger-stage:encounter:1"), true);
   assert.equal(session.startEncounters(), false);
   session.dispose();
