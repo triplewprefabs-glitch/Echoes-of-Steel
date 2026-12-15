@@ -2474,6 +2474,27 @@
         }
         var behaviorCallbacks = Object.assign({}, movementCallbacks || {},
           enemyRecord.instance.campaignBehaviorCallbacks || {}, callbacks || {});
+        if (enemyRecord.instance.campaignBossType === 'metal_worm') {
+          var wormVisualCallbacks = enemyRecord.instance.campaignBossVisualCallbacks ||
+            enemyRecord.instance.campaignBehaviorCallbacks || {};
+          var suppliedWormPhaseCallback = behaviorCallbacks.onAttackPhase;
+          var wormPhaseIndex = 0;
+          behaviorCallbacks.onAttackPhase = function (event) {
+            var phaseEvent = Object.assign({}, event, {
+              bossType: 'metal_worm', actorId: enemyActorId, phaseIndex: wormPhaseIndex++
+            });
+            [enemyRecord.instance.root, enemyRecord.instance.physicsRoot].forEach(function (node) {
+              if (!node || typeof node !== 'object') return;
+              node.metadata = Object.assign({}, node.metadata || {}, {
+                campaignBossPhase: phaseEvent.phaseType,
+                campaignBossPhaseIndex: phaseEvent.phaseIndex
+              });
+            });
+            if (typeof wormVisualCallbacks.onPhase === 'function') wormVisualCallbacks.onPhase(phaseEvent);
+            if (typeof suppliedWormPhaseCallback === 'function' &&
+                suppliedWormPhaseCallback !== wormVisualCallbacks.onPhase) suppliedWormPhaseCallback(phaseEvent);
+          };
+        }
         if (enemyRecord.instance.campaignBossType === 'flyer_mech') {
           var bossVisualCallbacks = enemyRecord.instance.campaignBossVisualCallbacks ||
             enemyRecord.instance.campaignBehaviorCallbacks || {};
