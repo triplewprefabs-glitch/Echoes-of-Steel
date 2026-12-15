@@ -239,3 +239,37 @@ test("enemy editor remains usable when browser storage is unavailable", async ()
   assert.equal(registry.lastSavePersisted(), false);
 });
 
+test("enemy archetypes resolve their registered campaign visual factories", async () => {
+  const ctx = await loadRegistry();
+  const expected = {
+    human_soldier: "mw.human.soldier",
+    human_bazooka: "mw.human.bazooka",
+    sphere_drone: "mw.drone.sphere",
+    war_tank: "mw.mech.tank",
+    walker: "mw.walker.assault",
+    land_mine: "mw.mine.land",
+    air_mine: "mw.mine.air",
+    ceiling_rail_turret: "mw.turret.ceiling-rail",
+    mech_biped: "mw.mech.biped",
+    spider_enemy: "mw.mech.spider",
+    flyer_enemy: "mw.mech.flyer"
+  };
+  for (const [archetype, visualId] of Object.entries(expected)) {
+    const resolved = ctx.MWCampaignEnemyRegistry.validate(definition({
+      visualId: undefined,
+      visualConfig: { archetype }
+    }));
+    assert.equal(resolved.visualId, visualId, archetype);
+  }
+  assert.equal(
+    ctx.MWCampaignEnemyRegistry.validate(definition({
+      visualId: "custom.final-boss",
+      visualConfig: { archetype: "boss" }
+    })).visualId,
+    "custom.final-boss"
+  );
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    visualId: undefined,
+    visualConfig: { archetype: "boss" }
+  })), /visualId/);
+});
