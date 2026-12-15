@@ -547,8 +547,9 @@ test("burrowable campaign terrain requires a solid unrotated platform and explic
   missingDepth.geometry[0].burrowable = true;
   assert.throws(() => schema.validateStage(missingDepth), /burrowDepth must be a positive finite number/);
   const nonPlatform = validStage();
-  nonPlatform.geometry[1].burrowable = true;
-  nonPlatform.geometry[1].burrowDepth = 1;
+  nonPlatform.geometry[0].kind = "structure";
+  nonPlatform.geometry[0].burrowable = true;
+  nonPlatform.geometry[0].burrowDepth = 1;
   assert.throws(() => schema.validateStage(nonPlatform), /burrowable requires a collidable platform/);
   const rotated = validStage();
   rotated.geometry[0].burrowable = true;
