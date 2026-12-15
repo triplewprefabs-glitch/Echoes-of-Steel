@@ -1744,9 +1744,10 @@
           velocityY = 0;
           actor.velocityY = 0;
           var ventId = selectedVent.metadata.sceneObjectId || selectedVent.id || null;
+          var surfaceId = activeBurrowSurface.metadata.sceneObjectId;
           activeBurrowState = null;
           if (visual && typeof visual.setEnabled === 'function') visual.setEnabled(true);
-          return { handled: true, actorId: burrowActorId, surfaceId: activeBurrowSurface.metadata.sceneObjectId, ventId: ventId, distance: selectedDistance };
+          return { handled: true, actorId: burrowActorId, surfaceId: surfaceId, ventId: ventId, distance: selectedDistance };
         } : undefined,
         attackUnderground: actor.campaignBossType === 'metal_worm' ? function (targetActorId, config) {
           if (!actor.campaignCombat || typeof actor.campaignCombat.damageTarget !== 'function' ||
