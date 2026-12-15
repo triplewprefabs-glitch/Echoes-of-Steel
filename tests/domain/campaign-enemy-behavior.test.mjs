@@ -103,6 +103,43 @@ test("metallic worm boss cycles through subterranean, lava emergence and surface
   assert.equal(behavior.getSnapshot().state, "attack");
 });
 
+test("three metallic worm behavior instances advance their attack cycles independently", async () => {
+  const api = await load();
+  const phaseEvents = [[], [], []];
+  const emergences = [0, 0, 0];
+  const behaviors = phaseEvents.map((phases, index) => api.create({
+    combat: createCombat(),
+    config: { ...config, tactic: "boss-underground-lava", bossPhaseDuration: 0.1 },
+    callbacks: {
+      moveToward() {},
+      moveUnderground() {},
+      emergeFromLava() { emergences[index]++; },
+      attackUnderground() {},
+      onAttackPhase(event) { phases.push(event.phaseType); }
+    }
+  }));
+
+  behaviors[0].update(0.05);
+  behaviors[0].update(0.05);
+  assert.deepEqual(phaseEvents[0], ["subterranean", "lava-emergence"]);
+  assert.equal(emergences[0], 1);
+
+  behaviors[1].update(0.05);
+  assert.deepEqual(phaseEvents[1], ["subterranean"]);
+  assert.equal(emergences[1], 0);
+
+  behaviors[2].update(0.05);
+  assert.deepEqual(phaseEvents[2], ["subterranean"]);
+  assert.equal(emergences[2], 0);
+
+  behaviors[1].update(0.05);
+  assert.deepEqual(phaseEvents[1], ["subterranean", "lava-emergence"]);
+  assert.equal(emergences[1], 1);
+  assert.deepEqual(phaseEvents[2], ["subterranean"]);
+  assert.equal(emergences[2], 0);
+  behaviors.forEach(behavior => behavior.dispose());
+});
+
 test("underground lava boss tactic requires a phase duration", async () => {
   const api = await load();
   assert.throws(() => api.create({
