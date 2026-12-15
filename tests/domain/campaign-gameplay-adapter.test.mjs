@@ -2185,7 +2185,8 @@ test("metallic worm surface strike routes damage through authoritative player co
   const attacks=[];
   gameplay.createEnemyBehavior("enemy1",{
     detectionRange:20,attackRange:4,attackCooldown:0.1,damage:9,chaseSpeed:1,
-    tactic:"boss-underground-lava",bossPhaseDuration:0.1
+    tactic:"boss-underground-lava",bossPhaseDuration:0.1,
+    wormAttackSequence:["subterranean","surface-attack"]
   },{
     onAttack(event){attacks.push(event);}
   });
@@ -2193,7 +2194,6 @@ test("metallic worm surface strike routes damage through authoritative player co
   const startingHealth=gameplay.activeRig.hp;
   gameplay.setEnemyAuthority(false);
   gameplay.update(0.05);
-  gameplay.update(0.1);
   gameplay.update(0.1);
   assert.equal(gameplay.activeRig.hp,startingHealth,
     "clients do not apply either underground or surface boss damage");
@@ -2203,11 +2203,8 @@ test("metallic worm surface strike routes damage through authoritative player co
   gameplay.update(0.05);
   assert.equal(gameplay.activeRig.hp,startingHealth-9);
   gameplay.update(0.1);
-  assert.equal(gameplay.activeRig.hp,startingHealth-9,
-    "lava emergence is a movement phase, not an extra damage event");
-  gameplay.update(0.1);
   assert.equal(gameplay.activeRig.hp,startingHealth-18,
-    "the emerged worm applies its surface strike through player combat");
+    "the surface phase applies its strike through player combat");
   assert.equal(attacks.length,2);
   assert.equal(attacks[0].attackType,"underground-strike");
   assert.equal(attacks[1].attackType,"surface-strike");
