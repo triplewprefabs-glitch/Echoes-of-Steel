@@ -34,7 +34,7 @@
 
   function normalizeEnemy(value) {
     if (!value || !validId(value.actorId) || !finiteVector(value.position)) return null;
-    return {
+    var normalized = {
       actorId: value.actorId,
       enemyDefinitionId: validId(value.enemyDefinitionId) ? value.enemyDefinitionId : null,
       spawnPosition: finiteVector(value.spawnPosition) ? copyVector(value.spawnPosition) : copyVector(value.position),
@@ -53,6 +53,32 @@
         return result;
       }, {}) : {}
     };
+    if (value.boss != null) {
+      var boss = value.boss;
+      var validBossType = boss && ['metal_worm', 'flyer_mech'].indexOf(boss.type) >= 0;
+      var validPhase = boss && ['subterranean', 'lava-emergence', 'surface-attack', 'sweep', 'dive', 'volley'].indexOf(boss.phase) >= 0;
+      if (!validBossType || !validPhase ||
+          !Number.isInteger(boss.phaseIndex) || boss.phaseIndex < 0 ||
+          !Number.isInteger(boss.attackIndex) || boss.attackIndex < 0) return null;
+      var lastAttack = null;
+      if (boss.lastAttack != null) {
+        var attack = boss.lastAttack;
+        if (!attack || !Number.isInteger(attack.attackIndex) || attack.attackIndex < 1 ||
+            !validId(attack.targetId) || !Number.isFinite(attack.damage) || attack.damage <= 0 ||
+            ['subterranean', 'lava-emergence', 'surface-attack', 'sweep', 'dive', 'volley'].indexOf(attack.phaseType) < 0 ||
+            (attack.attackType != null && attack.attackType !== 'underground-strike')) return null;
+        lastAttack = {
+          attackIndex: attack.attackIndex, targetId: attack.targetId,
+          damage: attack.damage, phaseType: attack.phaseType,
+          attackType: attack.attackType || null
+        };
+      }
+      normalized.boss = {
+        type: boss.type, phase: boss.phase, phaseIndex: boss.phaseIndex,
+        attackIndex: boss.attackIndex, lastAttack: lastAttack
+      };
+    }
+    return normalized;
   }
 
   function normalizeObjectiveSnapshot(value) {
