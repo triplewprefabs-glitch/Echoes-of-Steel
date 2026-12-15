@@ -145,7 +145,11 @@
           if (typeof callbacks.moveUnderground === 'function') callbacks.moveUnderground(target.position, config.chaseSpeed, dt);
           else callbacks.moveToward(target.position, config.chaseSpeed, dt);
           if (typeof callbacks.attackUnderground === 'function' && cooldown <= 1e-9) {
-            callbacks.attackUnderground(target.actorId, config);
+            var undergroundResult = callbacks.attackUnderground(target.actorId, config);
+            if (typeof callbacks.onAttack === 'function') callbacks.onAttack({
+              targetId: target.actorId, damage: config.damage, result: undergroundResult,
+              burstRemaining: 0, phaseType: wormPhase, attackType: 'underground-strike'
+            });
             cooldown = config.attackCooldown;
           }
           return finishFrame(dt);
