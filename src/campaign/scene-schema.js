@@ -353,6 +353,9 @@
         if (!Number.isInteger(unit.count) || unit.count < 1) {
           throw new TypeError(unitLabel + '.count must be a positive integer');
         }
+        if (unit.scaleWithCoop != null && typeof unit.scaleWithCoop !== 'boolean') {
+          throw new TypeError(unitLabel + '.scaleWithCoop must be boolean');
+        }
         if (!pointIds.has(unit.spawnPointId)) {
           throw new TypeError(unitLabel + '.spawnPointId must reference a configured encounter spawn point');
         }
