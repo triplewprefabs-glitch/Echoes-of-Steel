@@ -2513,7 +2513,30 @@
           if (!p || !['x', 'y', 'z'].every(function (key) { return Number.isFinite(p[key]); })) return null;
           var actorRecord = actorFactory.getActor(actor.campaignActorId);
           var spawnPosition = actorRecord && actorRecord.descriptor && actorRecord.descriptor.position;
-          return {
+          var bossType = actor.campaignBossType;
+          var bossNode = actor.root || actor.physicsRoot;
+          var bossMetadata = bossNode && bossNode.metadata || {};
+          var bossPhase = bossMetadata.campaignBossPhase;
+          var bossPhaseIndex = bossMetadata.campaignBossPhaseIndex;
+          var bossLastAttack = bossMetadata.campaignBossLastAttack;
+          var bossAttackIndex = Number.isInteger(bossMetadata.campaignBossAttackIndex)
+            ? bossMetadata.campaignBossAttackIndex
+            : (bossLastAttack && Number.isInteger(bossLastAttack.attackIndex) ? bossLastAttack.attackIndex : 0);
+          var bossState = ['metal_worm', 'flyer_mech'].indexOf(bossType) >= 0 &&
+            typeof bossPhase === 'string' && Number.isInteger(bossPhaseIndex) && bossPhaseIndex >= 0
+            ? {
+              type: bossType, phase: bossPhase, phaseIndex: bossPhaseIndex,
+              attackIndex: bossAttackIndex,
+              lastAttack: bossLastAttack && Number.isInteger(bossLastAttack.attackIndex) &&
+                typeof bossLastAttack.targetId === 'string' && Number.isFinite(bossLastAttack.damage) &&
+                bossLastAttack.damage > 0
+                ? {
+                  attackIndex: bossLastAttack.attackIndex, targetId: bossLastAttack.targetId,
+                  damage: bossLastAttack.damage, phaseType: bossLastAttack.phaseType,
+                  attackType: bossLastAttack.attackType || null
+                } : null
+            } : null;
+          var networkEnemy = {
             actorId: actor.campaignActorId,
             enemyDefinitionId: actorRecord && actorRecord.descriptor && actorRecord.descriptor.enemyDefinitionId || null,
             spawnPosition: spawnPosition && ['x', 'y', 'z'].every(function (key) { return Number.isFinite(spawnPosition[key]); })
@@ -2526,6 +2549,8 @@
             destroyed: actor.destroyed === true,
             parts: actor.campaignParts || actor.parts || {}
           };
+          if (bossState) networkEnemy.boss = bossState;
+          return networkEnemy;
         }).filter(Boolean) : [];
         return { player: player, enemies: enemies };
       },
@@ -2558,6 +2583,38 @@
         });
         enemy.destroyed = state.destroyed === true;
         record.descriptor.destroyed = enemy.destroyed;
+        if (state.boss && state.boss.type === enemy.campaignBossType) {
+          var bossMetadata = Object.assign({}, enemy.root && enemy.root.metadata || {}, {
+            campaignBossPhase: state.boss.phase,
+            campaignBossPhaseIndex: state.boss.phaseIndex,
+            campaignBossAttackIndex: state.boss.attackIndex
+          });
+          if (enemy.root) enemy.root.metadata = bossMetadata;
+          physics.metadata = Object.assign({}, physics.metadata || {}, bossMetadata);
+          var bossCallbacks = enemy.campaignBossVisualCallbacks || {};
+          var priorPhaseIndex = Number.isInteger(enemy.campaignNetworkBossPhaseIndex)
+            ? enemy.campaignNetworkBossPhaseIndex : -1;
+          if (state.boss.phaseIndex > priorPhaseIndex) {
+            enemy.campaignNetworkBossPhaseIndex = state.boss.phaseIndex;
+            if (typeof bossCallbacks.onPhase === 'function') bossCallbacks.onPhase({
+              bossType: state.boss.type, actorId: state.actorId,
+              phaseType: state.boss.phase, phaseIndex: state.boss.phaseIndex,
+              networkReplicated: true
+            });
+          }
+          var lastAttack = state.boss.lastAttack;
+          var priorAttackIndex = Number.isInteger(enemy.campaignNetworkBossAttackIndex)
+            ? enemy.campaignNetworkBossAttackIndex : 0;
+          if (lastAttack && lastAttack.attackIndex > priorAttackIndex) {
+            enemy.campaignNetworkBossAttackIndex = lastAttack.attackIndex;
+            if (typeof bossCallbacks.onAttack === 'function') bossCallbacks.onAttack({
+              bossType: state.boss.type, actorId: state.actorId,
+              attackIndex: lastAttack.attackIndex, targetId: lastAttack.targetId,
+              damage: lastAttack.damage, phaseType: lastAttack.phaseType,
+              attackType: lastAttack.attackType, networkReplicated: true
+            });
+          }
+        }
         if (enemy.destroyed) {
           if (typeof physics.setEnabled === 'function') physics.setEnabled(false);
           if (enemy.root && typeof enemy.root.setEnabled === 'function') enemy.root.setEnabled(false);
