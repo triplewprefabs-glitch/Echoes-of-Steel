@@ -95,7 +95,7 @@ test("metallic worm boss cycles through subterranean, lava emergence and surface
   assert.equal(attackEvents.length, 1);
   assert.equal(attackEvents[0].attackType, "underground-strike");
   assert.equal(attackEvents[0].phaseType, "subterranean");
-  assert.equal(attackEvents[0].targetId, "target");
+  assert.equal(attackEvents[0].targetId, "player");
   behavior.update(0.1);
   assert.equal(lavaEmergences.length, 1);
   behavior.update(0.1);
