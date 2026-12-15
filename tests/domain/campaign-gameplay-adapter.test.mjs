@@ -2059,6 +2059,7 @@ test("metallic worm movement callbacks hide during burrowing and reveal on lava 
   assert.match(source, /physics\.checkCollisions = true/);
   assert.match(source, /campaignLavaVent !== true/);
   assert.match(source, /campaignLavaVentRadius/);
+  assert.match(source, /campaignLavaVentBurrowSurfaceId !== activeBurrowSurface\.metadata\.sceneObjectId/);
   assert.match(source, /no-configured-lava-vent-in-range/);
   assert.match(source, /ventWithinBurrowSurface/);
   assert.match(source, /physics\.position\.x = selectedVent\.position\.x/);
