@@ -504,3 +504,30 @@ test("campaign actor collision bounds validate positive dimensions and finite of
   };
   assert.throws(() => schema.validateStage(invalidOffset), /collisionBounds.offset transform.y must be finite/);
 });
+
+test("campaign boss encounters require a destroy or eliminate objective and manual encounter start", async () => {
+  const schema = await loadSchema();
+  const stage = validStage({
+    objectives: [{ id: "reactor-core", type: "destroy", targetId: "reactor-core", description: "Destroy the base energy core" }],
+    geometry: [{
+      id: "floor-main", kind: "platform", position: { x: 60, y: 0, z: 0 },
+      size: { width: 120, height: 1, depth: 8 }, collidable: true, materialId: "industrial-floor"
+    }, {
+      id: "reactor-core", kind: "structure", position: { x: 60, y: 4, z: 0 },
+      size: { width: 2, height: 2, depth: 2 }, collidable: true, materialId: "reactor", destructible: true
+    }],
+    encounters: {
+      autoStart: false,
+      spawnPoints: [{ id: "boss-entry", anchorId: "floor-main", offset: { x: 20, y: 2, z: 0 } }],
+      waves: [{ units: [{ enemyDefinitionId: "boss-superweapon", count: 1, spawnPointId: "boss-entry" }] }]
+    },
+    bossEncounter: { triggerObjectiveId: "reactor-core" }
+  });
+  assert.equal(schema.validateStage(stage), true);
+  const autoStarted = structuredClone(stage);
+  autoStarted.encounters.autoStart = true;
+  assert.throws(() => schema.validateStage(autoStarted), /autoStart:false/);
+  const invalidTrigger = structuredClone(stage);
+  invalidTrigger.bossEncounter.triggerObjectiveId = "missing";
+  assert.throws(() => schema.validateStage(invalidTrigger), /destroy or eliminate objective/);
+});
