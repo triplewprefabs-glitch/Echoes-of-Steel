@@ -295,3 +295,42 @@ test("boss archetypes resolve each of the five campaign boss visuals", async () 
     visualConfig: { archetype: "boss" }
   })), /bossType/);
 });
+
+
+test("enemy registry validates dedicated flying boss phase configuration", async () => {
+  const ctx = await loadRegistry();
+  const valid = ctx.MWCampaignEnemyRegistry.validate(definition({
+    visualConfig: { archetype: "boss", bossType: "flyer_mech" },
+    weapons: { right: { speed: 18, damage: 14, cooldown: 0.35 } },
+    behavior: {
+      detectionRange: 30, attackRange: 10, attackCooldown: 0.35,
+      damage: 14, chaseSpeed: 4, weaponSide: "right",
+      tactic: "boss-aerial-sweep", bossPhaseDuration: 2.4,
+      diveSpeed: 7, volleyBurstCount: 4,
+      bossAttackSequence: ["sweep", "dive", "volley"]
+    }
+  }));
+  assert.equal(valid.behavior.tactic, "boss-aerial-sweep");
+  assert.equal(valid.behavior.bossAttackSequence.length, 3);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    visualConfig: { archetype: "boss", bossType: "flyer_mech" },
+    behavior: {
+      detectionRange: 30, attackRange: 10, attackCooldown: 1,
+      damage: 10, chaseSpeed: 3, tactic: "intercept"
+    }
+  })), /must be boss-aerial-sweep/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: {
+      detectionRange: 30, attackRange: 10, attackCooldown: 1,
+      damage: 10, chaseSpeed: 3, tactic: "boss-aerial-sweep",
+      bossAttackSequence: ["sweep", "teleport"]
+    }
+  })), /bossAttackSequence/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: {
+      detectionRange: 30, attackRange: 10, attackCooldown: 1,
+      damage: 10, chaseSpeed: 3, tactic: "boss-aerial-sweep",
+      volleyBurstCount: 13
+    }
+  })), /volleyBurstCount/);
+});
