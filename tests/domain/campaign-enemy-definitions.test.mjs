@@ -307,11 +307,13 @@ test("enemy registry validates dedicated flying boss phase configuration", async
       damage: 14, chaseSpeed: 4, weaponSide: "right",
       tactic: "boss-aerial-sweep", bossPhaseDuration: 2.4,
       diveSpeed: 7, volleyBurstCount: 4,
-      bossAttackSequence: ["sweep", "dive", "volley"]
+      bossAttackSequence: ["sweep", "dive", "volley"],
+      vulnerablePhases: ["volley"]
     }
   }));
   assert.equal(valid.behavior.tactic, "boss-aerial-sweep");
   assert.equal(valid.behavior.bossAttackSequence.length, 3);
+  assert.deepEqual(Array.from(valid.behavior.vulnerablePhases), ["volley"]);
   assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
     visualConfig: { archetype: "boss", bossType: "flyer_mech" },
     behavior: {
@@ -333,4 +335,18 @@ test("enemy registry validates dedicated flying boss phase configuration", async
       volleyBurstCount: 13
     }
   })), /volleyBurstCount/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: {
+      detectionRange: 30, attackRange: 10, attackCooldown: 1,
+      damage: 10, chaseSpeed: 3, tactic: "boss-aerial-sweep",
+      vulnerablePhases: ["sweep", "unknown"]
+    }
+  })), /vulnerablePhases/);
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    behavior: {
+      detectionRange: 30, attackRange: 10, attackCooldown: 1,
+      damage: 10, chaseSpeed: 3, tactic: "boss-aerial-sweep",
+      vulnerablePhases: ["volley", "volley"]
+    }
+  })), /vulnerablePhases/);
 });
