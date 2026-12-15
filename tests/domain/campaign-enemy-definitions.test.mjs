@@ -271,7 +271,7 @@ test("enemy archetypes resolve their registered campaign visual factories", asyn
   assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
     visualId: undefined,
     visualConfig: { archetype: "boss" }
-  })), /visualId/);
+  })), /bossType/);
 });
  
 test("boss archetypes resolve each of the five campaign boss visuals", async () => {
