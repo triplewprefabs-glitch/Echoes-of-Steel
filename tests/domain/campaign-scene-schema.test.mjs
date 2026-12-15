@@ -569,7 +569,7 @@ test("lava emergence vents require an explicit collidable platform and radius", 
   valid.geometry[0].burrowDepth = 1.2;
   valid.geometry[0].lavaVent = true;
   valid.geometry[0].lavaVentRadius = 3.5;
-  valid.geometry[0].burrowSurfaceId = "floor";
+  valid.geometry[0].burrowSurfaceId = "floor-main";
   assert.equal(schema.validateStage(valid), true);
   const unknownSurface = validStage();
   unknownSurface.geometry[0].lavaVent = true;
@@ -579,11 +579,11 @@ test("lava emergence vents require an explicit collidable platform and radius", 
   const nonBurrowableSurface = validStage();
   nonBurrowableSurface.geometry[0].lavaVent = true;
   nonBurrowableSurface.geometry[0].lavaVentRadius = 2;
-  nonBurrowableSurface.geometry[0].burrowSurfaceId = "floor";
+  nonBurrowableSurface.geometry[0].burrowSurfaceId = "floor-main";
   assert.throws(() => schema.validateStage(nonBurrowableSurface), /burrowSurfaceId must reference a collidable burrowable platform/);
   const missingRadius = validStage();
   missingRadius.geometry[0].lavaVent = true;
-  missingRadius.geometry[0].burrowSurfaceId = "floor";
+  missingRadius.geometry[0].burrowSurfaceId = "floor-main";
   assert.throws(() => schema.validateStage(missingRadius), /lavaVentRadius must be a positive finite number/);
   const invalidPlatform = validStage();
   invalidPlatform.geometry[0].kind = "structure";
