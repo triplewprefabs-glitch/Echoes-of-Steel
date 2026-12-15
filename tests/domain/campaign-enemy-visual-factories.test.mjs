@@ -100,3 +100,14 @@ test("flying mech boss is a dedicated non-stealable boss actor, not a player mec
   assert.match(session, /var isCampaignBoss = visualConfig\.archetype === 'boss'/);
   assert.match(session, /return !isCampaignBoss \|\| bossEncounterStarted/);
 });
+
+
+test("flying boss attack phase events are published to its visual actor metadata", async () => {
+  const factory = await readFile(new URL("../../src/campaign/actor-factory.js", import.meta.url), "utf8");
+  const gameplay = await readFile(new URL("../../src/campaign/gameplay-adapter.js", import.meta.url), "utf8");
+  assert.match(factory, /bossVisualConfig\.bossType === 'flyer_mech'[\s\S]*?campaignBehaviorConfig\.tactic = 'boss-aerial-sweep'/);
+  assert.match(gameplay, /campaignBossType === 'flyer_mech'[\s\S]*?onAttackPhase = function \(event\)/);
+  assert.match(gameplay, /campaignBossPhase: phaseEvent\.phaseType/);
+  assert.match(gameplay, /campaignBossPhaseIndex: phaseEvent\.phase/);
+  assert.match(gameplay, /suppliedBossPhaseCallback\(phaseEvent\)/);
+});
