@@ -79,7 +79,7 @@ test("metallic worm boss cycles through subterranean, lava emergence and surface
   const phases = [], undergroundMoves = [], lavaEmergences = [], undergroundAttacks = [], surfaceAttacks = [], attackEvents = [];
   const behavior = api.create({
     combat: createCombat(7),
-    config: { ...config, tactic: "boss-underground-lava", bossPhaseDuration: 0.1 },
+    config: { ...config, tactic: "boss-underground-lava", bossPhaseDuration: 0.1, attackCooldown: 0.1 },
     callbacks: {
       moveToward() {},
       moveUnderground(position, speed, dt) { undergroundMoves.push({ position, speed, dt }); },
