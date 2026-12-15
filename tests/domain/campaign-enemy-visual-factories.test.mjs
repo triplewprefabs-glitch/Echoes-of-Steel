@@ -169,7 +169,7 @@ test("metallic worm attack events reach the dedicated visual callback", async ()
   assert.match(behavior, /undergroundResult = callbacks\.attackUnderground\(target\.actorId, config\)/);
   assert.match(behavior, /attackType: 'underground-strike'/);
   assert.match(gameplay, /campaignBossType === 'metal_worm'[\s\S]*?onAttack = function \(event\)/);
-  assert.match(gameplay, /wormVisualCallbacks\.onAttack\\(attackEvent\\)/);
+  assert.match(gameplay, /wormVisualCallbacks\.onAttack\(attackEvent\)/);
   assert.match(gameplay, /campaignBossLastAttack: attackEvent/);
   assert.match(visuals, /onAttack: function \(event\)[\s\S]*?wormAttackPulseRemaining = 0\.32/);
 });
