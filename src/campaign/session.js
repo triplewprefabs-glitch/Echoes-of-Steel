@@ -29,7 +29,9 @@
       var encounters = stage.encounters;
       if (encounters && Array.isArray(encounters.waves)) {
         encounters.waves.forEach(function (wave) {
-          (wave.units || []).forEach(function (unit) { total += Number(unit.count) || 0; });
+          (wave.units || []).forEach(function (unit) {
+            if (unit.scaleWithCoop !== false) total += Number(unit.count) || 0;
+          });
         });
       }
       var defense = options.waveDefense || stage.waveDefense;
