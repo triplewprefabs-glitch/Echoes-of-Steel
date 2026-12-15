@@ -81,7 +81,9 @@ function setup(ctx, campaignRuntime, configureActors, callbacks, engine = B, eng
     resolvePlayerId: callbacks && callbacks.resolvePlayerId,
     onPickup: callbacks && callbacks.onPickup,
     onCheckpointActivated: callbacks && callbacks.onCheckpointActivated,
-    onEnemyDamageRequest: callbacks && callbacks.onEnemyDamageRequest
+    onEnemyDamageRequest: callbacks && callbacks.onEnemyDamageRequest,
+    onEnemyDamaged: callbacks && callbacks.onEnemyDamaged,
+    onEnemyDestroyed: callbacks && callbacks.onEnemyDestroyed
   });
   return {gameplay,scene,state,actors};
 }
