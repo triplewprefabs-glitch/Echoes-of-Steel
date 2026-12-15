@@ -80,7 +80,8 @@ function setup(ctx, campaignRuntime, configureActors, callbacks, engine = B, eng
     onRescue: callbacks && callbacks.onRescue,
     resolvePlayerId: callbacks && callbacks.resolvePlayerId,
     onPickup: callbacks && callbacks.onPickup,
-    onCheckpointActivated: callbacks && callbacks.onCheckpointActivated
+    onCheckpointActivated: callbacks && callbacks.onCheckpointActivated,
+    onEnemyDamageRequest: callbacks && callbacks.onEnemyDamageRequest
   });
   return {gameplay,scene,state,actors};
 }
@@ -2269,5 +2270,77 @@ test("replicated health keeps three metallic worm boss bars independent",async()
   assert.equal(rows["worm-1"].children[1].children[0].style.width,"70%");
   assert.equal(rows["worm-3"].children[1].children[0].style.width,"20%");
   assert.equal(hud.style.display,"flex","HUD remains visible while other worms are alive");
+  gameplay.dispose();
+});
+
+
+test("host damage applies independently to three metallic worm bosses and rejects post-defeat hits",async()=>{
+  const ctx=await load();
+  function element(){
+    return {
+      style:{},children:[],attributes:{},parentNode:null,
+      setAttribute(name,value){this.attributes[name]=value;},
+      appendChild(child){child.parentNode=this;this.children.push(child);return child;},
+      removeChild(child){this.children=this.children.filter(item=>item!==child);child.parentNode=null;}
+    };
+  }
+  ctx.document={body:element(),createElement:element};
+  const damageEvents=[],deathEvents=[];
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    for(let index=1;index<=3;index++){
+      const id="worm-"+index;
+      const definition={visualId:"mw.boss.metal-worm",name:"Giant Metallic Worm "+index,
+        visualConfig:{archetype:"boss"},stats:{maxHp:300}};
+      const instance={root:new FakeNode(id+"-visual"),campaignActorId:id,campaignKind:"enemy",
+        campaignBossType:"metal_worm",campaignBossActor:true,campaignEnemyDefinition:definition,
+        hp:300,maxHp:300,destroyed:false};
+      records[id]={descriptor:{id,kind:"enemy",position:{x:index,y:1,z:0},destroyed:false},
+        kind:"enemy",enemyDefinition:definition,instance};
+    }
+  },{
+    onEnemyDamaged:event=>damageEvents.push([event.actorId,event.health]),
+    onEnemyDestroyed:event=>deathEvents.push(event.actorId)
+  });
+  const results=[
+    gameplay.damageEnemy("worm-1",75,"player-1"),
+    gameplay.damageEnemy("worm-2",150,"player-2"),
+    gameplay.damageEnemy("worm-3",300,"player-1")
+  ];
+  assert.deepEqual(results.map(result=>result.health),[225,150,0]);
+  assert.deepEqual(results.map(result=>result.destroyed),[false,false,true]);
+  assert.deepEqual(["worm-1","worm-2","worm-3"].map(id=>actors[id].instance.hp),[225,150,0]);
+  assert.deepEqual(["worm-1","worm-2","worm-3"].map(id=>actors[id].descriptor.hp),[225,150,0]);
+  assert.deepEqual(damageEvents,[["worm-1",225],["worm-2",150],["worm-3",0]]);
+  assert.deepEqual(deathEvents,["worm-3"]);
+  const repeated=gameplay.damageEnemy("worm-3",100,"player-2");
+  assert.equal(repeated.ignored,true,"a destroyed worm cannot receive duplicate damage");
+  assert.equal(actors["worm-3"].instance.hp,0);
+  assert.deepEqual(deathEvents,["worm-3"],"death is emitted only once");
+  gameplay.dispose();
+});
+
+test("non-authoritative client forwards worm damage intent without changing boss health",async()=>{
+  const ctx=await load();
+  const requests=[];
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    const id="worm-client";
+    const definition={visualId:"mw.boss.metal-worm",name:"Giant Metallic Worm",
+      visualConfig:{archetype:"boss"},stats:{maxHp:300}};
+    const instance={root:new FakeNode(id+"-visual"),campaignActorId:id,campaignKind:"enemy",
+      campaignBossType:"metal_worm",campaignBossActor:true,campaignEnemyDefinition:definition,
+      hp:300,maxHp:300,destroyed:false};
+    records[id]={descriptor:{id,kind:"enemy",position:{x:1,y:1,z:0}},kind:"enemy",
+      enemyDefinition:definition,instance};
+  },{onEnemyDamageRequest:request=>{requests.push(request);return true;}});
+  gameplay.setEnemyAuthority(false);
+  const result=gameplay.damageEnemy("worm-client",45,"player-remote",{x:2,y:3,z:0});
+  assert.equal(result.pending,true);
+  assert.equal(actors["worm-client"].instance.hp,300,"client cannot mutate authoritative boss HP");
+  assert.equal(requests.length,1);
+  assert.equal(requests[0].targetType,"enemy");
+  assert.equal(requests[0].actorId,"worm-client");
+  assert.equal(requests[0].damage,45);
+  assert.equal(requests[0].source,"player-remote");
+  assert.deepEqual(requests[0].hitPosition,{x:2,y:3,z:0});
   gameplay.dispose();
 });
