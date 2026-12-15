@@ -2118,3 +2118,56 @@ test("metallic worm underground strike damages the player only on the authoritat
     "out-of-range strike attempts must not emit successful-hit feedback");
   gameplay.dispose();
 });
+
+
+test("remote metallic worm boss phases and attacks update visuals exactly once",async()=>{
+  const ctx=await load();
+  const phaseEvents=[],attackEvents=[];
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    const worm=records.enemy1.instance;
+    worm.campaignBossType="metal_worm";
+    worm.campaignBossVisualCallbacks={
+      onPhase(event){phaseEvents.push(event);},
+      onAttack(event){attackEvents.push(event);}
+    };
+  });
+  const base={
+    actorId:"enemy1",position:{x:3,y:1.78,z:0},hp:280,maxHp:300,
+    facing:1,destroyed:false,parts:{},
+    boss:{
+      type:"metal_worm",phase:"subterranean",phaseIndex:4,attackIndex:2,
+      lastAttack:{
+        attackIndex:2,targetId:"campaign-player",damage:7,
+        phaseType:"subterranean",attackType:"underground-strike"
+      }
+    }
+  };
+  assert.equal(gameplay.applyNetworkEnemyState(base),true);
+  assert.equal(phaseEvents.length,1);
+  assert.equal(phaseEvents[0].phaseType,"subterranean");
+  assert.equal(phaseEvents[0].networkReplicated,true);
+  assert.equal(attackEvents.length,1);
+  assert.equal(attackEvents[0].damage,7);
+  assert.equal(attackEvents[0].networkReplicated,true);
+
+  assert.equal(gameplay.applyNetworkEnemyState(base),true);
+  assert.equal(phaseEvents.length,1,"duplicate phase snapshots do not replay phase animations");
+  assert.equal(attackEvents.length,1,"duplicate attack snapshots do not replay hit feedback");
+
+  const next={
+    ...base,
+    boss:{
+      type:"metal_worm",phase:"surface-attack",phaseIndex:5,attackIndex:3,
+      lastAttack:{
+        attackIndex:3,targetId:"campaign-player",damage:11,
+        phaseType:"surface-attack",attackType:null
+      }
+    }
+  };
+  assert.equal(gameplay.applyNetworkEnemyState(next),true);
+  assert.equal(phaseEvents.length,2);
+  assert.equal(phaseEvents[1].phaseType,"surface-attack");
+  assert.equal(attackEvents.length,2);
+  assert.equal(attackEvents[1].damage,11);
+  gameplay.dispose();
+});
