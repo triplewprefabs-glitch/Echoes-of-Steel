@@ -658,7 +658,10 @@
           kind: item.kind,
           prefabId: item.prefabId || null,
           materialId: item.materialId || null,
-          collidable: item.collidable
+          collidable: item.collidable,
+          campaignBurrowable: item.burrowable === true,
+          campaignBurrowDepth: item.burrowable === true ? item.burrowDepth : null,
+          campaignGeometrySize: { width: item.size.width, height: item.size.height, depth: item.size.depth }
         };
         if (item.collidable) {
           var supportNode = {
