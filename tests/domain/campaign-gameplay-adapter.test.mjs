@@ -2054,4 +2054,7 @@ test("metallic worm movement callbacks hide during burrowing and reveal on lava 
   assert.match(source, /visual\.setEnabled\(false\);[\s\S]*?moveToward\(position, speed, dt\)/);
   assert.match(source, /emergeFromLava: actor\.campaignBossType === 'metal_worm' \? function \(\)/);
   assert.match(source, /visual\.setEnabled\(true\)/);
+  assert.match(source, /attackUnderground: actor\.campaignBossType === 'metal_worm' \? function \(targetActorId, config\)/);
+  assert.match(source, /worm-target-out-of-range/);
+  assert.match(source, /actor\.campaignCombat\.damageTarget\(targetActorId, damage\)/);
 });
