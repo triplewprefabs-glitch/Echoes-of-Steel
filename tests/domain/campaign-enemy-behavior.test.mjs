@@ -266,7 +266,7 @@ test("metallic worm emits an attack event only after combat confirms applied dam
   assert.equal(attacks.length, 0, "out-of-range or rejected strikes must not trigger hit feedback");
 
   result = { handled: true, ignored: false, applied: 3 };
-  behavior.update(1.05);
+  for (let i = 0; i < 4; i++) behavior.update(0.25);
   assert.equal(attacks.length, 1);
   assert.equal(attacks[0].damage, 3, "visual feedback reports actual applied damage");
   assert.equal(attacks[0].attackType, "underground-strike");
