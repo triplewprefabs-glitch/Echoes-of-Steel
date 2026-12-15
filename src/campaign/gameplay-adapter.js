@@ -694,6 +694,16 @@
       hud.panel.style.display = health > 0 ? 'block' : 'none';
       return true;
     }
+    function refreshBossHealthBar(actorId) {
+      var record = actorId && actorFactory.getActor(actorId);
+      var actor = record && record.instance;
+      if (!actor || !isBossEnemy(actor)) return false;
+      var definition = record.enemyDefinition || actor.campaignEnemyDefinition || {};
+      var maxHp = Number(actor.maxHp) || Number(definition.stats && definition.stats.maxHp) || 0;
+      if (!(Number(actor.hp) > 0)) actor.hp = maxHp;
+      actor.maxHp = maxHp;
+      return updateBossHealthBar(actor, actor.hp, maxHp);
+    }
     function initializeBossHealthBar() {
       if (typeof actorFactory.getActors !== 'function') return;
       var boss = actorFactory.getActors().find(function (actor) {
@@ -2300,6 +2310,7 @@
       damageActor: damageActor,
       damageEnemy: damageEnemy,
       damageEnemyPart: damageEnemyPart,
+      refreshBossHealthBar: refreshBossHealthBar,
       getDetachedParts: function () { return detachedParts.slice(); },
       getBloodEffects: function () { return bloodEffects.map(function (effect) { return { puddle: effect.puddle, droplets: effect.droplets.map(function (drop) { return drop.mesh; }) }; }); },
       getProjectiles: function () { return projectiles.slice(); },
