@@ -1774,6 +1774,38 @@
           physics.metadata = Object.assign({}, physics.metadata || {}, metadata);
           return result;
         } : undefined,
+        attackSurface: actor.campaignBossType === 'metal_worm' ? function (targetActorId, config) {
+          if (!actor.campaignCombat || typeof actor.campaignCombat.damageTarget !== 'function' ||
+              !targetActorId || !config) return { handled: false, ignored: true, reason: 'worm-combat-unavailable' };
+          if (activeBurrowState && activeBurrowState.actor === actor) {
+            return { handled: false, ignored: true, reason: 'worm-still-underground' };
+          }
+          if (physics.checkCollisions !== true || (visual && typeof visual.isEnabled === 'function' && !visual.isEnabled())) {
+            return { handled: false, ignored: true, reason: 'worm-not-surface-visible' };
+          }
+          var target = actor.campaignCombat.findTarget(Number(config.detectionRange) || Infinity);
+          if (!target || target.actorId !== targetActorId || !target.position) {
+            return { handled: false, ignored: true, reason: 'worm-target-unavailable' };
+          }
+          var attackRange = Number(config.attackRange);
+          var distance = Math.hypot(target.position.x - physics.position.x,
+            (Number(target.position.y) || 0) - physics.position.y,
+            (Number(target.position.z) || 0) - physics.position.z);
+          if (!Number.isFinite(attackRange) || attackRange <= 0 || distance > attackRange) {
+            return { handled: false, ignored: true, reason: 'worm-target-out-of-range', distance: distance };
+          }
+          var damage = Number(config.damage);
+          var result = actor.campaignCombat.damageTarget(targetActorId, damage);
+          var metadata = Object.assign({}, visual && visual.metadata || physics.metadata || {}, {
+            campaignBossLastSurfaceAttack: {
+              targetActorId: targetActorId, distance: distance, damage: damage,
+              handled: !!(result && result.handled), timestamp: Date.now()
+            }
+          });
+          if (visual) visual.metadata = metadata;
+          physics.metadata = Object.assign({}, physics.metadata || {}, metadata);
+          return result;
+        } : undefined,
         patrol: function (dt) {
           if (!patrolPoints.length) return;
           var point = patrolPoints[patrolIndex];
