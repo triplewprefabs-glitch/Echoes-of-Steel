@@ -597,3 +597,27 @@ test("lava emergence vents require an explicit collidable platform and radius", 
   invalidFlag.geometry[0].lavaVent = "yes";
   assert.throws(() => schema.validateStage(invalidFlag), /lavaVent must be boolean/);
 });
+
+
+test("giant metallic worm encounter requires exactly three bosses outside coop scaling", async () => {
+  const schema = await loadSchema();
+  const stage = validStage({
+    encounters: {
+      spawnPoints: [{ id: "worm-entry", anchorId: "floor-main" }],
+      waves: [{ units: [{
+        enemyDefinitionId: "giant-metallic-worm", count: 3,
+        spawnPointId: "worm-entry", scaleWithCoop: false
+      }] }]
+    }
+  });
+  assert.equal(schema.validateStage(stage), true);
+  const tooFew = structuredClone(stage);
+  tooFew.encounters.waves[0].units[0].count = 2;
+  assert.throws(() => schema.validateStage(tooFew), /exactly three fixed-count bosses/);
+  const coopScaled = structuredClone(stage);
+  coopScaled.encounters.waves[0].units[0].scaleWithCoop = true;
+  assert.throws(() => schema.validateStage(coopScaled), /exactly three fixed-count bosses/);
+  const omittedFlag = structuredClone(stage);
+  delete omittedFlag.encounters.waves[0].units[0].scaleWithCoop;
+  assert.throws(() => schema.validateStage(omittedFlag), /exactly three fixed-count bosses/);
+});
