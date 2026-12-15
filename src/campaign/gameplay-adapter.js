@@ -2498,7 +2498,9 @@
               actorId: enemyActorId,
               attackIndex: bossAttackIndex,
               phaseType: enemyRecord.instance.root && enemyRecord.instance.root.metadata
-                ? enemyRecord.instance.root.metadata.campaignBossPhase || 'sweep' : 'sweep'
+                ? enemyRecord.instance.root.metadata.campaignBossPhase || 'sweep' : 'sweep',
+              weaponSide: normalizedConfig.weaponSide || null,
+              projectileId: event && event.result && event.result.projectileId || null
             });
             [enemyRecord.instance.root, enemyRecord.instance.physicsRoot].forEach(function (node) {
               if (!node || typeof node !== 'object') return;
@@ -2508,6 +2510,12 @@
               });
             });
             if (typeof bossVisualCallbacks.onAttack === 'function') bossVisualCallbacks.onAttack(attackEvent);
+            if (attackEvent.projectileId !== null && event.result && event.result.handled === true &&
+                typeof bossVisualCallbacks.onProjectile === 'function') {
+              bossVisualCallbacks.onProjectile(Object.assign({}, attackEvent, {
+                projectileSpawned: true
+              }));
+            }
             if (typeof suppliedBossAttackCallback === 'function') suppliedBossAttackCallback(attackEvent);
           };
         }
