@@ -4111,6 +4111,61 @@
         };
       }
 
+      function createCampaignDeviceVisual(descriptor, definition, deviceType) {
+        var root = new B.TransformNode('campaign-' + deviceType + '-' + descriptor.id, scene);
+        var shellMaterial = createSimpleColorMat('campaign-device-shell-' + descriptor.id, '#64748b', 1);
+        var accentMaterial = createSimpleColorMat('campaign-device-accent-' + descriptor.id, '#0ea5e9', 1, '#38bdf8');
+        var darkMaterial = mats.darkGunmetal;
+        var parts = {};
+        function attach(mesh, position, material) {
+          mesh.material = material;
+          mesh.position.set(position[0], position[1], position[2]);
+          mesh.parent = root;
+          return mesh;
+        }
+        if (deviceType === 'sphere_drone') {
+          parts.core = attach(B.MeshBuilder.CreateSphere('campaign-drone-core-' + descriptor.id,
+            { diameter: 0.72, segments: 12 }, scene), [0, 0, 0], shellMaterial);
+          parts.sensor = attach(B.MeshBuilder.CreateSphere('campaign-drone-sensor-' + descriptor.id,
+            { diameter: 0.22, segments: 10 }, scene), [0.28, 0.05, 0.22], accentMaterial);
+          parts.thrusterL = attach(B.MeshBuilder.CreateCylinder('campaign-drone-thruster-l-' + descriptor.id,
+            { height: 0.34, diameter: 0.18 }, scene), [0, 0, -0.43], darkMaterial);
+          parts.thrusterR = attach(B.MeshBuilder.CreateCylinder('campaign-drone-thruster-r-' + descriptor.id,
+            { height: 0.34, diameter: 0.18 }, scene), [0, 0, 0.43], darkMaterial);
+        } else if (deviceType === 'air_mine') {
+          parts.core = attach(B.MeshBuilder.CreateSphere('campaign-air-mine-core-' + descriptor.id,
+            { diameter: 0.52, segments: 10 }, scene), [0, 0, 0], shellMaterial);
+          parts.trigger = attach(B.MeshBuilder.CreateSphere('campaign-air-mine-trigger-' + descriptor.id,
+            { diameter: 0.18, segments: 8 }, scene), [0, 0.30, 0], accentMaterial);
+          parts.spikeTop = attach(B.MeshBuilder.CreateCylinder('campaign-air-mine-spike-top-' + descriptor.id,
+            { height: 0.30, diameterTop: 0.04, diameterBottom: 0.13 }, scene), [0, 0.38, 0], darkMaterial);
+          parts.spikeBottom = attach(B.MeshBuilder.CreateCylinder('campaign-air-mine-spike-bottom-' + descriptor.id,
+            { height: 0.30, diameterTop: 0.13, diameterBottom: 0.04 }, scene), [0, -0.38, 0], darkMaterial);
+          parts.spikeLeft = attach(B.MeshBuilder.CreateCylinder('campaign-air-mine-spike-left-' + descriptor.id,
+            { height: 0.30, diameterTop: 0.04, diameterBottom: 0.13 }, scene), [-0.38, 0, 0], darkMaterial);
+          parts.spikeRight = attach(B.MeshBuilder.CreateCylinder('campaign-air-mine-spike-right-' + descriptor.id,
+            { height: 0.30, diameterTop: 0.04, diameterBottom: 0.13 }, scene), [0.38, 0, 0], darkMaterial);
+          parts.spikeLeft.rotation.z = Math.PI / 2;
+          parts.spikeRight.rotation.z = Math.PI / 2;
+        }
+        var campaignParts = null;
+        if (definition.parts) {
+          campaignParts = {};
+          Object.keys(definition.parts).forEach(function (partId) {
+            campaignParts[partId] = resolveCampaignMechPart(parts, definition.parts[partId].visualRef);
+          });
+        }
+        return {
+          root: root,
+          campaignParts: campaignParts,
+          dispose: function () {
+            if (root && typeof root.dispose === 'function') root.dispose(false, false);
+            if (shellMaterial && typeof shellMaterial.dispose === 'function') shellMaterial.dispose();
+            if (accentMaterial && typeof accentMaterial.dispose === 'function') accentMaterial.dispose();
+          }
+        };
+      }
+
       function registerBuiltInCampaignMechVisuals() {
         [
           { visualId: 'mw.mech.biped', bodyType: 'biped' },
@@ -4127,6 +4182,12 @@
         });
         registerCampaignEnemyVisual('mw.human.bazooka', function (descriptor, context, definition) {
           return createCampaignHumanVisual(descriptor, definition, true);
+        });
+        registerCampaignEnemyVisual('mw.drone.sphere', function (descriptor, context, definition) {
+          return createCampaignDeviceVisual(descriptor, definition, 'sphere_drone');
+        });
+        registerCampaignEnemyVisual('mw.mine.air', function (descriptor, context, definition) {
+          return createCampaignDeviceVisual(descriptor, definition, 'air_mine');
         });
       }
 
