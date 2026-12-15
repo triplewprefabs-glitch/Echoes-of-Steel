@@ -273,3 +273,25 @@ test("enemy archetypes resolve their registered campaign visual factories", asyn
     visualConfig: { archetype: "boss" }
   })), /visualId/);
 });
+ 
+test("boss archetypes resolve each of the five campaign boss visuals", async () => {
+  const ctx = await loadRegistry();
+  const expected = {
+    enemy_ship: "mw.boss.enemy-ship",
+    ground_cannon: "mw.boss.ground-cannon",
+    flyer_mech: "mw.boss.flyer-mech",
+    metal_worm: "mw.boss.metal-worm",
+    superweapon: "mw.boss.superweapon"
+  };
+  for (const [bossType, visualId] of Object.entries(expected)) {
+    const resolved = ctx.MWCampaignEnemyRegistry.validate(definition({
+      visualId: undefined,
+      visualConfig: { archetype: "boss", bossType }
+    }));
+    assert.equal(resolved.visualId, visualId, bossType);
+  }
+  assert.throws(() => ctx.MWCampaignEnemyRegistry.validate(definition({
+    visualId: undefined,
+    visualConfig: { archetype: "boss" }
+  })), /bossType/);
+});
