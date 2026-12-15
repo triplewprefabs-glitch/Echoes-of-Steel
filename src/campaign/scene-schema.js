@@ -396,6 +396,22 @@
         }
       });
     }
+    if (stage.bossEncounter != null) {
+      var bossEncounter = stage.bossEncounter;
+      if (!bossEncounter || typeof bossEncounter !== 'object' || Array.isArray(bossEncounter)) {
+        throw new TypeError('stage.bossEncounter must be an object');
+      }
+      requireText(bossEncounter.triggerObjectiveId, 'stage.bossEncounter.triggerObjectiveId');
+      if (!stage.encounters || stage.encounters.autoStart !== false) {
+        throw new TypeError('boss encounters require stage.encounters with autoStart:false');
+      }
+      var triggerObjective = (stage.objectives || []).find(function (objective) {
+        return objective.id === bossEncounter.triggerObjectiveId;
+      });
+      if (!triggerObjective || ['destroy', 'eliminate'].indexOf(triggerObjective.type) < 0) {
+        throw new TypeError('bossEncounter.triggerObjectiveId must reference a destroy or eliminate objective');
+      }
+    }
     if (!Array.isArray(stage.geometry) || !Array.isArray(stage.actors)) {
       throw new TypeError('stage geometry and actors must be arrays');
     }
