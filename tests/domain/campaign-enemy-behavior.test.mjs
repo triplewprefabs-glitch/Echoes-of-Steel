@@ -76,7 +76,7 @@ test("enemy behavior rejects unknown aerial tactics", async () => {
 
 test("metallic worm boss cycles through subterranean, lava emergence and surface attack phases", async () => {
   const api = await load();
-  const phases = [], undergroundMoves = [], lavaEmergences = [], undergroundAttacks = [], attackEvents = [];
+  const phases = [], undergroundMoves = [], lavaEmergences = [], undergroundAttacks = [], surfaceAttacks = [], attackEvents = [];
   const behavior = api.create({
     combat: createCombat(7),
     config: { ...config, tactic: "boss-underground-lava", bossPhaseDuration: 0.1 },
@@ -85,6 +85,10 @@ test("metallic worm boss cycles through subterranean, lava emergence and surface
       moveUnderground(position, speed, dt) { undergroundMoves.push({ position, speed, dt }); },
       emergeFromLava(position, dt) { lavaEmergences.push({ position, dt }); },
       attackUnderground(id, options) { undergroundAttacks.push({ id, damage: options.damage }); return { handled: true, ignored: false, applied: options.damage }; },
+      attackSurface(id, options) {
+        surfaceAttacks.push({ id, damage: options.damage });
+        return { handled: true, ignored: false, applied: options.damage - 1 };
+      },
       onAttackPhase(event) { phases.push(event.phaseType); },
       onAttack(event) { attackEvents.push(event); }
     }
@@ -100,6 +104,12 @@ test("metallic worm boss cycles through subterranean, lava emergence and surface
   assert.equal(lavaEmergences.length, 1);
   behavior.update(0.1);
   assert.equal(phases.join(","), "subterranean,lava-emergence,surface-attack");
+  assert.equal(surfaceAttacks.length, 1);
+  assert.deepEqual(surfaceAttacks[0], { id: "player", damage: 5 });
+  assert.equal(attackEvents.length, 2);
+  assert.equal(attackEvents[1].attackType, "surface-strike");
+  assert.equal(attackEvents[1].phaseType, "surface-attack");
+  assert.equal(attackEvents[1].damage, 4, "surface feedback reports the actual damage returned by combat");
   assert.equal(behavior.getSnapshot().state, "attack");
 });
 
