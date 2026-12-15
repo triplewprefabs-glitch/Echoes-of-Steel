@@ -172,6 +172,8 @@
       }
     }
     var normalized = clone(definition);
+    if (visualConfig) normalized.visualConfig = visualConfig;
+    else delete normalized.visualConfig;
     if (parts) normalized.parts = parts;
     else delete normalized.parts;
     if (Object.keys(partCollisionBounds).length) normalized.partCollisionBounds = partCollisionBounds;
