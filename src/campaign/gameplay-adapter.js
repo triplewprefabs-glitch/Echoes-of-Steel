@@ -737,6 +737,9 @@
       }
       var enemy = record.instance;
       var definition = record.enemyDefinition || enemy.campaignEnemyDefinition || {};
+      if (typeof options.canDamageEnemy === 'function' && !options.canDamageEnemy(record, enemy, null)) {
+        return { handled: true, ignored: true, reason: 'boss-fight-not-active', health: Number(enemy.hp) || 0, actorId: actorId };
+      }
       var stats = definition.stats || {};
       var maxHp = Number(enemy.maxHp) > 0 ? Number(enemy.maxHp) : Number(stats.maxHp);
       if (!Number.isFinite(maxHp) || maxHp <= 0) {
@@ -912,6 +915,9 @@
         return { handled: false, ignored: true, reason: 'unknown-enemy', actorId: actorId, partId: partId };
       }
       var enemy = record.instance;
+      if (typeof options.canDamageEnemy === 'function' && !options.canDamageEnemy(record, enemy, partId)) {
+        return { handled: true, ignored: true, reason: 'boss-fight-not-active', actorId: actorId, partId: partId, health: 0 };
+      }
       var parts = enemy.campaignParts || enemy.parts || {};
       var part = parts[partId];
       if (!part || typeof part !== 'object') {
