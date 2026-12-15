@@ -2458,6 +2458,24 @@
         }
         var behaviorCallbacks = Object.assign({}, movementCallbacks || {},
           enemyRecord.instance.campaignBehaviorCallbacks || {}, callbacks || {});
+        if (enemyRecord.instance.campaignBossType === 'flyer_mech') {
+          var suppliedBossPhaseCallback = behaviorCallbacks.onAttackPhase;
+          behaviorCallbacks.onAttackPhase = function (event) {
+            var phaseEvent = Object.assign({}, event, {
+              bossType: 'flyer_mech',
+              actorId: enemyActorId
+            });
+            [enemyRecord.instance.root, enemyRecord.instance.physicsRoot].forEach(function (node) {
+              if (!node || typeof node !== 'object') return;
+              node.metadata = Object.assign({}, node.metadata || {}, {
+                campaignBossPhase: phaseEvent.phaseType,
+                campaignBossPhaseIndex: phaseEvent.phase,
+                campaignBossAttackDirection: phaseEvent.direction
+              });
+            });
+            if (typeof suppliedBossPhaseCallback === 'function') suppliedBossPhaseCallback(phaseEvent);
+          };
+        }
         var behavior = root.MWCampaignEnemyBehavior.create({
           combat: createEnemyCombatAdapter(enemyActorId),
           config: normalizedConfig,
