@@ -2489,7 +2489,8 @@
               });
             });
             if (typeof bossVisualCallbacks.onPhase === 'function') bossVisualCallbacks.onPhase(phaseEvent);
-            if (typeof suppliedBossPhaseCallback === 'function') suppliedBossPhaseCallback(phaseEvent);
+            if (typeof suppliedBossPhaseCallback === 'function' &&
+                suppliedBossPhaseCallback !== bossVisualCallbacks.onPhase) suppliedBossPhaseCallback(phaseEvent);
           };
           behaviorCallbacks.onAttack = function (event) {
             bossAttackIndex += 1;
@@ -2510,13 +2511,14 @@
               });
             });
             if (typeof bossVisualCallbacks.onAttack === 'function') bossVisualCallbacks.onAttack(attackEvent);
-            if (attackEvent.projectileId !== null && event.result && event.result.handled === true &&
+            if (attackEvent.projectileId !== null && event && event.result && event.result.handled === true &&
                 typeof bossVisualCallbacks.onProjectile === 'function') {
               bossVisualCallbacks.onProjectile(Object.assign({}, attackEvent, {
                 projectileSpawned: true
               }));
             }
-            if (typeof suppliedBossAttackCallback === 'function') suppliedBossAttackCallback(attackEvent);
+            if (typeof suppliedBossAttackCallback === 'function' &&
+                suppliedBossAttackCallback !== bossVisualCallbacks.onAttack) suppliedBossAttackCallback(attackEvent);
           };
         }
         var behavior = root.MWCampaignEnemyBehavior.create({
