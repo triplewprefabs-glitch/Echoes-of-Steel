@@ -57,6 +57,18 @@
     var sweepPhase = 0;
     var bossPhaseIndex = 0;
     var bossPhase = 'sweep';
+    var bossPhaseAnnounced = false;
+
+    function announceBossPhase(target, phaseNumber) {
+      if (typeof callbacks.onAttackPhase !== 'function') return;
+      callbacks.onAttackPhase({
+        phase: phaseNumber,
+        phaseType: bossPhase,
+        direction: strafeDirection,
+        targetId: target ? target.actorId : null,
+        duration: bossPhaseDuration
+      });
+    }
     var enabled = true;
     var disposed = false;
     var state = 'patrol';
@@ -98,6 +110,10 @@
       var preferredRange = Number.isFinite(config.preferredRange) ? config.preferredRange : config.attackRange;
       var retreatRange = Number.isFinite(config.retreatRange) ? config.retreatRange : 0;
       if (tactic === 'boss-aerial-sweep') {
+        if (!bossPhaseAnnounced) {
+          bossPhaseAnnounced = true;
+          announceBossPhase(target, 0);
+        }
         bossPhaseTimer -= dt;
         if (bossPhaseTimer <= 0) {
           bossPhaseIndex = (bossPhaseIndex + 1) % bossAttackSequence.length;
@@ -108,12 +124,7 @@
             strafeDirection *= -1;
           }
           burstRemaining = 0;
-          if (typeof callbacks.onAttackPhase === 'function') {
-            callbacks.onAttackPhase({
-              phase: sweepPhase, phaseType: bossPhase, direction: strafeDirection,
-              targetId: target.actorId, duration: bossPhaseDuration
-            });
-          }
+          announceBossPhase(target, sweepPhase);
         }
         if (target.distance < retreatRange && typeof callbacks.moveAway === 'function') {
           transition('chase', target);
