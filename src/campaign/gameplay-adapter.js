@@ -1717,6 +1717,7 @@
             var ventSize = ventMetadata && ventMetadata.campaignGeometrySize;
             var ventRadius = ventMetadata && ventMetadata.campaignLavaVentRadius;
             if (!ventMetadata || ventMetadata.campaignLavaVent !== true || vent.checkCollisions !== true ||
+                ventMetadata.campaignLavaVentBurrowSurfaceId !== activeBurrowSurface.metadata.sceneObjectId ||
                 !ventSize || !Number.isFinite(ventRadius) || ventRadius <= 0) continue;
             var ventWithinBurrowSurface =
               Math.abs(vent.position.x - activeBurrowSurface.position.x) <= surfaceSize.width / 2 &&
