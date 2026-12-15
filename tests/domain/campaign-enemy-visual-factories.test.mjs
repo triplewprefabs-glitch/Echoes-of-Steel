@@ -76,3 +76,14 @@ test("campaign boss factories include all five requested encounter visuals", asy
     assert.ok(source.includes("parts." + partId + " ="), "missing boss component " + partId);
   }
 });
+
+test("campaign gameplay adapter displays and updates the top-screen boss health bar", async () => {
+  const source = await readFile(new URL("../../src/campaign/gameplay-adapter.js", import.meta.url), "utf8");
+  assert.match(source, /data-mw-campaign-boss-hud/);
+  assert.match(source, /position = 'fixed'/);
+  assert.match(source, /top = '14px'/);
+  assert.match(source, /function updateBossHealthBar/);
+  assert.match(source, /updateBossHealthBar\(enemy, health, maxHp\)/);
+  assert.match(source, /initializeBossHealthBar\(\)/);
+  assert.match(source, /disposeBossHealthBar\(\)/);
+});
