@@ -76,6 +76,9 @@
           if (bossVisualConfig.bossType === 'flyer_mech' && instance.campaignBehaviorConfig) {
             instance.campaignBehaviorConfig.tactic = 'boss-aerial-sweep';
           }
+          if (bossVisualConfig.bossType === 'metal_worm' && instance.campaignBehaviorConfig) {
+            instance.campaignBehaviorConfig.tactic = 'boss-underground-lava';
+          }
         }
       }
       actors[descriptor.id] = record;
