@@ -638,60 +638,78 @@
       return activeRig || pilot;
     }
 
-    var bossHealthBar = null;
+    var bossHealthHud = null;
     function isBossEnemy(actor) {
       var definition = actor && (actor.campaignEnemyDefinition || {});
       var visualId = definition.visualId || '';
       return !!(definition.visualConfig && definition.visualConfig.archetype === 'boss') ||
         visualId.indexOf('mw.boss.') === 0;
     }
-    function ensureBossHealthBar() {
-      if (bossHealthBar || !root.document || !root.document.createElement || !root.document.body) return bossHealthBar;
+    function ensureBossHealthHud() {
+      if (bossHealthHud || !root.document || !root.document.createElement || !root.document.body) return bossHealthHud;
       var panel = root.document.createElement('div');
       panel.setAttribute('data-mw-campaign-boss-hud', 'true');
       panel.style.position = 'fixed';
       panel.style.left = '50%';
       panel.style.top = '14px';
       panel.style.transform = 'translateX(-50%)';
-      panel.style.width = 'min( min(560px, 72vw), 560px)';
+      panel.style.width = 'min(560px, 72vw)';
       panel.style.zIndex = '10000';
       panel.style.pointerEvents = 'none';
-      panel.style.padding = '7px 12px 9px';
-      panel.style.background = 'rgba(8, 12, 18, 0.88)';
-      panel.style.border = '1px solid #64748b';
-      panel.style.boxSizing = 'border-box';
       panel.style.display = 'none';
-      var label = root.document.createElement('div');
-      label.style.color = '#f8fafc';
-      label.style.font = 'bold 12px monospace';
-      label.style.textAlign = 'center';
-      label.style.letterSpacing = '1px';
-      label.style.marginBottom = '5px';
-      var track = root.document.createElement('div');
-      track.style.height = '12px';
-      track.style.background = '#27151a';
-      track.style.border = '1px solid #cbd5e1';
-      var fill = root.document.createElement('div');
-      fill.style.height = '100%';
-      fill.style.width = '100%';
-      fill.style.background = '#dc2626';
-      fill.style.transition = 'width 100ms linear';
-      track.appendChild(fill);
-      panel.appendChild(label);
-      panel.appendChild(track);
+      panel.style.display = 'flex';
+      panel.style.flexDirection = 'column';
+      panel.style.gap = '5px';
       root.document.body.appendChild(panel);
-      bossHealthBar = { panel: panel, label: label, fill: fill };
-      return bossHealthBar;
+      bossHealthHud = { panel: panel, bars: Object.create(null) };
+      return bossHealthHud;
     }
     function updateBossHealthBar(actor, health, maxHp) {
       if (!isBossEnemy(actor)) return false;
-      var hud = ensureBossHealthBar();
+      var hud = ensureBossHealthHud();
       if (!hud) return false;
+      var definition = actor.campaignEnemyDefinition || {};
+      var actorId = typeof actor.campaignActorId === 'string' && actor.campaignActorId ?
+        actor.campaignActorId : (definition.visualId || definition.name || 'campaign-boss');
+      var row = hud.bars[actorId];
+      if (!row) {
+        var panel = root.document.createElement('div');
+        panel.setAttribute('data-mw-campaign-boss-hud-entry', actorId);
+        panel.style.padding = '7px 12px 9px';
+        panel.style.background = 'rgba(8, 12, 18, 0.88)';
+        panel.style.border = '1px solid #64748b';
+        panel.style.boxSizing = 'border-box';
+        panel.style.display = 'none';
+        var label = root.document.createElement('div');
+        label.style.color = '#f8fafc';
+        label.style.font = 'bold 12px monospace';
+        label.style.textAlign = 'center';
+        label.style.letterSpacing = '1px';
+        label.style.marginBottom = '5px';
+        var track = root.document.createElement('div');
+        track.style.height = '12px';
+        track.style.background = '#27151a';
+        track.style.border = '1px solid #cbd5e1';
+        var fill = root.document.createElement('div');
+        fill.style.height = '100%';
+        fill.style.width = '100%';
+        fill.style.background = '#dc2626';
+        fill.style.transition = 'width 100ms linear';
+        track.appendChild(fill);
+        panel.appendChild(label);
+        panel.appendChild(track);
+        hud.panel.appendChild(panel);
+        row = hud.bars[actorId] = { panel: panel, label: label, fill: fill };
+      }
       var ratio = maxHp > 0 ? Math.max(0, Math.min(1, health / maxHp)) : 0;
-      hud.label.textContent = (actor.campaignEnemyDefinition.name || 'BOSS').toUpperCase();
-      hud.fill.style.width = (ratio * 100) + '%';
-      hud.fill.style.background = ratio <= 0.2 ? '#f97316' : '#dc2626';
-      hud.panel.style.display = health > 0 ? 'block' : 'none';
+      row.label.textContent = (definition.name || 'BOSS').toUpperCase();
+      row.fill.style.width = (ratio * 100) + '%';
+      row.fill.style.background = ratio <= 0.2 ? '#f97316' : '#dc2626';
+      row.panel.style.display = health > 0 ? 'block' : 'none';
+      var hasVisibleBoss = Object.keys(hud.bars).some(function (id) {
+        return hud.bars[id].panel.style.display !== 'none';
+      });
+      hud.panel.style.display = hasVisibleBoss ? 'flex' : 'none';
       return true;
     }
     function refreshBossHealthBar(actorId) {
@@ -706,22 +724,20 @@
     }
     function initializeBossHealthBar() {
       if (typeof actorFactory.getActors !== 'function') return;
-      var boss = actorFactory.getActors().find(function (actor) {
-        return actor && actor.campaignKind === 'enemy' && isBossEnemy(actor);
+      actorFactory.getActors().forEach(function (actor) {
+        if (!actor || actor.campaignKind !== 'enemy' || !isBossEnemy(actor)) return;
+        var definition = actor.campaignEnemyDefinition || {};
+        var maxHp = Number(actor.maxHp) || Number(definition.stats && definition.stats.maxHp) || 0;
+        if (!(Number(actor.hp) > 0)) actor.hp = maxHp;
+        actor.maxHp = maxHp;
+        updateBossHealthBar(actor, actor.hp, maxHp);
       });
-      if (boss) {
-        var definition = boss.campaignEnemyDefinition || {};
-        var maxHp = Number(boss.maxHp) || Number(definition.stats && definition.stats.maxHp) || 0;
-        if (!(Number(boss.hp) > 0)) boss.hp = maxHp;
-        boss.maxHp = maxHp;
-        updateBossHealthBar(boss, boss.hp, maxHp);
-      }
     }
     function disposeBossHealthBar() {
-      if (bossHealthBar && bossHealthBar.panel && bossHealthBar.panel.parentNode) {
-        bossHealthBar.panel.parentNode.removeChild(bossHealthBar.panel);
+      if (bossHealthHud && bossHealthHud.panel && bossHealthHud.panel.parentNode) {
+        bossHealthHud.panel.parentNode.removeChild(bossHealthHud.panel);
       }
-      bossHealthBar = null;
+      bossHealthHud = null;
     }
 
     function damageEnemy(actorId, amount, source, hitPosition) {
