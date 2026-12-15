@@ -2057,7 +2057,12 @@ test("metallic worm movement callbacks hide during burrowing and reveal on lava 
   assert.match(source, /physics\.checkCollisions = false/);
   assert.match(source, /campaignBurrowDepth/);
   assert.match(source, /physics\.checkCollisions = true/);
-  assert.match(source, /activeBurrowSurface\.metadata\.campaignGeometrySize\.height/);
+  assert.match(source, /campaignLavaVent !== true/);
+  assert.match(source, /campaignLavaVentRadius/);
+  assert.match(source, /no-configured-lava-vent-in-range/);
+  assert.match(source, /ventWithinBurrowSurface/);
+  assert.match(source, /physics\.position\.x = selectedVent\.position\.x/);
+  assert.match(source, /physics\.position\.y = selectedVent\.position\.y \+ selectedVentSize\.height \/ 2 \+ halfHeight/);
   assert.match(source, /emergeFromLava: actor\.campaignBossType === 'metal_worm' \? function \(\)/);
   assert.match(source, /visual\.setEnabled\(true\)/);
   assert.match(source, /attackUnderground: actor\.campaignBossType === 'metal_worm' \? function \(targetActorId, config\)/);
