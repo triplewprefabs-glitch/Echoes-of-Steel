@@ -52,3 +52,12 @@ test("campaign visuals register land mines and ceiling rail turrets", async () =
     assert.ok(source.includes("parts." + partId + " = attach("), "missing defensive device part " + partId);
   }
 });
+
+test("campaign visual includes an original two-legged assault walker", async () => {
+  const source = await readFile(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(source, /registerCampaignEnemyVisual\('mw\.walker\.assault'/);
+  assert.match(source, /deviceType === 'walker'/);
+  for (const partId of ["hip", "torso", "head", "legL", "legR", "footL", "footR", "cannon"]) {
+    assert.ok(source.includes("parts." + partId + " = attach("), "missing walker visual part " + partId);
+  }
+});
