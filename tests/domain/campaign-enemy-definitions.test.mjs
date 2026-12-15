@@ -75,6 +75,43 @@ test("enemy registry validates and normalizes optional per-part collision bounds
   })), /must be an object/);
 });
 
+test("enemy registry validates explicit per-part health and real visual references", async () => {
+  const ctx = await loadRegistry();
+  const registry = ctx.MWCampaignEnemyRegistry;
+  const valid = registry.validate(definition({
+    parts: {
+      rightArm: { maxHp: 45, visualRef: "armR" },
+      leftLeg: { maxHp: 60, visualRef: "legL" },
+      rotorA: { maxHp: 30, visualRef: { key: "propellers", index: 0 } }
+    },
+    partCollisionBounds: {
+      rightArm: { size: { width: 0.4, height: 0.8, depth: 0.3 } }
+    }
+  }));
+  assert.deepEqual(JSON.parse(JSON.stringify(valid.parts)), {
+    rightArm: { maxHp: 45, visualRef: "armR" },
+    leftLeg: { maxHp: 60, visualRef: "legL" },
+    rotorA: { maxHp: 30, visualRef: { key: "propellers", index: 0 } }
+  });
+  assert.throws(() => registry.validate(definition({
+    parts: { arm: { maxHp: 10, visualRef: "torso" } }
+  })), /supported mech part/);
+  assert.throws(() => registry.validate(definition({
+    parts: { rotor: { maxHp: 10, visualRef: { key: "propellers" } } }
+  })), /index is required/);
+  assert.throws(() => registry.validate(definition({
+    parts: { arm: { maxHp: 10, visualRef: "armR" } },
+    partCollisionBounds: { head: { size: { width: 1, height: 1, depth: 1 } } }
+  })), /must reference a registered part/);
+  assert.throws(() => registry.validate(definition({
+    parts: { arm: { maxHp: 0, visualRef: "armR" } }
+  })), /maxHp/);
+  // Legacy definitions may continue to carry bounds before adopting the parts contract.
+  assert.equal(registry.validate(definition({ partCollisionBounds: {
+    legacyPart: { size: { width: 1, height: 1, depth: 1 } }
+  }})).partCollisionBounds.legacyPart.size.width, 1);
+});
+
 test("enemy registry accepts explicit flying movement and validates altitude bounds", async () => {
   const ctx = await loadRegistry();
   const flying = ctx.MWCampaignEnemyRegistry.validate(definition({
