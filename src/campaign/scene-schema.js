@@ -54,6 +54,22 @@
       return isFiniteNumber(item.size[key]) && item.size[key] > 0;
     })) throw new TypeError(label + '.size must contain positive width, height and depth');
     if (typeof item.collidable !== 'boolean') throw new TypeError(label + '.collidable must be boolean');
+    if (item.burrowable != null && typeof item.burrowable !== 'boolean') {
+      throw new TypeError(label + '.burrowable must be boolean');
+    }
+    if (item.burrowable === true) {
+      if (item.kind !== 'platform' || item.collidable !== true) {
+        throw new TypeError(label + '.burrowable requires a collidable platform');
+      }
+      if (!isFiniteNumber(item.burrowDepth) || item.burrowDepth <= 0) {
+        throw new TypeError(label + '.burrowDepth must be a positive finite number');
+      }
+      if (item.rotation && (item.rotation.x !== 0 || item.rotation.y !== 0 || item.rotation.z !== 0)) {
+        throw new TypeError(label + ' burrowable platform cannot be rotated');
+      }
+    } else if (item.burrowDepth != null) {
+      throw new TypeError(label + '.burrowDepth requires burrowable:true');
+    }
     if (item.rotation != null) {
       validateTransform(item.rotation, label + '.rotation');
     }
