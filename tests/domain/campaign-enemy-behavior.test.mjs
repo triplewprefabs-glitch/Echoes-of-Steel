@@ -84,7 +84,7 @@ test("metallic worm boss cycles through subterranean, lava emergence and surface
       moveToward() {},
       moveUnderground(position, speed, dt) { undergroundMoves.push({ position, speed, dt }); },
       emergeFromLava(position, dt) { lavaEmergences.push({ position, dt }); },
-      attackUnderground(id, options) { undergroundAttacks.push({ id, damage: options.damage }); },
+      attackUnderground(id, options) { undergroundAttacks.push({ id, damage: options.damage }); return { handled: true, ignored: false, applied: options.damage }; },
       onAttackPhase(event) { phases.push(event.phaseType); },
       onAttack(event) { attackEvents.push(event); }
     }
@@ -244,4 +244,31 @@ test("flying mech boss requires an array for its attack phase sequence", async (
     config: { ...config, tactic: "boss-aerial-sweep", bossAttackSequence: "sweep,dive" },
     callbacks: { moveToward() {} }
   }), /must be an array/);
+});
+
+
+test("metallic worm emits an attack event only after combat confirms applied damage", async () => {
+  const api = await load();
+  const attacks = [];
+  let result = { handled: false, ignored: true, applied: 0 };
+  const behavior = api.create({
+    combat: createCombat(),
+    config: { ...config, tactic: "boss-underground-lava", bossPhaseDuration: 2 },
+    callbacks: {
+      moveToward() {},
+      moveUnderground() {},
+      attackUnderground() { return result; },
+      onAttack(event) { attacks.push(event); }
+    }
+  });
+
+  behavior.update(0.05);
+  assert.equal(attacks.length, 0, "out-of-range or rejected strikes must not trigger hit feedback");
+
+  result = { handled: true, ignored: false, applied: 3 };
+  behavior.update(1.05);
+  assert.equal(attacks.length, 1);
+  assert.equal(attacks[0].damage, 3, "visual feedback reports actual applied damage");
+  assert.equal(attacks[0].attackType, "underground-strike");
+  behavior.dispose();
 });
