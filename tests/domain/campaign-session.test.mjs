@@ -21,7 +21,7 @@ function setup(ctx, failLoad=false){
   ctx.MWCampaignSceneSchema={validateStage(){calls.push("validate");}};
   ctx.MWCampaignMechState={create(){return state;}};
   ctx.MWCampaignVisualAdapter={create(){calls.push("factory-create");return actors;}};
-  ctx.MWCampaignRuntime={create(opts){calls.push("runtime-create");return {
+  ctx.MWCampaignRuntime={create(opts){ctx.__campaignRuntimeOptions=opts;calls.push("runtime-create");return {
     load(stage){ctx.MWCampaignSceneSchema.validateStage(stage);calls.push("load:"+stage.id); if(failLoad)throw new Error("load failed");opts.actorFactory({id:"neutral"},{});(stage.structureEvents||[]).forEach(event=>opts.onStructureDestroyed(event));return {stageId:stage.id,actors:[],meshes:[{metadata:{sceneObjectId:"ship-core"},position:{x:12,y:4,z:2}},{metadata:{sceneObjectId:"ship-spawn"},position:{x:30,y:8,z:5}}],spawn:{x:1,y:0,z:0}};},
     dispose(){calls.push("runtime-dispose");}
   };}};
@@ -460,7 +460,8 @@ test("campaign boss encounter waits for its objective trigger and then starts ex
   });
   assert.equal(session.getBossEncounterSnapshot().started, false);
   assert.equal(session.startEncounters(), false);
-  assert.equal(session.reportObjectiveProgress("reactor-core", 1), true);
+  ctx.__campaignRuntimeOptions.onStructureDestroyed({ id: "reactor-core" });
+  assert.equal(session.getObjectiveSnapshot().objectives[0].complete, true);
   assert.equal(session.getBossEncounterSnapshot().started, true);
   assert.equal(session.getEncounterSnapshot().state, "active");
   session.update(0.016);
