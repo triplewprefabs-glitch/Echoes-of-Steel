@@ -145,7 +145,7 @@ test("metallic worm visual switches between burrow, lava emergence and surface a
   const source = await readFile(new URL("../../index.html", import.meta.url), "utf8");
   assert.match(source, /campaign-boss-worm-lava-ring-/);
   assert.match(source, /campaignBehaviorCallbacks = deviceType === 'boss_metal_worm'/);
-  assert.match(source, /onAttackPhase: function \\(event\\)[\s\S]*?wormVisualPhase !== 'subterranean'/);
+  assert.match(source, /onPhase: function \\(event\\)[\s\S]*?wormVisualPhase !== 'subterranean'/);
   assert.match(source, /wormLavaRing\.setEnabled\(wormVisualPhase !== 'surface-attack'\)/);
   assert.match(source, /updateAnimation: function \\(dt\\)/);
   assert.match(source, /wormPhaseElapsed \/ wormPhaseDuration/);
