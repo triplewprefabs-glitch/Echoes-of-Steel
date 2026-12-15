@@ -106,7 +106,11 @@
       optionalPositive(stats[key], 'Enemy stats.' + key);
     });
     if (stats.gravity != null && stats.gravity < 0) throw new RangeError('Enemy stats.gravity must be non-negative in magnitude');
-    var parts = validateParts(definition.parts);\n    var partCollisionBounds = validatePartCollisionBounds(definition.partCollisionBounds);\n    if (parts) Object.keys(partCollisionBounds).forEach(function (partId) {\n      if (!parts[partId]) throw new TypeError('Enemy partCollisionBounds.' + partId + ' must reference a registered part');\n    });
+    var parts = validateParts(definition.parts);\n    var parts = validateParts(definition.parts);
+    var partCollisionBounds = validatePartCollisionBounds(definition.partCollisionBounds);
+    if (parts) Object.keys(partCollisionBounds).forEach(function (partId) {
+      if (!parts[partId]) throw new TypeError('Enemy partCollisionBounds.' + partId + ' must reference a registered part');
+    });\n    if (parts) Object.keys(partCollisionBounds).forEach(function (partId) {\n      if (!parts[partId]) throw new TypeError('Enemy partCollisionBounds.' + partId + ' must reference a registered part');\n    });
     var weapons = definition.weapons || {};
     ['right', 'left'].forEach(function (side) {
       if (weapons[side] == null) return;
@@ -142,6 +146,8 @@
       }
     }
     var normalized = clone(definition);
+    if (parts) normalized.parts = parts;
+    else delete normalized.parts;
     if (Object.keys(partCollisionBounds).length) normalized.partCollisionBounds = partCollisionBounds;
     else delete normalized.partCollisionBounds;
     return normalized;
