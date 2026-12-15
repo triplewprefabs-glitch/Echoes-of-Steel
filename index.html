@@ -4343,11 +4343,26 @@
             }
           }
         } : null;
+        var wormAnimationObserver = null;
+        if (campaignBehaviorCallbacks && scene.onBeforeRenderObservable &&
+            typeof scene.onBeforeRenderObservable.add === 'function') {
+          wormAnimationObserver = scene.onBeforeRenderObservable.add(function () {
+            if (!campaignBehaviorCallbacks) return;
+            var delta = scene.getEngine && scene.getEngine().getDeltaTime
+              ? Math.min(0.05, scene.getEngine().getDeltaTime() / 1000) : 1 / 60;
+            campaignBehaviorCallbacks.updateAnimation(delta);
+          });
+        }
         return {
           root: root,
           campaignParts: campaignParts,
           campaignBehaviorCallbacks: campaignBehaviorCallbacks,
           dispose: function () {
+            if (wormAnimationObserver && scene.onBeforeRenderObservable &&
+                typeof scene.onBeforeRenderObservable.remove === 'function') {
+              scene.onBeforeRenderObservable.remove(wormAnimationObserver);
+            }
+            wormAnimationObserver = null;
             if (root && typeof root.dispose === 'function') root.dispose(false, false);
             if (shellMaterial && typeof shellMaterial.dispose === 'function') shellMaterial.dispose();
             if (accentMaterial && typeof accentMaterial.dispose === 'function') accentMaterial.dispose();
