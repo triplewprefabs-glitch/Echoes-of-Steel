@@ -37,11 +37,17 @@
       waves = baseWaves.map(function (wave) { return scaleWave(wave, enemyMultiplier); });
       if (reinforcementWaves) {
         var template = baseWaves[baseWaves.length - 1];
-        for (var i = 0; i < reinforcementWaves; i += 1) {
-          var extra = scaleWave(template, enemyMultiplier * 0.5);
-          extra.intermission = Number.isFinite(template.intermission) ? template.intermission : 2;
-          extra.isCooperativeReinforcement = true;
-          waves.push(extra);
+        var reinforcementUnits = template.units.filter(function (unit) {
+          return unit.scaleWithCoop !== false;
+        });
+        if (reinforcementUnits.length) {
+          var reinforcementTemplate = Object.assign({}, template, { units: reinforcementUnits });
+          for (var i = 0; i < reinforcementWaves; i += 1) {
+            var extra = scaleWave(reinforcementTemplate, enemyMultiplier * 0.5);
+            extra.intermission = Number.isFinite(template.intermission) ? template.intermission : 2;
+            extra.isCooperativeReinforcement = true;
+            waves.push(extra);
+          }
         }
       }
       return getSnapshot();
