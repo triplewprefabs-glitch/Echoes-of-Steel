@@ -158,10 +158,10 @@ test("host relays player states and enemy snapshots to clients with interpolatio
         facing: -1,
         destroyed: false,
         boss: {
-          type: "metal_worm", phase: "subterranean", phaseIndex: 3, attackIndex: 2,
+          type: "metal_worm", phase: "surface-attack", phaseIndex: 3, attackIndex: 2,
           lastAttack: {
             attackIndex: 2, targetId: "campaign-player", damage: 8,
-            phaseType: "subterranean", attackType: "underground-strike"
+            phaseType: "surface-attack", attackType: "surface-strike"
           }
         }
       }]
@@ -193,7 +193,7 @@ test("host relays player states and enemy snapshots to clients with interpolatio
   assert.ok(remotePlayers.some(state => state.playerId === "host" && state.loadout && state.loadout.bodyType === "light"));
   assert.ok(remoteEnemies.some(state => state.actorId === "raider-1" && state.hp === 40));
   assert.ok(remoteEnemies.some(state => state.actorId === "raider-1" &&
-    state.boss && state.boss.phase === "subterranean" &&
+    state.boss && state.boss.phase === "surface-attack" &&
     state.boss.lastAttack && state.boss.lastAttack.attackIndex === 2));
   assert.equal(client.getSnapshot().role, "client");
   host.dispose();
