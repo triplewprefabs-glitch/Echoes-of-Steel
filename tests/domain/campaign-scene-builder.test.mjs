@@ -696,6 +696,8 @@ test("scene builder exposes calibrated burrow depth only on explicitly burrowabl
   const input = stage();
   input.geometry[0].burrowable = true;
   input.geometry[0].burrowDepth = 1.4;
+  input.geometry[0].lavaVent = true;
+  input.geometry[0].lavaVentRadius = 3.5;
   const built = Builder.create({ BABYLON, scene: {} }).build(input);
   const floor = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.sceneObjectId === "floor");
   const door = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.sceneObjectId === "door");
@@ -704,7 +706,11 @@ test("scene builder exposes calibrated burrow depth only on explicitly burrowabl
   assert.equal(floor.metadata.campaignGeometrySize.width, 20);
   assert.equal(floor.metadata.campaignGeometrySize.height, 1);
   assert.equal(floor.metadata.campaignGeometrySize.depth, 8);
+  assert.equal(floor.metadata.campaignLavaVent, true);
+  assert.equal(floor.metadata.campaignLavaVentRadius, 3.5);
   assert.equal(door.metadata.campaignBurrowable, false);
+  assert.equal(door.metadata.campaignLavaVent, false);
+  assert.equal(door.metadata.campaignLavaVentRadius, null);
   assert.equal(door.metadata.campaignBurrowDepth, null);
   built.dispose();
 });
