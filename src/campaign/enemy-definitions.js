@@ -53,6 +53,19 @@
     'land_mine', 'air_mine', 'ceiling_rail_turret', 'boss',
     'mech_biped', 'spider_enemy', 'flyer_enemy'
   ];
+  var ARCHETYPE_VISUAL_IDS = {
+    human_soldier: 'mw.human.soldier',
+    human_bazooka: 'mw.human.bazooka',
+    sphere_drone: 'mw.drone.sphere',
+    war_tank: 'mw.mech.tank',
+    walker: 'mw.walker.assault',
+    land_mine: 'mw.mine.land',
+    air_mine: 'mw.mine.air',
+    ceiling_rail_turret: 'mw.turret.ceiling-rail',
+    mech_biped: 'mw.mech.biped',
+    spider_enemy: 'mw.mech.spider',
+    flyer_enemy: 'mw.mech.flyer'
+  };
   function validateVisualConfig(value) {
     if (value == null) return null;
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -109,11 +122,18 @@
   }
   function validate(definition) {
     if (!definition || typeof definition !== 'object') throw new TypeError('Enemy definition is required');
-    ['id', 'name', 'visualId'].forEach(function (key) {
+    ['id', 'name'].forEach(function (key) {
       if (typeof definition[key] !== 'string' || !definition[key].trim()) {
         throw new TypeError('Enemy definition.' + key + ' must be a non-empty string');
       }
     });
+    var visualConfig = validateVisualConfig(definition.visualConfig);
+    var visualId = typeof definition.visualId === 'string' && definition.visualId.trim()
+      ? definition.visualId
+      : visualConfig && ARCHETYPE_VISUAL_IDS[visualConfig.archetype];
+    if (typeof visualId !== 'string' || !visualId.trim()) {
+      throw new TypeError('Enemy definition.visualId must be a non-empty string or map from visualConfig.archetype');
+    }
     var stats = definition.stats;
     if (!stats || typeof stats !== 'object') throw new TypeError('Enemy definition.stats is required');
     positive(stats.maxHp, 'Enemy stats.maxHp');
@@ -131,7 +151,6 @@
       optionalPositive(stats[key], 'Enemy stats.' + key);
     });
     if (stats.gravity != null && stats.gravity < 0) throw new RangeError('Enemy stats.gravity must be non-negative in magnitude');
-    var visualConfig = validateVisualConfig(definition.visualConfig);
     var parts = validateParts(definition.parts);
     var partCollisionBounds = validatePartCollisionBounds(definition.partCollisionBounds);
     if (parts) Object.keys(partCollisionBounds).forEach(function (partId) {
@@ -172,6 +191,7 @@
       }
     }
     var normalized = clone(definition);
+    normalized.visualId = visualId;
     if (visualConfig) normalized.visualConfig = visualConfig;
     else delete normalized.visualConfig;
     if (parts) normalized.parts = parts;
