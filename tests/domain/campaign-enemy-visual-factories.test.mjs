@@ -61,3 +61,18 @@ test("campaign visual includes an original two-legged assault walker", async () 
     assert.ok(source.includes("parts." + partId + " = attach("), "missing walker visual part " + partId);
   }
 });
+ 
+test("campaign boss factories include all five requested encounter visuals", async () => {
+  const source = await readFile(new URL("../../index.html", import.meta.url), "utf8");
+  for (const visualId of [
+    "mw.boss.enemy-ship", "mw.boss.ground-cannon", "mw.boss.flyer-mech",
+    "mw.boss.metal-worm", "mw.boss.superweapon"
+  ]) assert.ok(source.includes("registerCampaignEnemyVisual('" + visualId + "'"));
+  for (const deviceType of [
+    "boss_enemy_ship", "boss_ground_cannon", "boss_metal_worm", "boss_superweapon"
+  ]) assert.ok(source.includes("deviceType === '" + deviceType + "'"));
+  assert.match(source, /bossScale \? 3\.0/);
+  for (const partId of ["hull", "bridge", "foundation", "bunker", "barrel", "head", "segments", "chestPlate", "mace", "legs"]) {
+    assert.ok(source.includes("parts." + partId + " ="), "missing boss component " + partId);
+  }
+});
