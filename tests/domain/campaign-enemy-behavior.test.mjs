@@ -115,3 +115,46 @@ test("flying mech boss closes distance before beginning its aerial sweep", async
   assert.equal(strafes, 0);
   assert.equal(behavior.getSnapshot().state, "chase");
 });
+
+
+test("flying mech boss cycles through sweep, dive and volley phases", async () => {
+  const api = await load();
+  const phases = [], dives = [], attacks = [];
+  const combat = createCombat(7);
+  combat.attackTarget = (id, options) => ({ id, weapon: options.weaponSide });
+  const behavior = api.create({
+    combat,
+    config: {
+      ...config, tactic: "boss-aerial-sweep", bossPhaseDuration: 0.11,
+      bossAttackSequence: ["sweep", "dive", "volley"], diveSpeed: 6,
+      attackCooldown: 0.01, burstCount: 1, volleyBurstCount: 3,
+      weaponSide: "right"
+    },
+    callbacks: {
+      moveToward(position, speed) { dives.push({ position, speed }); },
+      strafeAroundTarget() {},
+      onAttackPhase(event) { phases.push(event.phaseType); },
+      onAttack(event) { attacks.push(event); }
+    }
+  });
+  behavior.update(0.11);
+  behavior.update(0.11);
+  assert.equal(behavior.getSnapshot().bossPhase, "dive");
+  assert.equal(dives.length, 1);
+  assert.equal(dives[0].speed, 6);
+  behavior.update(0.11);
+  assert.equal(behavior.getSnapshot().bossPhase, "volley");
+  assert.deepEqual(phases, ["dive", "volley"]);
+  assert.equal(attacks.length, 3);
+  assert.equal(behavior.getSnapshot().burstRemaining, 2);
+  assert.equal(attacks[2].result.weapon, "right");
+});
+
+test("flying mech boss rejects unsupported attack phase sequences", async () => {
+  const api = await load();
+  assert.throws(() => api.create({
+    combat: createCombat(),
+    config: { ...config, tactic: "boss-aerial-sweep", bossAttackSequence: ["sweep", "teleport"] },
+    callbacks: { moveToward() {} }
+  }), /bossAttackSequence/);
+});
