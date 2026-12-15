@@ -4064,6 +4064,53 @@
         };
       }
 
+      function createCampaignHumanVisual(descriptor, definition, withBazooka) {
+        var root = new B.TransformNode('campaign-human-' + descriptor.id, scene);
+        root.scaling.setAll(0.36);
+        var bodyMaterial = createSimpleColorMat('campaign-human-body-' + descriptor.id, '#2563eb', 1);
+        var parts = {};
+        function box(name, dimensions, position, material, scale) {
+          var mesh = B.MeshBuilder.CreateBox(name, dimensions, scene);
+          mesh.material = material;
+          mesh.position.set(position[0], position[1], position[2]);
+          if (scale) mesh.scaling.set(scale[0], scale[1], scale[2]);
+          mesh.parent = root;
+          return mesh;
+        }
+        parts.torso = box('campaign-human-torso-' + descriptor.id,
+          { width: 0.24, height: 0.34, depth: 0.24 }, [0, 0.42, 0], bodyMaterial);
+        parts.head = box('campaign-human-head-' + descriptor.id,
+          { width: 0.20, height: 0.20, depth: 0.20 }, [0, 0.70, 0], mats.humanSkin);
+        parts.weapon = box('campaign-human-weapon-' + descriptor.id,
+          { width: 0.34, height: 0.08, depth: 0.08 }, [0.20, 0.44, 0.14],
+          withBazooka ? mats.silver : mats.darkGunmetal,
+          withBazooka ? [1.9, 1.9, 1.9] : null);
+        parts.legL = box('campaign-human-leg-left-' + descriptor.id,
+          { width: 0.10, height: 0.26, depth: 0.10 }, [0, 0.13, -0.06], mats.darkGunmetal);
+        parts.legR = box('campaign-human-leg-right-' + descriptor.id,
+          { width: 0.10, height: 0.26, depth: 0.10 }, [0, 0.13, 0.06], mats.darkGunmetal);
+        parts.armL = box('campaign-human-arm-left-' + descriptor.id,
+          { width: 0.09, height: 0.27, depth: 0.09 }, [0.02, 0.43, -0.17], mats.darkGunmetal);
+        parts.armR = box('campaign-human-arm-right-' + descriptor.id,
+          { width: 0.09, height: 0.27, depth: 0.09 }, [0.10, 0.43, 0.17], mats.darkGunmetal);
+
+        var campaignParts = null;
+        if (definition.parts) {
+          campaignParts = {};
+          Object.keys(definition.parts).forEach(function (partId) {
+            campaignParts[partId] = resolveCampaignMechPart(parts, definition.parts[partId].visualRef);
+          });
+        }
+        return {
+          root: root,
+          campaignParts: campaignParts,
+          dispose: function () {
+            if (root && typeof root.dispose === 'function') root.dispose(false, false);
+            if (bodyMaterial && typeof bodyMaterial.dispose === 'function') bodyMaterial.dispose();
+          }
+        };
+      }
+
       function registerBuiltInCampaignMechVisuals() {
         [
           { visualId: 'mw.mech.biped', bodyType: 'biped' },
@@ -4074,6 +4121,12 @@
           registerCampaignEnemyVisual(entry.visualId, function (descriptor, context, definition) {
             return createCampaignMechVisual(descriptor, context, definition, entry.bodyType);
           });
+        });
+        registerCampaignEnemyVisual('mw.human.soldier', function (descriptor, context, definition) {
+          return createCampaignHumanVisual(descriptor, definition, false);
+        });
+        registerCampaignEnemyVisual('mw.human.bazooka', function (descriptor, context, definition) {
+          return createCampaignHumanVisual(descriptor, definition, true);
         });
       }
 
