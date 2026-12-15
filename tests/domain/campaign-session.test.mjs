@@ -439,3 +439,31 @@ test("network clients cannot directly repair authoritative ship sectors", async 
   assert.equal(session.getShipDamageSnapshot().sectors[0].health, 0);
   session.dispose();
 });
+
+test("campaign boss encounter waits for its objective trigger and then starts exactly once", async () => {
+  const ctx = await load();
+  const calls = setup(ctx);
+  const session = ctx.MWCampaignSession.create({
+    BABYLON: {}, scene: {},
+    stage: {
+      id: "boss-trigger-stage",
+      objectives: [{ id: "reactor-core", type: "destroy", targetId: "reactor-core", description: "Destroy the reactor", count: 1 }],
+      bossEncounter: { triggerObjectiveId: "reactor-core" },
+      encounters: {
+        autoStart: false,
+        spawnPoints: [{ id: "boss-entry", anchorId: "ship-spawn", offset: { x: 0, y: 0, z: 0 } }],
+        waves: [{ units: [{ enemyDefinitionId: "final-boss", count: 1, spawnPointId: "boss-entry" }] }]
+      }
+    },
+    originalMech: { mechDefinitionId: "starter", loadout: {} },
+    mechState: {}, resolveMechStats() {}
+  });
+  assert.equal(session.getBossEncounterSnapshot().started, false);
+  assert.equal(session.startEncounters(), false);
+  assert.equal(session.reportObjectiveProgress("reactor-core", 1), true);
+  assert.equal(session.getBossEncounterSnapshot().started, true);
+  assert.equal(session.getEncounterSnapshot().state, "active");
+  assert.equal(calls.includes("actor:boss-trigger-stage:encounter:1"), true);
+  assert.equal(session.startEncounters(), false);
+  session.dispose();
+});
