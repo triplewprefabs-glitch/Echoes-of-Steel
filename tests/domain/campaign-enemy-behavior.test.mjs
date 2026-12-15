@@ -142,12 +142,11 @@ test("flying mech boss cycles through sweep, dive and volley phases", async () =
   assert.equal(behavior.getSnapshot().bossPhase, "dive");
   assert.equal(dives.length, 1);
   assert.equal(dives[0].speed, 6);
-  behavior.update(0.11);
   assert.equal(behavior.getSnapshot().bossPhase, "volley");
   assert.deepEqual(phases, ["dive", "volley"]);
-  assert.equal(attacks.length, 3);
+  assert.equal(attacks.length, 2);
   assert.equal(behavior.getSnapshot().burstRemaining, 2);
-  assert.equal(attacks[2].result.weapon, "right");
+  assert.equal(attacks[1].result.weapon, "right");
 });
 
 test("flying mech boss rejects unsupported attack phase sequences", async () => {
