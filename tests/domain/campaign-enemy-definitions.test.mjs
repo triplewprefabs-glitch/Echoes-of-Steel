@@ -123,7 +123,7 @@ test("enemy registry accepts the complete non-mech and mech enemy archetype cata
     "mech_biped", "spider_enemy", "flyer_enemy"
   ];
   for (const archetype of archetypes) {
-    const normalized = registry.validate(definition({ visualConfig: { archetype } }));
+    const normalized = registry.validate(definition({ visualConfig: { archetype, ...(archetype === "boss" ? { bossType: "superweapon" } : {}) } }));
     assert.equal(normalized.visualConfig.archetype, archetype);
   }
   assert.equal(registry.validate(definition({
@@ -264,7 +264,7 @@ test("enemy archetypes resolve their registered campaign visual factories", asyn
   assert.equal(
     ctx.MWCampaignEnemyRegistry.validate(definition({
       visualId: "custom.final-boss",
-      visualConfig: { archetype: "boss" }
+      visualConfig: { archetype: "boss", bossType: "superweapon" }
     })).visualId,
     "custom.final-boss"
   );
