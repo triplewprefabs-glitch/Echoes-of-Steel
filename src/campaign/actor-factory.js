@@ -73,10 +73,6 @@
             });
           });
           if (bossVisualConfig.bossType === 'flyer_mech' && instance.campaignBehaviorConfig) {
-            if (instance.campaignBehaviorConfig.tactic &&
-                instance.campaignBehaviorConfig.tactic !== 'boss-aerial-sweep') {
-              throw new Error('Flying mech boss must use the dedicated boss-aerial-sweep tactic');
-            }
             instance.campaignBehaviorConfig.tactic = 'boss-aerial-sweep';
           }
         }
