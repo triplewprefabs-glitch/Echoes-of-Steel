@@ -93,9 +93,12 @@ test("enemy registry validates explicit per-part health and real visual referenc
     leftLeg: { maxHp: 60, visualRef: "legL" },
     rotorA: { maxHp: 30, visualRef: { key: "propellers", index: 0 } }
   });
+  assert.equal(registry.validate(definition({
+    parts: { torso: { maxHp: 10, visualRef: "human.torso" } }
+  })).parts.torso.visualRef, "human.torso");
   assert.throws(() => registry.validate(definition({
-    parts: { arm: { maxHp: 10, visualRef: "torso" } }
-  })), /supported mech part/);
+    parts: { arm: { maxHp: 10, visualRef: "" } }
+  })), /non-empty visual key/);
   assert.throws(() => registry.validate(definition({
     parts: { rotor: { maxHp: 10, visualRef: { key: "propellers" } } }
   })), /index is required/);
