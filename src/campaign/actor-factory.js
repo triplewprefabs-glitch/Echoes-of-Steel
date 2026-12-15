@@ -57,6 +57,29 @@
         instance.campaignBehaviorConfig = clone(enemyDefinition && enemyDefinition.behavior || null);
         instance.campaignBehaviorCallbacks = instance.campaignBehaviorCallbacks ||
           instance.campaignVisualCallbacks || null;
+        var bossVisualConfig = enemyDefinition && enemyDefinition.visualConfig || {};
+        if (bossVisualConfig.archetype === 'boss') {
+          instance.campaignBossActor = true;
+          instance.campaignBossType = bossVisualConfig.bossType;
+          instance.pilotable = false;
+          instance.campaignStealable = false;
+          [instance.root, instance.physicsRoot].forEach(function (node) {
+            if (!node || typeof node !== 'object') return;
+            node.metadata = Object.assign({}, node.metadata || {}, {
+              campaignBoss: true,
+              campaignBossType: bossVisualConfig.bossType,
+              campaignPlayerMech: false,
+              campaignStealable: false
+            });
+          });
+          if (bossVisualConfig.bossType === 'flyer_mech' && instance.campaignBehaviorConfig) {
+            if (instance.campaignBehaviorConfig.tactic &&
+                instance.campaignBehaviorConfig.tactic !== 'boss-aerial-sweep') {
+              throw new Error('Flying mech boss must use the dedicated boss-aerial-sweep tactic');
+            }
+            instance.campaignBehaviorConfig.tactic = 'boss-aerial-sweep';
+          }
+        }
       }
       actors[descriptor.id] = record;
       instance.campaignActorId = descriptor.id;
