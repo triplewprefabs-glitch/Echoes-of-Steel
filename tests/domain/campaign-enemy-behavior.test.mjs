@@ -94,8 +94,11 @@ test("flying mech boss uses a dedicated aerial sweep pattern and reverses its or
   assert.equal(strafes.length, 2);
   assert.equal(strafes[0].range, 7);
   assert.equal(strafes[1].direction, -strafes[0].direction);
-  assert.equal(phases.length, 1);
-  assert.equal(phases[0].phase, 1);
+  assert.equal(phases.length, 2);
+  assert.equal(phases[0].phase, 0);
+  assert.equal(phases[0].phaseType, "sweep");
+  assert.equal(phases[1].phase, 1);
+  assert.equal(phases[1].phaseType, "sweep");
   assert.equal(attacks.length, 1);
 });
 
@@ -143,7 +146,7 @@ test("flying mech boss cycles through sweep, dive and volley phases", async () =
   assert.equal(dives.length, 1);
   assert.equal(dives[0].speed, 6);
   assert.equal(behavior.getSnapshot().bossPhase, "volley");
-  assert.deepEqual(phases, ["dive", "volley"]);
+  assert.deepEqual(phases, ["sweep", "dive", "volley"]);
   assert.equal(attacks.length, 2);
   assert.equal(behavior.getSnapshot().burstRemaining, 2);
   assert.equal(attacks[1].result.weapon, "right");
