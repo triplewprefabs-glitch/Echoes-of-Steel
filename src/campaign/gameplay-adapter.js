@@ -1667,6 +1667,31 @@
         emergeFromLava: actor.campaignBossType === 'metal_worm' ? function () {
           if (visual && typeof visual.setEnabled === 'function') visual.setEnabled(true);
         } : undefined,
+        attackUnderground: actor.campaignBossType === 'metal_worm' ? function (targetActorId, config) {
+          if (!actor.campaignCombat || typeof actor.campaignCombat.damageTarget !== 'function' ||
+              !targetActorId || !config) return { handled: false, ignored: true, reason: 'worm-combat-unavailable' };
+          var target = actor.campaignCombat.findTarget(Number(config.detectionRange) || Infinity);
+          if (!target || target.actorId !== targetActorId || !target.position) {
+            return { handled: false, ignored: true, reason: 'worm-target-unavailable' };
+          }
+          var attackRange = Number(config.attackRange);
+          var distance = Math.hypot(target.position.x - physics.position.x,
+            (Number(target.position.y) || 0) - physics.position.y,
+            (Number(target.position.z) || 0) - physics.position.z);
+          if (!Number.isFinite(attackRange) || attackRange <= 0 || distance > attackRange) {
+            return { handled: false, ignored: true, reason: 'worm-target-out-of-range', distance: distance };
+          }
+          var damage = Number(config.damage);
+          var result = actor.campaignCombat.damageTarget(targetActorId, damage);
+          var metadata = visual && visual.metadata || physics.metadata || {};
+          metadata.campaignBossLastUndergroundAttack = {
+            targetActorId: targetActorId, distance: distance, damage: damage,
+            handled: !!(result && result.handled), timestamp: Date.now()
+          };
+          if (visual) visual.metadata = metadata;
+          physics.metadata = Object.assign({}, physics.metadata || {}, metadata);
+          return result;
+        } : undefined,
         patrol: function (dt) {
           if (!patrolPoints.length) return;
           var point = patrolPoints[patrolIndex];
