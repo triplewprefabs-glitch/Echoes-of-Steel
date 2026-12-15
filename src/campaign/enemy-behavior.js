@@ -26,7 +26,7 @@
       throw new TypeError('Enemy AI moveToward callback is required');
     }
 
-    ['preferredRange', 'retreatRange', 'verticalOffset', 'burstInterval', 'sweepDuration'].forEach(function (key) {
+    ['preferredRange', 'retreatRange', 'verticalOffset', 'burstInterval', 'sweepDuration', 'bossPhaseDuration', 'diveSpeed'].forEach(function (key) {
       if (config[key] != null && (!Number.isFinite(config[key]) || (key !== 'verticalOffset' && config[key] < 0))) {
         throw new TypeError('Enemy AI config.' + key + ' must be finite and non-negative');
       }
@@ -40,8 +40,21 @@
     }
     var strafeDirection = Number(config.strafeDirection) < 0 ? -1 : 1;
     var sweepDuration = Number(config.sweepDuration) > 0 ? Number(config.sweepDuration) : 3.5;
+    var bossPhaseDuration = Number(config.bossPhaseDuration) > 0 ? Number(config.bossPhaseDuration) : sweepDuration;
+    var bossAttackSequence = config.bossAttackSequence == null
+      ? ['sweep', 'dive', 'volley'] : config.bossAttackSequence.slice();
+    if (bossAttackSequence.length < 2 || bossAttackSequence.length > 6 ||
+        bossAttackSequence.some(function (phase) { return ['sweep', 'dive', 'volley'].indexOf(phase) < 0; })) {
+      throw new TypeError('Enemy AI config.bossAttackSequence must contain 2 to 6 supported phases');
+    }
+    var diveSpeed = Number(config.diveSpeed) > 0 ? Number(config.diveSpeed) : config.chaseSpeed * 1.8;
+    var volleyBurstCount = config.volleyBurstCount == null ? Math.max(burstCount, 3) : Math.floor(config.volleyBurstCount);
+    if (volleyBurstCount < 1 || volleyBurstCount > 12) throw new RangeError('Enemy AI config.volleyBurstCount must be between 1 and 12');
     var sweepTimer = sweepDuration;
+    var bossPhaseTimer = bossPhaseDuration;
     var sweepPhase = 0;
+    var bossPhaseIndex = 0;
+    var bossPhase = 'sweep';
     var enabled = true;
     var disposed = false;
     var state = 'patrol';
@@ -83,13 +96,22 @@
       var preferredRange = Number.isFinite(config.preferredRange) ? config.preferredRange : config.attackRange;
       var retreatRange = Number.isFinite(config.retreatRange) ? config.retreatRange : 0;
       if (tactic === 'boss-aerial-sweep') {
-        sweepTimer -= dt;
-        if (sweepTimer <= 0) {
+        bossPhaseTimer -= dt;
+        if (bossPhaseTimer <= 0) {
+          bossPhaseIndex = (bossPhaseIndex + 1) % bossAttackSequence.length;
+          bossPhase = bossAttackSequence[bossPhaseIndex];
+          bossPhaseTimer = bossPhaseDuration;
           sweepPhase += 1;
-          sweepTimer = sweepDuration;
-          strafeDirection *= -1;
+          if (bossPhase === 'sweep') {
+            sweepTimer = sweepDuration;
+            strafeDirection *= -1;
+          }
+          burstRemaining = 0;
           if (typeof callbacks.onAttackPhase === 'function') {
-            callbacks.onAttackPhase({ phase: sweepPhase, direction: strafeDirection, targetId: target.actorId });
+            callbacks.onAttackPhase({
+              phase: sweepPhase, phaseType: bossPhase, direction: strafeDirection,
+              targetId: target.actorId, duration: bossPhaseDuration
+            });
           }
         }
         if (target.distance < retreatRange && typeof callbacks.moveAway === 'function') {
@@ -97,7 +119,15 @@
           callbacks.moveAway(target.position, config.chaseSpeed, dt);
           return finishFrame(dt);
         }
-        if (target.distance > preferredRange * 1.6) {
+        if (bossPhase === 'dive') {
+          transition('chase', target);
+          callbacks.moveToward({
+            x: target.position.x,
+            y: target.position.y + (Number(config.verticalOffset) || 0),
+            z: target.position.z
+          }, diveSpeed, dt);
+          if (target.distance > config.attackRange) return finishFrame(dt);
+        } else if (target.distance > preferredRange * 1.6) {
           transition('chase', target);
           callbacks.moveToward({
             x: target.position.x,
@@ -106,7 +136,7 @@
           }, config.chaseSpeed, dt);
           return finishFrame(dt);
         }
-        if (typeof callbacks.strafeAroundTarget === 'function') {
+        if (bossPhase === 'sweep' && typeof callbacks.strafeAroundTarget === 'function') {
           callbacks.strafeAroundTarget(target.position, preferredRange, config.chaseSpeed, dt, strafeDirection);
         }
         if (target.distance > config.attackRange) {
@@ -148,7 +178,8 @@
       }
       transition('attack', target);
       if (burstRemaining <= 0 && cooldown <= 1e-9) {
-        burstRemaining = burstCount;
+        burstRemaining = tactic === 'boss-aerial-sweep' && bossPhase === 'volley'
+          ? volleyBurstCount : burstCount;
         burstTimer = 0;
       }
       if (burstRemaining > 0) {
@@ -171,7 +202,7 @@
     }
 
     function snapshot() {
-      return Object.freeze({ state: state, targetId: targetId, cooldown: cooldown, burstRemaining: burstRemaining, enabled: enabled, disposed: disposed });
+      return Object.freeze({ state: state, targetId: targetId, cooldown: cooldown, burstRemaining: burstRemaining, bossPhase: tactic === 'boss-aerial-sweep' ? bossPhase : null, bossPhaseIndex: tactic === 'boss-aerial-sweep' ? bossPhaseIndex : null, enabled: enabled, disposed: disposed });
     }
 
     return Object.freeze({
