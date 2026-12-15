@@ -47,6 +47,41 @@
     });
     return normalized;
   }
+  var PART_VISUAL_REFS = ['legL', 'legR', 'kneeL', 'kneeR', 'spiderLegs', 'propellers', 'armR', 'armL', 'drill'];
+  function validateParts(value) {
+    if (value == null) return null;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new TypeError('Enemy parts must be an object keyed by stable part id');
+    }
+    var normalized = {};
+    Object.keys(value).forEach(function (partId) {
+      if (!partId.trim()) throw new TypeError('Enemy parts keys must be non-empty');
+      var part = value[partId];
+      if (!part || typeof part !== 'object' || Array.isArray(part)) {
+        throw new TypeError('Enemy parts.' + partId + ' must be an object');
+      }
+      positive(part.maxHp, 'Enemy parts.' + partId + '.maxHp');
+      var ref = part.visualRef;
+      var visualKey = typeof ref === 'string' ? ref : ref && ref.key;
+      var visualIndex = typeof ref === 'object' && ref ? ref.index : null;
+      if (PART_VISUAL_REFS.indexOf(visualKey) < 0) {
+        throw new TypeError('Enemy parts.' + partId + '.visualRef must reference a supported mech part');
+      }
+      var isCollection = visualKey === 'spiderLegs' || visualKey === 'propellers';
+      if (isCollection) {
+        if (!Number.isInteger(visualIndex) || visualIndex < 0) {
+          throw new TypeError('Enemy parts.' + partId + '.visualRef.index is required for collection refs');
+        }
+      } else if (visualIndex != null) {
+        throw new TypeError('Enemy parts.' + partId + '.visualRef.index is only valid for collection refs');
+      }
+      normalized[partId] = {
+        maxHp: part.maxHp,
+        visualRef: isCollection ? { key: visualKey, index: visualIndex } : visualKey
+      };
+    });
+    return normalized;
+  }
   function validate(definition) {
     if (!definition || typeof definition !== 'object') throw new TypeError('Enemy definition is required');
     ['id', 'name', 'visualId'].forEach(function (key) {
@@ -71,7 +106,7 @@
       optionalPositive(stats[key], 'Enemy stats.' + key);
     });
     if (stats.gravity != null && stats.gravity < 0) throw new RangeError('Enemy stats.gravity must be non-negative in magnitude');
-    var partCollisionBounds = validatePartCollisionBounds(definition.partCollisionBounds);
+    var parts = validateParts(definition.parts);\n    var partCollisionBounds = validatePartCollisionBounds(definition.partCollisionBounds);\n    if (parts) Object.keys(partCollisionBounds).forEach(function (partId) {\n      if (!parts[partId]) throw new TypeError('Enemy partCollisionBounds.' + partId + ' must reference a registered part');\n    });
     var weapons = definition.weapons || {};
     ['right', 'left'].forEach(function (side) {
       if (weapons[side] == null) return;
