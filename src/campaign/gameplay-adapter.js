@@ -2510,6 +2510,8 @@
           var wormVisualCallbacks = enemyRecord.instance.campaignBossVisualCallbacks ||
             enemyRecord.instance.campaignBehaviorCallbacks || {};
           var suppliedWormPhaseCallback = behaviorCallbacks.onAttackPhase;
+          var suppliedWormAttackCallback = behaviorCallbacks.onAttack;
+          var wormAttackIndex = 0;
           var wormPhaseIndex = 0;
           behaviorCallbacks.onAttackPhase = function (event) {
             var phaseEvent = Object.assign({}, event, {
@@ -2525,6 +2527,21 @@
             if (typeof wormVisualCallbacks.onPhase === 'function') wormVisualCallbacks.onPhase(phaseEvent);
             if (typeof suppliedWormPhaseCallback === 'function' &&
                 suppliedWormPhaseCallback !== wormVisualCallbacks.onPhase) suppliedWormPhaseCallback(phaseEvent);
+          };
+          behaviorCallbacks.onAttack = function (event) {
+            wormAttackIndex += 1;
+            var attackEvent = Object.assign({}, event, {
+              bossType: 'metal_worm', actorId: enemyActorId, attackIndex: wormAttackIndex,
+              phaseType: event && event.phaseType || (enemyRecord.instance.root && enemyRecord.instance.root.metadata
+                ? enemyRecord.instance.root.metadata.campaignBossPhase || 'subterranean' : 'subterranean')
+            });
+            [enemyRecord.instance.root, enemyRecord.instance.physicsRoot].forEach(function (node) {
+              if (!node || typeof node !== 'object') return;
+              node.metadata = Object.assign({}, node.metadata || {}, { campaignBossLastAttack: attackEvent });
+            });
+            if (typeof wormVisualCallbacks.onAttack === 'function') wormVisualCallbacks.onAttack(attackEvent);
+            if (typeof suppliedWormAttackCallback === 'function' &&
+                suppliedWormAttackCallback !== wormVisualCallbacks.onAttack) suppliedWormAttackCallback(attackEvent);
           };
         }
         if (enemyRecord.instance.campaignBossType === 'flyer_mech') {
