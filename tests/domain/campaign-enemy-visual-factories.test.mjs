@@ -160,3 +160,16 @@ test("metallic worm visual switches between burrow, lava emergence and surface a
     'the animation observer must be removed when the boss visual is disposed');
   assert.match(source, /wormLavaMaterial && typeof wormLavaMaterial\.dispose === 'function'/);
 });
+
+
+test("metallic worm attack events reach the dedicated visual callback", async () => {
+  const gameplay = await readFile(new URL("../../src/campaign/gameplay-adapter.js", import.meta.url), "utf8");
+  const visuals = await readFile(new URL("../../index.html", import.meta.url), "utf8");
+  const behavior = await readFile(new URL("../../src/campaign/enemy-behavior.js", import.meta.url), "utf8");
+  assert.match(behavior, /undergroundResult = callbacks\.attackUnderground\(target\.actorId, config\)/);
+  assert.match(behavior, /attackType: 'underground-strike'/);
+  assert.match(gameplay, /campaignBossType === 'metal_worm'[\\s\\S]*?onAttack = function \\(event\\)/);
+  assert.match(gameplay, /wormVisualCallbacks\.onAttack\\(attackEvent\\)/);
+  assert.match(gameplay, /campaignBossLastAttack: attackEvent/);
+  assert.match(visuals, /onAttack: function \\(event\\)[\\s\\S]*?wormAttackPulseRemaining = 0\\.32/);
+});
