@@ -41,3 +41,14 @@ test("campaign visuals register the sphere drone and aerial mine with damageable
     assert.ok(source.includes("parts." + partId + " = attach("), "missing device visual part " + partId);
   }
 });
+
+test("campaign visuals register land mines and ceiling rail turrets", async () => {
+  const source = await readFile(new URL("../../index.html", import.meta.url), "utf8");
+  assert.match(source, /registerCampaignEnemyVisual\('mw\.mine\.land'/);
+  assert.match(source, /registerCampaignEnemyVisual\('mw\.turret\.ceiling-rail'/);
+  assert.match(source, /deviceType === 'land_mine'/);
+  assert.match(source, /deviceType === 'ceiling_rail_turret'/);
+  for (const partId of ["base", "plate", "trigger", "rail", "carriage", "turret", "barrel"]) {
+    assert.ok(source.includes("parts." + partId + " = attach("), "missing defensive device part " + partId);
+  }
+});
