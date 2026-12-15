@@ -2599,6 +2599,9 @@
         physics.position.set(state.position.x, state.position.y, state.position.z);
         if (Number.isFinite(state.hp)) enemy.hp = Math.max(0, state.hp);
         if (Number.isFinite(state.maxHp)) enemy.maxHp = Math.max(0, state.maxHp);
+        if (isBossEnemy(enemy) && Number.isFinite(enemy.hp) && Number.isFinite(enemy.maxHp)) {
+          updateBossHealthBar(enemy, enemy.hp, enemy.maxHp);
+        }
         if (state.facing === -1 || state.facing === 1) enemy.facing = state.facing;
         var parts = enemy.campaignParts || enemy.parts || {};
         Object.keys(state.parts || {}).forEach(function (partId) {
