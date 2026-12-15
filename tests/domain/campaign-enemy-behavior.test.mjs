@@ -79,7 +79,7 @@ test("flying mech boss uses a dedicated aerial sweep pattern and reverses its or
   const strafes = [], phases = [], attacks = [];
   const behavior = api.create({
     combat: createCombat(7),
-    config: { ...config, tactic: "boss-aerial-sweep", sweepDuration: 0.15 },
+    config: { ...config, tactic: "boss-aerial-sweep", sweepDuration: 0.15, bossAttackSequence: ["sweep", "sweep"] },
     callbacks: {
       moveToward() { assert.fail("boss should orbit at its preferred combat range"); },
       strafeAroundTarget(position, range, speed, dt, direction) {
@@ -156,4 +156,14 @@ test("flying mech boss rejects unsupported attack phase sequences", async () => 
     config: { ...config, tactic: "boss-aerial-sweep", bossAttackSequence: ["sweep", "teleport"] },
     callbacks: { moveToward() {} }
   }), /bossAttackSequence/);
+});
+
+
+test("flying mech boss requires an array for its attack phase sequence", async () => {
+  const api = await load();
+  assert.throws(() => api.create({
+    combat: createCombat(),
+    config: { ...config, tactic: "boss-aerial-sweep", bossAttackSequence: "sweep,dive" },
+    callbacks: { moveToward() {} }
+  }), /must be an array/);
 });
