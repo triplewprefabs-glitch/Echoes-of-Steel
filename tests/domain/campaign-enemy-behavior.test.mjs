@@ -76,7 +76,7 @@ test("enemy behavior rejects unknown aerial tactics", async () => {
 
 test("metallic worm boss cycles through subterranean, lava emergence and surface attack phases", async () => {
   const api = await load();
-  const phases = [], undergroundMoves = [], lavaEmergences = [], undergroundAttacks = [];
+  const phases = [], undergroundMoves = [], lavaEmergences = [], undergroundAttacks = [], attackEvents = [];
   const behavior = api.create({
     combat: createCombat(7),
     config: { ...config, tactic: "boss-underground-lava", bossPhaseDuration: 0.1 },
@@ -85,12 +85,17 @@ test("metallic worm boss cycles through subterranean, lava emergence and surface
       moveUnderground(position, speed, dt) { undergroundMoves.push({ position, speed, dt }); },
       emergeFromLava(position, dt) { lavaEmergences.push({ position, dt }); },
       attackUnderground(id, options) { undergroundAttacks.push({ id, damage: options.damage }); },
-      onAttackPhase(event) { phases.push(event.phaseType); }
+      onAttackPhase(event) { phases.push(event.phaseType); },
+      onAttack(event) { attackEvents.push(event); }
     }
   });
   behavior.update(0.05);
   assert.equal(undergroundMoves.length, 1);
   assert.equal(undergroundAttacks.length, 1);
+  assert.equal(attackEvents.length, 1);
+  assert.equal(attackEvents[0].attackType, "underground-strike");
+  assert.equal(attackEvents[0].phaseType, "subterranean");
+  assert.equal(attackEvents[0].targetId, "target");
   behavior.update(0.1);
   assert.equal(lavaEmergences.length, 1);
   behavior.update(0.1);
