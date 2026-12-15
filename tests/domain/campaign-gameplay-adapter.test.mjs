@@ -2213,3 +2213,61 @@ test("metallic worm surface strike routes damage through authoritative player co
   assert.equal(attacks[1].result.targetId,gameplay.playerTargetId);
   gameplay.dispose();
 });
+
+
+test("replicated health keeps three metallic worm boss bars independent",async()=>{
+  const ctx=await load();
+  function element(){
+    return {
+      style:{},children:[],attributes:{},parentNode:null,
+      setAttribute(name,value){this.attributes[name]=value;},
+      appendChild(child){child.parentNode=this;this.children.push(child);return child;},
+      removeChild(child){this.children=this.children.filter(item=>item!==child);child.parentNode=null;}
+    };
+  }
+  ctx.document={body:element(),createElement:element};
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    for(let index=1;index<=3;index++){
+      const id="worm-"+index;
+      const instance={
+        root:new FakeNode(id+"-visual"),campaignActorId:id,campaignKind:"enemy",
+        campaignBossType:"metal_worm",campaignBossActor:true,
+        campaignEnemyDefinition:{visualId:"mw.boss.metal-worm",name:"Giant Metallic Worm "+index,
+          visualConfig:{archetype:"boss"},stats:{maxHp:300}},
+        hp:300,maxHp:300,destroyed:false
+      };
+      records[id]={descriptor:{id,kind:"enemy",position:{x:index,y:1,z:0}},kind:"enemy",
+        enemyDefinition:instance.campaignEnemyDefinition,instance};
+    }
+  });
+  const snapshots=[
+    {actorId:"worm-1",hp:210,maxHp:300,phase:"subterranean",phaseIndex:1,attackIndex:0},
+    {actorId:"worm-2",hp:150,maxHp:300,phase:"surface-attack",phaseIndex:2,attackIndex:1},
+    {actorId:"worm-3",hp:60,maxHp:300,phase:"lava-emergence",phaseIndex:3,attackIndex:2}
+  ];
+  for(const item of snapshots){
+    assert.equal(gameplay.applyNetworkEnemyState({
+      actorId:item.actorId,position:{x:0,y:1,z:0},hp:item.hp,maxHp:item.maxHp,
+      boss:{type:"metal_worm",phase:item.phase,phaseIndex:item.phaseIndex,
+        attackIndex:item.attackIndex,lastAttack:null}
+    }),true);
+  }
+  const hud=ctx.document.body.children.find(node=>node.attributes["data-mw-campaign-boss-hud"]==="true");
+  assert.ok(hud,"boss HUD is mounted");
+  assert.equal(hud.children.length,3,"each worm owns a separate health row");
+  const rows=Object.fromEntries(hud.children.map(row=>[row.attributes["data-mw-campaign-boss-hud-entry"],row]));
+  assert.deepEqual(["worm-1","worm-2","worm-3"].map(id=>rows[id].children[1].children[0].style.width),
+    ["70%","50%","20%"]);
+
+  assert.equal(gameplay.applyNetworkEnemyState({
+    actorId:"worm-2",position:{x:0,y:1,z:0},hp:0,maxHp:300,destroyed:true,
+    boss:{type:"metal_worm",phase:"surface-attack",phaseIndex:2,attackIndex:1,lastAttack:null}
+  }),true);
+  assert.equal(rows["worm-2"].style.display,"none","only the defeated worm's bar is hidden");
+  assert.equal(rows["worm-1"].style.display,"block");
+  assert.equal(rows["worm-3"].style.display,"block");
+  assert.equal(rows["worm-1"].children[1].children[0].style.width,"70%");
+  assert.equal(rows["worm-3"].children[1].children[0].style.width,"20%");
+  assert.equal(hud.style.display,"flex","HUD remains visible while other worms are alive");
+  gameplay.dispose();
+});
