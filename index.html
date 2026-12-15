@@ -4250,6 +4250,9 @@
               campaignWeaponCallbacks: created && (created.campaignWeaponCallbacks || created.weaponCallbacks) || null,
               campaignBehaviorCallbacks: campaignBehaviorCallbacks,
               campaignDamageCallbacks: campaignDamageCallbacks,
+              // Preserve the visual factory's exact part-ID map for gameplay damage,
+              // hitbox registration and per-part destruction. Never synthesize part IDs.
+              campaignParts: created && (created.campaignParts || created.parts) || null,
               dispose: function () {
                 cleanupEnemySmoke();
                 if (created && created !== visualRoot && typeof created.dispose === 'function') created.dispose();
