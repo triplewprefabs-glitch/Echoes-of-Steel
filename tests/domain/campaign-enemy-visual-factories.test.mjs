@@ -86,6 +86,11 @@ test("campaign gameplay adapter displays and updates the top-screen boss health 
   assert.match(source, /updateBossHealthBar\(enemy, health, maxHp\)/);
   assert.match(source, /initializeBossHealthBar\(\)/);
   assert.match(source, /disposeBossHealthBar\(\)/);
+  assert.match(source, /hud\.panel\.style\.display = health > 0 \? 'block' : 'none'/,
+    "boss HUD must disappear when the boss reaches zero health");
+  const session = await readFile(new URL("../../src/campaign/session.js", import.meta.url), "utf8");
+  assert.match(session, /gameplay\.refreshBossHealthBar\(actorId\)/,
+    "bosses spawned after an objective trigger must initialize their HUD");
 });
 
 test("flying mech boss is a dedicated non-stealable boss actor, not a player mech", async () => {
