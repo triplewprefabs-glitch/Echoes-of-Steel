@@ -2047,3 +2047,11 @@ test("Babylon NullEngine applies the full prefab transform matrix to calibrated 
     engine.dispose();
   }
 });
+
+test("metallic worm movement callbacks hide during burrowing and reveal on lava emergence", async () => {
+  const source = await readFile(new URL("../../src/campaign/gameplay-adapter.js", import.meta.url), "utf8");
+  assert.match(source, /moveUnderground: actor\.campaignBossType === 'metal_worm' \? function \(position, speed, dt\)/);
+  assert.match(source, /visual\.setEnabled\(false\);[\s\S]*?moveToward\(position, speed, dt\)/);
+  assert.match(source, /emergeFromLava: actor\.campaignBossType === 'metal_worm' \? function \(\)/);
+  assert.match(source, /visual\.setEnabled\(true\)/);
+});
