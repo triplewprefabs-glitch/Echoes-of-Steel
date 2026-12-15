@@ -4580,6 +4580,16 @@
                   created.playAttack(event);
                 }
               },
+              onAttackPhase: function (event) {
+                if (typeof visualBehaviorCallbacks.onAttackPhase === 'function') {
+                  visualBehaviorCallbacks.onAttackPhase(event);
+                }
+              },
+              onProjectile: function (event) {
+                if (typeof visualBehaviorCallbacks.onProjectile === 'function') {
+                  visualBehaviorCallbacks.onProjectile(event);
+                }
+              },
               updateAnimation: function (dt, snapshot) {
                 if (typeof visualBehaviorCallbacks.updateAnimation === 'function') {
                   visualBehaviorCallbacks.updateAnimation(dt, snapshot);
