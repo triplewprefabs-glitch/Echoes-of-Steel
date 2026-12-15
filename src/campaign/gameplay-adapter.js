@@ -2459,7 +2459,10 @@
         var behaviorCallbacks = Object.assign({}, movementCallbacks || {},
           enemyRecord.instance.campaignBehaviorCallbacks || {}, callbacks || {});
         if (enemyRecord.instance.campaignBossType === 'flyer_mech') {
+          var bossVisualCallbacks = enemyRecord.instance.campaignBossVisualCallbacks || {};
           var suppliedBossPhaseCallback = behaviorCallbacks.onAttackPhase;
+          var suppliedBossAttackCallback = behaviorCallbacks.onAttack;
+          var bossAttackIndex = 0;
           behaviorCallbacks.onAttackPhase = function (event) {
             var phaseEvent = Object.assign({}, event, {
               bossType: 'flyer_mech',
@@ -2473,7 +2476,27 @@
                 campaignBossAttackDirection: phaseEvent.direction
               });
             });
+            if (typeof bossVisualCallbacks.onPhase === 'function') bossVisualCallbacks.onPhase(phaseEvent);
             if (typeof suppliedBossPhaseCallback === 'function') suppliedBossPhaseCallback(phaseEvent);
+          };
+          behaviorCallbacks.onAttack = function (event) {
+            bossAttackIndex += 1;
+            var attackEvent = Object.assign({}, event, {
+              bossType: 'flyer_mech',
+              actorId: enemyActorId,
+              attackIndex: bossAttackIndex,
+              phaseType: enemyRecord.instance.root && enemyRecord.instance.root.metadata
+                ? enemyRecord.instance.root.metadata.campaignBossPhase || 'sweep' : 'sweep'
+            });
+            [enemyRecord.instance.root, enemyRecord.instance.physicsRoot].forEach(function (node) {
+              if (!node || typeof node !== 'object') return;
+              node.metadata = Object.assign({}, node.metadata || {}, {
+                campaignBossAttackIndex: bossAttackIndex,
+                campaignBossLastAttack: attackEvent
+              });
+            });
+            if (typeof bossVisualCallbacks.onAttack === 'function') bossVisualCallbacks.onAttack(attackEvent);
+            if (typeof suppliedBossAttackCallback === 'function') suppliedBossAttackCallback(attackEvent);
           };
         }
         var behavior = root.MWCampaignEnemyBehavior.create({
