@@ -297,6 +297,44 @@ test("boss archetypes resolve each of the five campaign boss visuals", async () 
 });
 
 
+test("enemy registry validates metallic worm subterranean and lava phases", async () => {
+  const registry = (await loadRegistry()).MWCampaignEnemyRegistry;
+  const valid = registry.validate(definition({
+    visualConfig: { archetype: "boss", bossType: "metal_worm" },
+    behavior: {
+      detectionRange: 24, attackRange: 6, attackCooldown: 1.2,
+      damage: 12, chaseSpeed: 2.5, tactic: "boss-underground-lava",
+      bossPhaseDuration: 2.8,
+      wormAttackSequence: ["subterranean", "lava-emergence", "surface-attack"]
+    }
+  }));
+  assert.equal(valid.behavior.tactic, "boss-underground-lava");
+  assert.deepEqual(Array.from(valid.behavior.wormAttackSequence),
+    ["subterranean", "lava-emergence", "surface-attack"]);
+  assert.throws(() => registry.validate(definition({
+    visualConfig: { archetype: "boss", bossType: "flyer_mech" },
+    behavior: {
+      detectionRange: 24, attackRange: 6, attackCooldown: 1.2,
+      damage: 12, chaseSpeed: 2.5, tactic: "boss-underground-lava", bossPhaseDuration: 2
+    }
+  })), /requires a metallic worm boss/);
+  assert.throws(() => registry.validate(definition({
+    visualConfig: { archetype: "boss", bossType: "metal_worm" },
+    behavior: {
+      detectionRange: 24, attackRange: 6, attackCooldown: 1.2,
+      damage: 12, chaseSpeed: 2.5, tactic: "boss-underground-lava"
+    }
+  })), /bossPhaseDuration/);
+  assert.throws(() => registry.validate(definition({
+    visualConfig: { archetype: "boss", bossType: "metal_worm" },
+    behavior: {
+      detectionRange: 24, attackRange: 6, attackCooldown: 1.2,
+      damage: 12, chaseSpeed: 2.5, tactic: "boss-underground-lava",
+      bossPhaseDuration: 2, wormAttackSequence: ["subterranean", "eruption"]
+    }
+  })), /wormAttackSequence/);
+});
+
 test("enemy registry validates dedicated flying boss phase configuration", async () => {
   const ctx = await loadRegistry();
   const valid = ctx.MWCampaignEnemyRegistry.validate(definition({
