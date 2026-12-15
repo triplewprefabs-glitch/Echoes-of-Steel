@@ -42,6 +42,41 @@ test("common encounter director scales enemy counts and adds cooperative reinfor
   assert.equal(director.getSnapshot().state, "victory");
 });
 
+test("common encounter director keeps explicitly unscaled boss groups at their authored count", async () => {
+  const directorApi = await load();
+  const spawned = [];
+  const director = directorApi.create({
+    waves: [{
+      spawnInterval: 0,
+      units: [
+        { enemyDefinitionId: "raider", count: 1, spawnPointId: "entry" },
+        { enemyDefinitionId: "giant-metallic-worm", count: 3, spawnPointId: "boss-entry", scaleWithCoop: false }
+      ]
+    }],
+    scaling: { enemyCountMultiplier: 3.24 },
+    spawnEnemy(type) {
+      const id = "actor-" + (spawned.length + 1);
+      spawned.push({ id, type });
+      return id;
+    }
+  });
+  director.start();
+  director.update(0.016);
+  assert.equal(spawned.filter(actor => actor.type === "raider").length, 4);
+  assert.equal(spawned.filter(actor => actor.type === "giant-metallic-worm").length, 3);
+  assert.equal(director.getSnapshot().alive, 7);
+  spawned.filter(actor => actor.type === "giant-metallic-worm").slice(0, 2)
+    .forEach(actor => director.reportEnemyDefeated(actor.id));
+  assert.equal(director.getSnapshot().state, "active",
+    "the worm encounter must remain active while one of the three bosses survives");
+  const finalWorm = spawned.filter(actor => actor.type === "giant-metallic-worm")[2];
+  director.reportEnemyDefeated(finalWorm.id);
+  assert.equal(director.getSnapshot().state, "active",
+    "ordinary enemies in the same wave must also be cleared before victory");
+  spawned.filter(actor => actor.type === "raider").forEach(actor => director.reportEnemyDefeated(actor.id));
+  assert.equal(director.getSnapshot().state, "victory");
+});
+
 test("common encounter director waits for all active enemies before intermission", async () => {
   const directorApi = await load();
   const ids = [];
