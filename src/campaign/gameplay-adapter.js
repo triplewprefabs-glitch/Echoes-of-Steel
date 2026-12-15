@@ -1660,6 +1660,13 @@
           }
         },
         moveToward: moveToward,
+        moveUnderground: actor.campaignBossType === 'metal_worm' ? function (position, speed, dt) {
+          if (visual && typeof visual.setEnabled === 'function') visual.setEnabled(false);
+          moveToward(position, speed, dt);
+        } : undefined,
+        emergeFromLava: actor.campaignBossType === 'metal_worm' ? function () {
+          if (visual && typeof visual.setEnabled === 'function') visual.setEnabled(true);
+        } : undefined,
         patrol: function (dt) {
           if (!patrolPoints.length) return;
           var point = patrolPoints[patrolIndex];
