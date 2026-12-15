@@ -535,3 +535,27 @@ test("campaign boss encounters require a destroy or eliminate objective and manu
   invalidTrigger.bossEncounter.triggerObjectiveId = "missing";
   assert.throws(() => schema.validateStage(invalidTrigger), /destroy or eliminate objective/);
 });
+
+
+test("burrowable campaign terrain requires a solid unrotated platform and explicit depth", async () => {
+  const schema = await loadSchema();
+  const valid = validStage();
+  valid.geometry[0].burrowable = true;
+  valid.geometry[0].burrowDepth = 1.25;
+  assert.equal(schema.validateStage(valid), true);
+  const missingDepth = validStage();
+  missingDepth.geometry[0].burrowable = true;
+  assert.throws(() => schema.validateStage(missingDepth), /burrowDepth must be a positive finite number/);
+  const nonPlatform = validStage();
+  nonPlatform.geometry[1].burrowable = true;
+  nonPlatform.geometry[1].burrowDepth = 1;
+  assert.throws(() => schema.validateStage(nonPlatform), /burrowable requires a collidable platform/);
+  const rotated = validStage();
+  rotated.geometry[0].burrowable = true;
+  rotated.geometry[0].burrowDepth = 1;
+  rotated.geometry[0].rotation = { x: 0, y: 0.2, z: 0 };
+  assert.throws(() => schema.validateStage(rotated), /burrowable platform cannot be rotated/);
+  const orphanDepth = validStage();
+  orphanDepth.geometry[0].burrowDepth = 1;
+  assert.throws(() => schema.validateStage(orphanDepth), /burrowDepth requires burrowable:true/);
+});
