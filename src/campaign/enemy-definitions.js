@@ -48,6 +48,31 @@
     return normalized;
   }
   var PART_VISUAL_REFS = ['legL', 'legR', 'kneeL', 'kneeR', 'spiderLegs', 'propellers', 'armR', 'armL', 'drill'];
+  var ENEMY_ARCHETYPES = [
+    'human_soldier', 'human_bazooka', 'sphere_drone', 'war_tank', 'walker',
+    'land_mine', 'air_mine', 'ceiling_rail_turret', 'boss',
+    'mech_biped', 'spider_enemy', 'flyer_enemy'
+  ];
+  function validateVisualConfig(value) {
+    if (value == null) return null;
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      throw new TypeError('Enemy visualConfig must be an object');
+    }
+    if (ENEMY_ARCHETYPES.indexOf(value.archetype) < 0) {
+      throw new TypeError('Enemy visualConfig.archetype is not a supported enemy archetype');
+    }
+    var normalized = clone(value);
+    if (value.bodyType != null && ['biped', 'spider', 'tank', 'flyer'].indexOf(value.bodyType) < 0) {
+      throw new TypeError('Enemy visualConfig.bodyType must be biped, spider, tank or flyer');
+    }
+    if (value.archetype.indexOf('mech_') === 0 || value.archetype === 'spider_enemy' || value.archetype === 'flyer_enemy') {
+      if (value.bodyType == null) {
+        normalized.bodyType = value.archetype === 'spider_enemy' ? 'spider' :
+          (value.archetype === 'flyer_enemy' ? 'flyer' : 'biped');
+      }
+    }
+    return normalized;
+  }
   function validateParts(value) {
     if (value == null) return null;
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
@@ -106,7 +131,7 @@
       optionalPositive(stats[key], 'Enemy stats.' + key);
     });
     if (stats.gravity != null && stats.gravity < 0) throw new RangeError('Enemy stats.gravity must be non-negative in magnitude');
-    var parts = validateParts(definition.parts);\n    var parts = validateParts(definition.parts);
+    var visualConfig = validateVisualConfig(definition.visualConfig);\n    var parts = validateParts(definition.parts);\n    var parts = validateParts(definition.parts);
     var partCollisionBounds = validatePartCollisionBounds(definition.partCollisionBounds);
     if (parts) Object.keys(partCollisionBounds).forEach(function (partId) {
       if (!parts[partId]) throw new TypeError('Enemy partCollisionBounds.' + partId + ' must reference a registered part');
