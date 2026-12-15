@@ -4030,7 +4030,7 @@
         });
         var root = built.group;
         root.name = 'campaign-enemy-' + descriptor.id;
-        root.scaling.setAll(selectedBodyType === 'tank' ? 1.25 : 2.0);
+        root.scaling.setAll(context && context.bossScale ? 3.0 : (selectedBodyType === 'tank' ? 1.25 : 2.0));
         root.position.y = 0;
         if (typeof alignMechModelToGround === 'function') alignMechModelToGround(root);
 
@@ -4123,7 +4123,69 @@
           mesh.parent = root;
           return mesh;
         }
-        if (deviceType === 'walker') {
+        if (deviceType === 'boss_enemy_ship') {
+          parts.hull = attach(B.MeshBuilder.CreateBox('campaign-boss-ship-hull-' + descriptor.id,
+            { width: 3.8, height: 0.72, depth: 1.8 }, scene), [0, 0, 0], shellMaterial);
+          parts.bridge = attach(B.MeshBuilder.CreateBox('campaign-boss-ship-bridge-' + descriptor.id,
+            { width: 1.2, height: 0.72, depth: 1.0 }, scene), [0.25, 0.62, 0], accentMaterial);
+          parts.core = attach(B.MeshBuilder.CreateSphere('campaign-boss-ship-core-' + descriptor.id,
+            { diameter: 0.72, segments: 12 }, scene), [1.25, 0.18, 0], accentMaterial);
+          parts.engineL = attach(B.MeshBuilder.CreateCylinder('campaign-boss-ship-engine-l-' + descriptor.id,
+            { height: 0.72, diameter: 0.58, tessellation: 12 }, scene), [-1.72, 0, -0.72], darkMaterial);
+          parts.engineR = attach(B.MeshBuilder.CreateCylinder('campaign-boss-ship-engine-r-' + descriptor.id,
+            { height: 0.72, diameter: 0.58, tessellation: 12 }, scene), [-1.72, 0, 0.72], darkMaterial);
+        } else if (deviceType === 'boss_ground_cannon') {
+          parts.foundation = attach(B.MeshBuilder.CreateBox('campaign-boss-cannon-foundation-' + descriptor.id,
+            { width: 3.4, height: 0.48, depth: 2.2 }, scene), [0, 0.24, 0], darkMaterial);
+          parts.bunker = attach(B.MeshBuilder.CreateBox('campaign-boss-cannon-bunker-' + descriptor.id,
+            { width: 2.5, height: 1.5, depth: 1.8 }, scene), [-0.15, 1.12, 0], shellMaterial);
+          parts.turret = attach(B.MeshBuilder.CreateCylinder('campaign-boss-cannon-turret-' + descriptor.id,
+            { height: 0.48, diameter: 1.25, tessellation: 12 }, scene), [0.25, 2.05, 0], accentMaterial);
+          parts.barrel = attach(B.MeshBuilder.CreateCylinder('campaign-boss-cannon-barrel-' + descriptor.id,
+            { height: 2.6, diameter: 0.34, tessellation: 12 }, scene), [1.45, 2.15, 0], darkMaterial);
+          parts.barrel.rotation.z = Math.PI / 2;
+          parts.energyCore = attach(B.MeshBuilder.CreateSphere('campaign-boss-cannon-core-' + descriptor.id,
+            { diameter: 0.42, segments: 10 }, scene), [-0.15, 1.25, -0.92], accentMaterial);
+        } else if (deviceType === 'boss_metal_worm') {
+          parts.head = attach(B.MeshBuilder.CreateSphere('campaign-boss-worm-head-' + descriptor.id,
+            { diameter: 1.05, segments: 12 }, scene), [1.25, 0, 0], accentMaterial);
+          parts.segments = [];
+          for (var wormIndex = 0; wormIndex < 7; wormIndex += 1) {
+            var segment = attach(B.MeshBuilder.CreateSphere('campaign-boss-worm-segment-' + descriptor.id + '-' + wormIndex,
+              { diameter: 0.88 - wormIndex * 0.045, segments: 10 }, scene),
+              [0.55 - wormIndex * 0.58, -Math.sin(wormIndex * 0.48) * 0.18, 0], shellMaterial);
+            parts.segments.push(segment);
+          }
+          parts.jaw = attach(B.MeshBuilder.CreateBox('campaign-boss-worm-jaw-' + descriptor.id,
+            { width: 0.62, height: 0.16, depth: 0.72 }, scene), [1.42, -0.42, 0], darkMaterial);
+        } else if (deviceType === 'boss_superweapon') {
+          parts.hip = attach(B.MeshBuilder.CreateBox('campaign-superweapon-hip-' + descriptor.id,
+            { width: 1.10, height: 0.48, depth: 1.0 }, scene), [0, 1.15, 0], darkMaterial);
+          parts.torso = attach(B.MeshBuilder.CreateSphere('campaign-superweapon-armor-' + descriptor.id,
+            { diameter: 2.05, segments: 16 }, scene), [0, 2.10, 0], shellMaterial);
+          parts.chestPlate = attach(B.MeshBuilder.CreateBox('campaign-superweapon-chest-' + descriptor.id,
+            { width: 0.72, height: 1.10, depth: 1.42 }, scene), [-0.72, 2.0, 0], accentMaterial);
+          parts.head = attach(B.MeshBuilder.CreateBox('campaign-superweapon-head-' + descriptor.id,
+            { width: 0.82, height: 0.62, depth: 0.78 }, scene), [0.12, 3.18, 0], shellMaterial);
+          parts.mace = attach(B.MeshBuilder.CreateSphere('campaign-superweapon-mace-' + descriptor.id,
+            { diameter: 1.05, segments: 12 }, scene), [1.85, 3.0, 0.18], darkMaterial);
+          parts.maceChain = [];
+          for (var chainIndex = 0; chainIndex < 4; chainIndex += 1) {
+            var link = attach(B.MeshBuilder.CreateTorus('campaign-superweapon-chain-' + descriptor.id + '-' + chainIndex,
+              { diameter: 0.38, thickness: 0.07, tessellation: 10 }, scene),
+              [0.60 + chainIndex * 0.31, 3.0, 0.18], accentMaterial);
+            link.rotation.y = Math.PI / 2;
+            parts.maceChain.push(link);
+          }
+          parts.legs = [];
+          for (var legIndex = 0; legIndex < 4; legIndex += 1) {
+            var leg = attach(B.MeshBuilder.CreateCylinder('campaign-superweapon-leg-' + descriptor.id + '-' + legIndex,
+              { height: 1.8, diameterTop: 0.38, diameterBottom: 0.62, tessellation: 8 }, scene),
+              [-0.30 + (legIndex % 2) * 0.65, 0.36, legIndex < 2 ? -0.72 : 0.72], darkMaterial);
+            leg.rotation.z = legIndex % 2 ? -0.22 : 0.22;
+            parts.legs.push(leg);
+          }
+        } else if (deviceType === 'walker') {
           parts.hip = attach(B.MeshBuilder.CreateBox('campaign-walker-hip-' + descriptor.id,
             { width: 0.68, height: 0.28, depth: 0.54 }, scene), [0, 0.92, 0], darkMaterial);
           parts.torso = attach(B.MeshBuilder.CreateBox('campaign-walker-torso-' + descriptor.id,
@@ -4234,6 +4296,21 @@
         });
         registerCampaignEnemyVisual('mw.walker.assault', function (descriptor, context, definition) {
           return createCampaignDeviceVisual(descriptor, definition, 'walker');
+        });
+        registerCampaignEnemyVisual('mw.boss.enemy-ship', function (descriptor, context, definition) {
+          return createCampaignDeviceVisual(descriptor, definition, 'boss_enemy_ship');
+        });
+        registerCampaignEnemyVisual('mw.boss.ground-cannon', function (descriptor, context, definition) {
+          return createCampaignDeviceVisual(descriptor, definition, 'boss_ground_cannon');
+        });
+        registerCampaignEnemyVisual('mw.boss.flyer-mech', function (descriptor, context, definition) {
+          return createCampaignMechVisual(descriptor, Object.assign({}, context || {}, { bossScale: true }), definition, 'flyer');
+        });
+        registerCampaignEnemyVisual('mw.boss.metal-worm', function (descriptor, context, definition) {
+          return createCampaignDeviceVisual(descriptor, definition, 'boss_metal_worm');
+        });
+        registerCampaignEnemyVisual('mw.boss.superweapon', function (descriptor, context, definition) {
+          return createCampaignDeviceVisual(descriptor, definition, 'boss_superweapon');
         });
       }
 
