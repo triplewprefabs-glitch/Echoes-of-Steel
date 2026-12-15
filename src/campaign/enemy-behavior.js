@@ -26,7 +26,7 @@
       throw new TypeError('Enemy AI moveToward callback is required');
     }
 
-    ['preferredRange', 'retreatRange', 'verticalOffset', 'burstInterval'].forEach(function (key) {
+    ['preferredRange', 'retreatRange', 'verticalOffset', 'burstInterval', 'sweepDuration'].forEach(function (key) {
       if (config[key] != null && (!Number.isFinite(config[key]) || (key !== 'verticalOffset' && config[key] < 0))) {
         throw new TypeError('Enemy AI config.' + key + ' must be finite and non-negative');
       }
@@ -35,10 +35,13 @@
     if (burstCount < 1 || burstCount > 12) throw new RangeError('Enemy AI config.burstCount must be between 1 and 12');
     var burstInterval = Number(config.burstInterval) || 0.12;
     var tactic = config.tactic || 'intercept';
-    if (['intercept', 'standoff-strafe', 'swarm-dive'].indexOf(tactic) === -1) {
+    if (['intercept', 'standoff-strafe', 'swarm-dive', 'boss-aerial-sweep'].indexOf(tactic) === -1) {
       throw new TypeError('Enemy AI tactic is not supported');
     }
     var strafeDirection = Number(config.strafeDirection) < 0 ? -1 : 1;
+    var sweepDuration = Number(config.sweepDuration) > 0 ? Number(config.sweepDuration) : 3.5;
+    var sweepTimer = sweepDuration;
+    var sweepPhase = 0;
     var enabled = true;
     var disposed = false;
     var state = 'patrol';
@@ -79,6 +82,38 @@
       }
       var preferredRange = Number.isFinite(config.preferredRange) ? config.preferredRange : config.attackRange;
       var retreatRange = Number.isFinite(config.retreatRange) ? config.retreatRange : 0;
+      if (tactic === 'boss-aerial-sweep') {
+        sweepTimer -= dt;
+        if (sweepTimer <= 0) {
+          sweepPhase += 1;
+          sweepTimer = sweepDuration;
+          strafeDirection *= -1;
+          if (typeof callbacks.onAttackPhase === 'function') {
+            callbacks.onAttackPhase({ phase: sweepPhase, direction: strafeDirection, targetId: target.actorId });
+          }
+        }
+        if (target.distance < retreatRange && typeof callbacks.moveAway === 'function') {
+          transition('chase', target);
+          callbacks.moveAway(target.position, config.chaseSpeed, dt);
+          return finishFrame(dt);
+        }
+        if (target.distance > preferredRange * 1.6) {
+          transition('chase', target);
+          callbacks.moveToward({
+            x: target.position.x,
+            y: target.position.y + (Number(config.verticalOffset) || 0),
+            z: target.position.z
+          }, config.chaseSpeed, dt);
+          return finishFrame(dt);
+        }
+        if (typeof callbacks.strafeAroundTarget === 'function') {
+          callbacks.strafeAroundTarget(target.position, preferredRange, config.chaseSpeed, dt, strafeDirection);
+        }
+        if (target.distance > config.attackRange) {
+          transition('chase', target);
+          return finishFrame(dt);
+        }
+      }
       if (target.distance > config.attackRange) {
         transition('chase', target);
         var pursuit = {
