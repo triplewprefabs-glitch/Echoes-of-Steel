@@ -2171,3 +2171,48 @@ test("remote metallic worm boss phases and attacks update visuals exactly once",
   assert.equal(attackEvents[1].damage,11);
   gameplay.dispose();
 });
+
+
+test("metallic worm surface strike routes damage through authoritative player combat",async()=>{
+  const ctx=await load();
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    const worm=records.enemy1.instance;
+    worm.campaignBossType="metal_worm";
+    worm.campaignBossActor=true;
+    worm.campaignEnemyDefinition={stats:{maxHp:300}};
+    worm.root.position.set(2,1,0);
+  });
+  const attacks=[];
+  gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:20,attackRange:4,attackCooldown:1,damage:9,chaseSpeed:1,
+    tactic:"boss-underground-lava",bossPhaseDuration:0.1
+  },{
+    onAttack(event){attacks.push(event);}
+  });
+  gameplay.setEnabled(true);
+  const startingHealth=gameplay.activeRig.hp;
+  gameplay.setEnemyAuthority(false);
+  gameplay.update(0.05);
+  gameplay.update(0.1);
+  gameplay.update(0.1);
+  assert.equal(gameplay.activeRig.hp,startingHealth,
+    "clients do not apply either underground or surface boss damage");
+  assert.equal(attacks.length,0);
+
+  gameplay.setEnemyAuthority(true);
+  gameplay.update(0.05);
+  assert.equal(gameplay.activeRig.hp,startingHealth-9);
+  gameplay.update(0.1);
+  assert.equal(gameplay.activeRig.hp,startingHealth-9,
+    "lava emergence is a movement phase, not an extra damage event");
+  gameplay.update(0.1);
+  assert.equal(gameplay.activeRig.hp,startingHealth-18,
+    "the emerged worm applies its surface strike through player combat");
+  assert.equal(attacks.length,2);
+  assert.equal(attacks[0].attackType,"underground-strike");
+  assert.equal(attacks[1].attackType,"surface-strike");
+  assert.equal(attacks[1].phaseType,"surface-attack");
+  assert.equal(attacks[1].damage,9);
+  assert.equal(attacks[1].result.targetId,gameplay.playerTargetId);
+  gameplay.dispose();
+});
