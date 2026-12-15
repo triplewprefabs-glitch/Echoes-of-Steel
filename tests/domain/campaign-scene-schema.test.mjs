@@ -560,3 +560,26 @@ test("burrowable campaign terrain requires a solid unrotated platform and explic
   orphanDepth.geometry[0].burrowDepth = 1;
   assert.throws(() => schema.validateStage(orphanDepth), /burrowDepth requires burrowable:true/);
 });
+
+
+test("lava emergence vents require an explicit collidable platform and radius", async () => {
+  const schema = await loadSchema();
+  const valid = validStage();
+  valid.geometry[0].lavaVent = true;
+  valid.geometry[0].lavaVentRadius = 3.5;
+  assert.equal(schema.validateStage(valid), true);
+  const missingRadius = validStage();
+  missingRadius.geometry[0].lavaVent = true;
+  assert.throws(() => schema.validateStage(missingRadius), /lavaVentRadius must be a positive finite number/);
+  const invalidPlatform = validStage();
+  invalidPlatform.geometry[0].kind = "structure";
+  invalidPlatform.geometry[0].lavaVent = true;
+  invalidPlatform.geometry[0].lavaVentRadius = 2;
+  assert.throws(() => schema.validateStage(invalidPlatform), /lavaVent requires a collidable platform/);
+  const orphanRadius = validStage();
+  orphanRadius.geometry[0].lavaVentRadius = 2;
+  assert.throws(() => schema.validateStage(orphanRadius), /lavaVentRadius requires lavaVent:true/);
+  const invalidFlag = validStage();
+  invalidFlag.geometry[0].lavaVent = "yes";
+  assert.throws(() => schema.validateStage(invalidFlag), /lavaVent must be boolean/);
+});
