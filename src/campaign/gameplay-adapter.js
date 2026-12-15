@@ -2460,6 +2460,15 @@
           enemyRecord.instance.campaignBehaviorCallbacks || {}, callbacks || {});
         if (enemyRecord.instance.campaignBossType === 'flyer_mech') {
           var bossVisualCallbacks = enemyRecord.instance.campaignBossVisualCallbacks || {};
+          var configuredVulnerablePhases = Array.isArray(normalizedConfig.vulnerablePhases)
+            ? normalizedConfig.vulnerablePhases.slice() : null;
+          [enemyRecord.instance.root, enemyRecord.instance.physicsRoot].forEach(function (node) {
+            if (!node || typeof node !== 'object') return;
+            node.metadata = Object.assign({}, node.metadata || {});
+            if (configuredVulnerablePhases) {
+              node.metadata.campaignBossVulnerable = configuredVulnerablePhases.indexOf('sweep') >= 0;
+            }
+          });
           var suppliedBossPhaseCallback = behaviorCallbacks.onAttackPhase;
           var suppliedBossAttackCallback = behaviorCallbacks.onAttack;
           var bossAttackIndex = 0;
@@ -2473,7 +2482,9 @@
               node.metadata = Object.assign({}, node.metadata || {}, {
                 campaignBossPhase: phaseEvent.phaseType,
                 campaignBossPhaseIndex: phaseEvent.phase,
-                campaignBossAttackDirection: phaseEvent.direction
+                campaignBossAttackDirection: phaseEvent.direction,
+                campaignBossVulnerable: configuredVulnerablePhases
+                  ? configuredVulnerablePhases.indexOf(phaseEvent.phaseType) >= 0 : true
               });
             });
             if (typeof bossVisualCallbacks.onPhase === 'function') bossVisualCallbacks.onPhase(phaseEvent);
