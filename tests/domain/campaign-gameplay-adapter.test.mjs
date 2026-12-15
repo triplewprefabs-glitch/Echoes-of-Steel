@@ -2184,7 +2184,7 @@ test("metallic worm surface strike routes damage through authoritative player co
   });
   const attacks=[];
   gameplay.createEnemyBehavior("enemy1",{
-    detectionRange:20,attackRange:4,attackCooldown:1,damage:9,chaseSpeed:1,
+    detectionRange:20,attackRange:4,attackCooldown:0.1,damage:9,chaseSpeed:1,
     tactic:"boss-underground-lava",bossPhaseDuration:0.1
   },{
     onAttack(event){attacks.push(event);}
