@@ -89,8 +89,8 @@
       var ref = part.visualRef;
       var visualKey = typeof ref === 'string' ? ref : ref && ref.key;
       var visualIndex = typeof ref === 'object' && ref ? ref.index : null;
-      if (PART_VISUAL_REFS.indexOf(visualKey) < 0) {
-        throw new TypeError('Enemy parts.' + partId + '.visualRef must reference a supported mech part');
+      if (typeof visualKey !== 'string' || !visualKey.trim()) {
+        throw new TypeError('Enemy parts.' + partId + '.visualRef must be a non-empty visual key');
       }
       var isCollection = visualKey === 'spiderLegs' || visualKey === 'propellers';
       if (isCollection) {
