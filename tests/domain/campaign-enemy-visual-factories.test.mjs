@@ -151,6 +151,8 @@ test("metallic worm visual switches between burrow, lava emergence and surface a
   assert.match(source, /wormPhaseElapsed \/ wormPhaseDuration/);
   assert.match(source, /segment\.rotation\.z = wave \* 0\.035/);
   assert.match(source, /wormLavaRing\.scaling\.set\(pulse, 1, pulse\)/);
+  assert.match(source, /onAttack: function \(event\)[\s\S]*?wormAttackPulseRemaining = 0\.32/);
+  assert.match(source, /var attackPulse = wormAttackPulseRemaining > 0/);
   assert.match(source, /scene\.onBeforeRenderObservable\.add\(function \(\)/,
     'worm animation must be advanced by the active scene render loop');
   assert.match(source, /campaignBehaviorCallbacks\.updateAnimation\(delta\)/);
