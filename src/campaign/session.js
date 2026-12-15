@@ -316,7 +316,12 @@
           var definition = record && (record.enemyDefinition || (record.instance && record.instance.campaignEnemyDefinition)) || {};
           var visualConfig = definition.visualConfig || {};
           var isCampaignBoss = visualConfig.archetype === 'boss';
-          return !isCampaignBoss || bossEncounterStarted;
+          if (!isCampaignBoss) return true;
+          if (!bossEncounterStarted) return false;
+          var bossRoot = enemy && enemy.root;
+          var bossPhysicsRoot = enemy && enemy.physicsRoot;
+          var bossMetadata = bossRoot && bossRoot.metadata || bossPhysicsRoot && bossPhysicsRoot.metadata || {};
+          return bossMetadata.campaignBossVulnerable !== false;
         },
         onEnemyDamageRequest: function (intent) {
           return !!(networkSync && networkSync.sendCombatIntent(intent));
