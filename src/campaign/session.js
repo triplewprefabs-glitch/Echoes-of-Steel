@@ -125,6 +125,7 @@
           throw new Error('Encounter enemy definition requires a registered AI behavior profile: ' + enemyDefinitionId);
         }
         gameplay.createEnemyBehavior(actorId, behaviorConfig, actor.campaignBehaviorCallbacks || {});
+        if (typeof gameplay.refreshBossHealthBar === 'function') gameplay.refreshBossHealthBar(actorId);
         spawnedEncounterActorHandles[actorId] = handle;
         return actorId;
       } catch (error) {
