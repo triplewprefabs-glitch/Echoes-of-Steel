@@ -4058,7 +4058,7 @@
           root: root,
           campaignParts: campaignParts,
           dispose: function () {
-            if (root && typeof root.dispose === 'function') root.dispose(false, true);
+            if (root && typeof root.dispose === 'function') root.dispose(false, false);
             if (hostileMaterial && typeof hostileMaterial.dispose === 'function') hostileMaterial.dispose();
           }
         };
