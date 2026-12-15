@@ -64,11 +64,12 @@
       if (!isFiniteNumber(item.lavaVentRadius) || item.lavaVentRadius <= 0) {
         throw new TypeError(label + '.lavaVentRadius must be a positive finite number');
       }
+      requireText(item.burrowSurfaceId, label + '.burrowSurfaceId');
       if (item.rotation && (item.rotation.x !== 0 || item.rotation.y !== 0 || item.rotation.z !== 0)) {
         throw new TypeError(label + ' lava vent platform cannot be rotated');
       }
-    } else if (item.lavaVentRadius != null) {
-      throw new TypeError(label + '.lavaVentRadius requires lavaVent:true');
+    } else if (item.lavaVentRadius != null || item.burrowSurfaceId != null) {
+      throw new TypeError(label + '.lavaVentRadius and burrowSurfaceId require lavaVent:true');
     }
     if (item.burrowable != null && typeof item.burrowable !== 'boolean') {
       throw new TypeError(label + '.burrowable must be boolean');
@@ -462,6 +463,15 @@
       if (item.supportedBy) supportDependencies[item.id] = item.supportedBy.slice();
     });
     stage.geometry.forEach(function (item) {
+      if (item.lavaVent === true) {
+        var burrowSurface = stage.geometry.find(function (candidate) {
+          return candidate.id === item.burrowSurfaceId && candidate.burrowable === true &&
+            candidate.kind === 'platform' && candidate.collidable === true;
+        });
+        if (!burrowSurface) {
+          throw new TypeError('geometry ' + item.id + '.burrowSurfaceId must reference a collidable burrowable platform');
+        }
+      }
       if (Array.isArray(item.segments)) item.segments.forEach(function (segment) {
         var segmentSceneId = item.id + '--' + segment.id;
         if (ids.has(segmentSceneId)) throw new TypeError('duplicate scene object id: ' + segmentSceneId);
