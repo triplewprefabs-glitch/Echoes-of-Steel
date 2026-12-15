@@ -162,6 +162,21 @@
           if (typeof callbacks.emergeFromLava === 'function') callbacks.emergeFromLava(target.position, dt);
           return finishFrame(dt);
         }
+        if (wormPhase === 'surface-attack') {
+          transition('attack', target);
+          if (typeof callbacks.attackSurface === 'function' && cooldown <= 1e-9) {
+            var surfaceResult = callbacks.attackSurface(target.actorId, config);
+            if (surfaceResult && surfaceResult.handled === true && surfaceResult.ignored !== true &&
+                Number(surfaceResult.applied) > 0 && typeof callbacks.onAttack === 'function') {
+              callbacks.onAttack({
+                targetId: target.actorId, damage: Number(surfaceResult.applied), result: surfaceResult,
+                burstRemaining: 0, phaseType: wormPhase, attackType: 'surface-strike'
+              });
+            }
+            cooldown = config.attackCooldown;
+          }
+          return finishFrame(dt);
+        }
       }
       if (tactic === 'boss-aerial-sweep') {
         if (!bossPhaseAnnounced) {
