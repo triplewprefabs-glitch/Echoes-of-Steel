@@ -1648,6 +1648,24 @@
         var targetZ = Number.isFinite(position.z) ? position.z : 0;
         return targetZ >= currentZ ? 1 : -1;
       }
+      var activeBurrowSurface = null;
+      function resolveBurrowSurface(from, to) {
+        if (!scene || !Array.isArray(scene.meshes)) return null;
+        for (var surfaceIndex = 0; surfaceIndex < scene.meshes.length; surfaceIndex += 1) {
+          var mesh = scene.meshes[surfaceIndex];
+          var metadata = mesh && mesh.metadata;
+          var size = metadata && metadata.campaignGeometrySize;
+          if (!metadata || metadata.campaignBurrowable !== true || mesh.checkCollisions !== true ||
+              !size || !Number.isFinite(metadata.campaignBurrowDepth) || metadata.campaignBurrowDepth <= 0) continue;
+          var halfWidth = size.width / 2, halfDepth = size.depth / 2;
+          function inside(point) {
+            return point && Math.abs(point.x - mesh.position.x) <= halfWidth &&
+              Math.abs((Number(point.z) || 0) - mesh.position.z) <= halfDepth;
+          }
+          if (inside(from) && inside(to)) return mesh;
+        }
+        return null;
+      }
       return {
         updatePhysics: updatePhysics,
         onSurfaceCollapse: function () {
@@ -1661,10 +1679,29 @@
         },
         moveToward: moveToward,
         moveUnderground: actor.campaignBossType === 'metal_worm' ? function (position, speed, dt) {
+          var surface = resolveBurrowSurface(physics.position, position);
+          if (!surface) return { handled: false, ignored: true, reason: 'no-contiguous-burrowable-surface' };
+          activeBurrowSurface = surface;
+          physics.checkCollisions = false;
+          physics.position.y = surface.position.y + surface.metadata.campaignGeometrySize.height / 2 -
+            surface.metadata.campaignBurrowDepth;
+          actor.grounded = false;
+          velocityY = 0;
+          actor.velocityY = 0;
           if (visual && typeof visual.setEnabled === 'function') visual.setEnabled(false);
           moveToward(position, speed, dt);
+          return { handled: true, surfaceId: surface.metadata.sceneObjectId };
         } : undefined,
         emergeFromLava: actor.campaignBossType === 'metal_worm' ? function () {
+          if (activeBurrowSurface && activeBurrowSurface.checkCollisions === true) {
+            physics.position.y = activeBurrowSurface.position.y +
+              activeBurrowSurface.metadata.campaignGeometrySize.height / 2 + halfHeight;
+          }
+          physics.checkCollisions = true;
+          actor.grounded = true;
+          velocityY = 0;
+          actor.velocityY = 0;
+          activeBurrowSurface = null;
           if (visual && typeof visual.setEnabled === 'function') visual.setEnabled(true);
         } : undefined,
         attackUnderground: actor.campaignBossType === 'metal_worm' ? function (targetActorId, config) {
