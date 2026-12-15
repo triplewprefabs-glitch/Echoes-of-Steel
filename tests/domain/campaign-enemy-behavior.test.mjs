@@ -72,3 +72,46 @@ test("enemy behavior rejects unknown aerial tactics", async () => {
     callbacks: { moveToward() {} }
   }), /tactic/);
 });
+
+
+test("flying mech boss uses a dedicated aerial sweep pattern and reverses its orbit", async () => {
+  const api = await load();
+  const strafes = [], phases = [], attacks = [];
+  const behavior = api.create({
+    combat: createCombat(7),
+    config: { ...config, tactic: "boss-aerial-sweep", sweepDuration: 0.15 },
+    callbacks: {
+      moveToward() { assert.fail("boss should orbit at its preferred combat range"); },
+      strafeAroundTarget(position, range, speed, dt, direction) {
+        strafes.push({ range, direction });
+      },
+      onAttackPhase(event) { phases.push(event); },
+      onAttack(event) { attacks.push(event); }
+    }
+  });
+  behavior.update(0.1);
+  behavior.update(0.1);
+  assert.equal(strafes.length, 2);
+  assert.equal(strafes[0].range, 7);
+  assert.equal(strafes[1].direction, -strafes[0].direction);
+  assert.equal(phases.length, 1);
+  assert.equal(phases[0].phase, 1);
+  assert.equal(attacks.length, 1);
+});
+
+test("flying mech boss closes distance before beginning its aerial sweep", async () => {
+  const api = await load();
+  let approaches = 0, strafes = 0;
+  const behavior = api.create({
+    combat: createCombat(18),
+    config: { ...config, tactic: "boss-aerial-sweep" },
+    callbacks: {
+      moveToward() { approaches++; },
+      strafeAroundTarget() { strafes++; }
+    }
+  });
+  behavior.update(0.1);
+  assert.equal(approaches, 1);
+  assert.equal(strafes, 0);
+  assert.equal(behavior.getSnapshot().state, "chase");
+});
