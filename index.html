@@ -4340,7 +4340,7 @@
                 (wormVisualPhase === 'surface-attack' ? Math.sin(wormAnimationTime * 7) * 0.06 : 0);
               parts.head.rotation.z = wormVisualPhase === 'surface-attack'
                 ? Math.sin(wormAnimationTime * 7) * 0.10 : 0;
-              if (wormAttackPulseRemaining > 0) parts.head.scaling.set(attackPulse, attackPulse, attackPulse);
+              parts.head.scaling.set(attackPulse, attackPulse, attackPulse);
             }
             if (parts.jaw) {
               parts.jaw.rotation.z = wormVisualPhase === 'surface-attack'
