@@ -232,6 +232,14 @@
              }))) {
           throw new TypeError('Enemy behavior.bossAttackSequence must contain 2 to 6 supported phases');
         }
+        if (behavior.vulnerablePhases != null &&
+            (!Array.isArray(behavior.vulnerablePhases) || behavior.vulnerablePhases.length < 1 ||
+             behavior.vulnerablePhases.length > 3 ||
+             behavior.vulnerablePhases.some(function (phase, index, phases) {
+               return ['sweep', 'dive', 'volley'].indexOf(phase) < 0 || phases.indexOf(phase) !== index;
+             }))) {
+          throw new TypeError('Enemy behavior.vulnerablePhases must contain 1 to 3 unique supported phases');
+        }
       }
     }
     var normalized = clone(definition);
