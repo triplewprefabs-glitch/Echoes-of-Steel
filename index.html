@@ -3992,6 +3992,91 @@
         return wrapper;
       }
 
+      function resolveCampaignMechPart(refs, visualRef) {
+        var key = typeof visualRef === 'string' ? visualRef : visualRef && visualRef.key;
+        var index = visualRef && typeof visualRef === 'object' ? visualRef.index : null;
+        var value = refs && refs[key];
+        if (key === 'spiderLegs') {
+          value = Array.isArray(value) ? value[index] && value[index].grp : null;
+        } else if (key === 'propellers') {
+          value = Array.isArray(value) ? value[index] : null;
+        }
+        if (!value || !value.position || typeof value.setEnabled !== 'function') {
+          throw new Error('Campaign mech visual part is not available: ' + key +
+            (index == null ? '' : '[' + index + ']'));
+        }
+        return value;
+      }
+
+      function createCampaignMechVisual(descriptor, context, definition, bodyType) {
+        var visualConfig = definition.visualConfig || {};
+        var selectedBodyType = visualConfig.bodyType || bodyType;
+        var headByBody = {
+          biped: 'visor_tatico',
+          spider: 'inseto_antenas',
+          flyer: 'optica_dupla',
+          tank: 'cupula_blindada'
+        };
+        var built = createMechClassGroup3D({
+          bodyType: selectedBodyType,
+          isNeutral: false,
+          tucked: false,
+          headId: visualConfig.headId || headByBody[selectedBodyType],
+          rightArmId: visualConfig.rightArmId || 'metralhadora_laser',
+          leftArmId: visualConfig.leftArmId || 'lanca_foguetes',
+          drillId: visualConfig.drillId || 'helicoidal',
+          stage: context && context.stageNumber || 1,
+          noArms: false
+        });
+        var root = built.group;
+        root.name = 'campaign-enemy-' + descriptor.id;
+        root.scaling.setAll(selectedBodyType === 'tank' ? 1.25 : 2.0);
+        root.position.y = 0;
+        if (typeof alignMechModelToGround === 'function') alignMechModelToGround(root);
+
+        var hostileMaterial = createSimpleColorMat(
+          'campaign-hostile-' + descriptor.id, '#2563eb', 1, '#60a5fa'
+        );
+        if (hostileMaterial && root.getChildMeshes) {
+          root.getChildMeshes().forEach(function (part) {
+            if (part.material === mats.teamAccent || part.material === mats.teamGlow) {
+              part.material = hostileMaterial;
+            }
+          });
+        }
+
+        var campaignParts = null;
+        if (definition.parts) {
+          campaignParts = {};
+          Object.keys(definition.parts).forEach(function (partId) {
+            campaignParts[partId] = resolveCampaignMechPart(
+              built.refs, definition.parts[partId].visualRef
+            );
+          });
+        }
+        return {
+          root: root,
+          campaignParts: campaignParts,
+          dispose: function () {
+            if (root && typeof root.dispose === 'function') root.dispose(false, true);
+            if (hostileMaterial && typeof hostileMaterial.dispose === 'function') hostileMaterial.dispose();
+          }
+        };
+      }
+
+      function registerBuiltInCampaignMechVisuals() {
+        [
+          { visualId: 'mw.mech.biped', bodyType: 'biped' },
+          { visualId: 'mw.mech.spider', bodyType: 'spider' },
+          { visualId: 'mw.mech.flyer', bodyType: 'flyer' },
+          { visualId: 'mw.mech.tank', bodyType: 'tank' }
+        ].forEach(function (entry) {
+          registerCampaignEnemyVisual(entry.visualId, function (descriptor, context, definition) {
+            return createCampaignMechVisual(descriptor, context, definition, entry.bodyType);
+          });
+        });
+      }
+
       // Fábricas visuais de inimigos são registradas pelo visualId da definição.
       // Nenhum modelo fictício é criado: a campanha só instancia IDs explicitamente registrados.
       var campaignEnemyVisualFactories = Object.create(null);
@@ -4004,6 +4089,8 @@
           if (campaignEnemyVisualFactories[visualId] === factory) delete campaignEnemyVisualFactories[visualId];
         };
       }
+
+      registerBuiltInCampaignMechVisuals();
 
       // Ponte visual para reutilizar os modelos 3D reais do jogo na campanha.
       // Esta API apenas instancia a representação visual; controle, física e IA
