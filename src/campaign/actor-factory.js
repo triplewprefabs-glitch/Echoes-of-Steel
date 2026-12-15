@@ -68,6 +68,7 @@
             node.metadata = Object.assign({}, node.metadata || {}, {
               campaignBoss: true,
               campaignBossType: bossVisualConfig.bossType,
+              campaignBossPhase: bossVisualConfig.bossType === 'flyer_mech' ? 'sweep' : null,
               campaignPlayerMech: false,
               campaignStealable: false
             });
