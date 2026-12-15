@@ -116,6 +116,7 @@ test("flying mech campaign boss receives dedicated AI and cannot become a player
   assert.equal(boss.instance.campaignStealable, false);
   assert.equal(boss.instance.campaignBehaviorConfig.tactic, "boss-aerial-sweep");
   assert.equal(visualRoot.metadata.campaignPlayerMech, false);
+  assert.equal(visualRoot.metadata.campaignBossPhase, "sweep");
   assert.equal(physicsRoot.metadata.campaignStealable, false);
   assert.throws(() => factory.claim("mission-06-boss"), /not a claimable/);
   factory.dispose();
