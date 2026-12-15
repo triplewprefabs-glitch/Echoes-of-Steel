@@ -4298,7 +4298,7 @@
           });
         }
         var campaignBehaviorCallbacks = deviceType === 'boss_metal_worm' ? {
-          onAttackPhase: function (event) {
+          onPhase: function (event) {
             wormVisualPhase = event && event.phaseType || 'subterranean';
             wormPhaseDuration = Number(event && event.duration) > 0 ? Number(event.duration) : 1;
             wormPhaseElapsed = 0;
