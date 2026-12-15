@@ -86,8 +86,12 @@ test("campaign gameplay adapter displays and updates the top-screen boss health 
   assert.match(source, /updateBossHealthBar\(enemy, health, maxHp\)/);
   assert.match(source, /initializeBossHealthBar\(\)/);
   assert.match(source, /disposeBossHealthBar\(\)/);
-  assert.match(source, /hud\.panel\.style\.display = health > 0 \? 'block' : 'none'/,
-    "boss HUD must disappear when the boss reaches zero health");
+  assert.match(source, /row\.panel\.style\.display = health > 0 \? 'block' : 'none'/,
+    "each defeated boss must hide only its own health bar");
+  assert.match(source, /Object\.keys\(hud\.bars\)\.some/,
+    "the shared boss HUD must remain visible while another boss is alive");
+  assert.match(source, /actorFactory\.getActors\(\)\.forEach/,
+    "the HUD must initialize a separate row for every boss already in the scene");
   const session = await readFile(new URL("../../src/campaign/session.js", import.meta.url), "utf8");
   assert.match(session, /gameplay\.refreshBossHealthBar\(actorId\)/,
     "bosses spawned after an objective trigger must initialize their HUD");
