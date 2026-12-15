@@ -87,3 +87,13 @@ test("campaign gameplay adapter displays and updates the top-screen boss health 
   assert.match(source, /initializeBossHealthBar\(\)/);
   assert.match(source, /disposeBossHealthBar\(\)/);
 });
+
+test("flying mech boss cannot receive body or part damage before its encounter starts", async () => {
+  const gameplay = await readFile(new URL("../../src/campaign/gameplay-adapter.js", import.meta.url), "utf8");
+  const session = await readFile(new URL("../../src/campaign/session.js", import.meta.url), "utf8");
+  assert.match(gameplay, /options\.canDamageEnemy\(record, enemy, null\)/);
+  assert.match(gameplay, /options\.canDamageEnemy\(record, enemy, partId\)/);
+  assert.match(gameplay, /reason: 'boss-fight-not-active'/);
+  assert.match(session, /visualConfig\.bossType === 'flyer_mech'/);
+  assert.match(session, /return !isFlyingMechBoss \|\| bossEncounterStarted/);
+});
