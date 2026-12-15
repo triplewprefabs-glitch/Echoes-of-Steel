@@ -315,8 +315,8 @@
         canDamageEnemy: function (record, enemy) {
           var definition = record && (record.enemyDefinition || (record.instance && record.instance.campaignEnemyDefinition)) || {};
           var visualConfig = definition.visualConfig || {};
-          var isFlyingMechBoss = visualConfig.archetype === 'boss' && visualConfig.bossType === 'flyer_mech';
-          return !isFlyingMechBoss || bossEncounterStarted;
+          var isCampaignBoss = visualConfig.archetype === 'boss';
+          return !isCampaignBoss || bossEncounterStarted;
         },
         onEnemyDamageRequest: function (intent) {
           return !!(networkSync && networkSync.sendCombatIntent(intent));
