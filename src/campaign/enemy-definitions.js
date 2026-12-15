@@ -131,11 +131,12 @@
       optionalPositive(stats[key], 'Enemy stats.' + key);
     });
     if (stats.gravity != null && stats.gravity < 0) throw new RangeError('Enemy stats.gravity must be non-negative in magnitude');
-    var visualConfig = validateVisualConfig(definition.visualConfig);\n    var parts = validateParts(definition.parts);\n    var parts = validateParts(definition.parts);
+    var visualConfig = validateVisualConfig(definition.visualConfig);
+    var parts = validateParts(definition.parts);
     var partCollisionBounds = validatePartCollisionBounds(definition.partCollisionBounds);
     if (parts) Object.keys(partCollisionBounds).forEach(function (partId) {
       if (!parts[partId]) throw new TypeError('Enemy partCollisionBounds.' + partId + ' must reference a registered part');
-    });\n    if (parts) Object.keys(partCollisionBounds).forEach(function (partId) {\n      if (!parts[partId]) throw new TypeError('Enemy partCollisionBounds.' + partId + ' must reference a registered part');\n    });
+    });
     var weapons = definition.weapons || {};
     ['right', 'left'].forEach(function (side) {
       if (weapons[side] == null) return;
