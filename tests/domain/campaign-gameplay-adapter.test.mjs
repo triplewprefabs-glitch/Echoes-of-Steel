@@ -2052,6 +2052,12 @@ test("metallic worm movement callbacks hide during burrowing and reveal on lava 
   const source = await readFile(new URL("../../src/campaign/gameplay-adapter.js", import.meta.url), "utf8");
   assert.match(source, /moveUnderground: actor\.campaignBossType === 'metal_worm' \? function \(position, speed, dt\)/);
   assert.match(source, /visual\.setEnabled\(false\);[\s\S]*?moveToward\(position, speed, dt\)/);
+  assert.match(source, /campaignBurrowable !== true/);
+  assert.match(source, /no-contiguous-burrowable-surface/);
+  assert.match(source, /physics\.checkCollisions = false/);
+  assert.match(source, /campaignBurrowDepth/);
+  assert.match(source, /physics\.checkCollisions = true/);
+  assert.match(source, /activeBurrowSurface\.metadata\.campaignGeometrySize\.height/);
   assert.match(source, /emergeFromLava: actor\.campaignBossType === 'metal_worm' \? function \(\)/);
   assert.match(source, /visual\.setEnabled\(true\)/);
   assert.match(source, /attackUnderground: actor\.campaignBossType === 'metal_worm' \? function \(targetActorId, config\)/);
