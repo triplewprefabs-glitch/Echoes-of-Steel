@@ -389,6 +389,10 @@
         if (unit.scaleWithCoop != null && typeof unit.scaleWithCoop !== 'boolean') {
           throw new TypeError(unitLabel + '.scaleWithCoop must be boolean');
         }
+        if (unit.enemyDefinitionId === 'giant-metallic-worm' &&
+            (unit.count !== 3 || unit.scaleWithCoop !== false)) {
+          throw new TypeError(unitLabel + ' giant-metallic-worm group must contain exactly three fixed-count bosses');
+        }
         if (!pointIds.has(unit.spawnPointId)) {
           throw new TypeError(unitLabel + '.spawnPointId must reference a configured encounter spawn point');
         }
