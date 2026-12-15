@@ -4123,7 +4123,27 @@
           mesh.parent = root;
           return mesh;
         }
-        if (deviceType === 'land_mine') {
+        if (deviceType === 'walker') {
+          parts.hip = attach(B.MeshBuilder.CreateBox('campaign-walker-hip-' + descriptor.id,
+            { width: 0.68, height: 0.28, depth: 0.54 }, scene), [0, 0.92, 0], darkMaterial);
+          parts.torso = attach(B.MeshBuilder.CreateBox('campaign-walker-torso-' + descriptor.id,
+            { width: 0.82, height: 0.76, depth: 0.66 }, scene), [0, 1.42, 0], shellMaterial);
+          parts.head = attach(B.MeshBuilder.CreateBox('campaign-walker-head-' + descriptor.id,
+            { width: 0.52, height: 0.38, depth: 0.52 }, scene), [0.06, 1.94, 0], accentMaterial);
+          parts.legL = attach(B.MeshBuilder.CreateCylinder('campaign-walker-leg-left-' + descriptor.id,
+            { height: 0.78, diameterTop: 0.20, diameterBottom: 0.28, tessellation: 8 }, scene),
+            [0, 0.48, -0.24], darkMaterial);
+          parts.legR = attach(B.MeshBuilder.CreateCylinder('campaign-walker-leg-right-' + descriptor.id,
+            { height: 0.78, diameterTop: 0.20, diameterBottom: 0.28, tessellation: 8 }, scene),
+            [0, 0.48, 0.24], darkMaterial);
+          parts.footL = attach(B.MeshBuilder.CreateBox('campaign-walker-foot-left-' + descriptor.id,
+            { width: 0.62, height: 0.14, depth: 0.32 }, scene), [0.18, 0.08, -0.24], shellMaterial);
+          parts.footR = attach(B.MeshBuilder.CreateBox('campaign-walker-foot-right-' + descriptor.id,
+            { width: 0.62, height: 0.14, depth: 0.32 }, scene), [0.18, 0.08, 0.24], shellMaterial);
+          parts.cannon = attach(B.MeshBuilder.CreateCylinder('campaign-walker-cannon-' + descriptor.id,
+            { height: 0.72, diameter: 0.12, tessellation: 10 }, scene), [0.54, 1.42, 0.18], darkMaterial);
+          parts.cannon.rotation.z = Math.PI / 2;
+        } else if (deviceType === 'land_mine') {
           parts.base = attach(B.MeshBuilder.CreateCylinder('campaign-land-mine-base-' + descriptor.id,
             { height: 0.16, diameter: 0.72, tessellation: 12 }, scene), [0, 0, 0], darkMaterial);
           parts.plate = attach(B.MeshBuilder.CreateCylinder('campaign-land-mine-plate-' + descriptor.id,
@@ -4211,6 +4231,9 @@
         });
         registerCampaignEnemyVisual('mw.turret.ceiling-rail', function (descriptor, context, definition) {
           return createCampaignDeviceVisual(descriptor, definition, 'ceiling_rail_turret');
+        });
+        registerCampaignEnemyVisual('mw.walker.assault', function (descriptor, context, definition) {
+          return createCampaignDeviceVisual(descriptor, definition, 'walker');
         });
       }
 
