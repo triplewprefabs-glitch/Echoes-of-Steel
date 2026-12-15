@@ -54,6 +54,22 @@
       return isFiniteNumber(item.size[key]) && item.size[key] > 0;
     })) throw new TypeError(label + '.size must contain positive width, height and depth');
     if (typeof item.collidable !== 'boolean') throw new TypeError(label + '.collidable must be boolean');
+    if (item.lavaVent != null && typeof item.lavaVent !== 'boolean') {
+      throw new TypeError(label + '.lavaVent must be boolean');
+    }
+    if (item.lavaVent === true) {
+      if (item.kind !== 'platform' || item.collidable !== true) {
+        throw new TypeError(label + '.lavaVent requires a collidable platform');
+      }
+      if (!isFiniteNumber(item.lavaVentRadius) || item.lavaVentRadius <= 0) {
+        throw new TypeError(label + '.lavaVentRadius must be a positive finite number');
+      }
+      if (item.rotation && (item.rotation.x !== 0 || item.rotation.y !== 0 || item.rotation.z !== 0)) {
+        throw new TypeError(label + ' lava vent platform cannot be rotated');
+      }
+    } else if (item.lavaVentRadius != null) {
+      throw new TypeError(label + '.lavaVentRadius requires lavaVent:true');
+    }
     if (item.burrowable != null && typeof item.burrowable !== 'boolean') {
       throw new TypeError(label + '.burrowable must be boolean');
     }
