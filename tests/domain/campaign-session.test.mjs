@@ -465,7 +465,17 @@ test("campaign boss encounter waits for its objective trigger and then starts ex
   assert.equal(session.getBossEncounterSnapshot().started, true);
   assert.equal(session.getEncounterSnapshot().state, "active");
   session.update(0.016);
-  assert.equal(calls.includes("actor:boss-trigger-stage:encounter:1"), true);
+  const bossActorId = "boss-trigger-stage:encounter:1";
+  assert.equal(calls.includes("actor:" + bossActorId), true);
+  assert.equal(calls.includes("enemy-behavior:" + bossActorId), true);
+  assert.equal(session.getEncounterSnapshot().alive, 1);
   assert.equal(session.startEncounters(), false);
+  assert.equal(session.reportEncounterEnemyDefeated(bossActorId), true);
+  assert.equal(session.getEncounterSnapshot().state, "victory");
+  assert.equal(session.getEncounterSnapshot().defeated, 1);
+  assert.equal(calls.includes("enemy-remove:" + bossActorId), true);
+  assert.equal(calls.includes("actor-dispose:" + bossActorId), true);
+  assert.equal(session.reportEncounterEnemyDefeated(bossActorId), false,
+    "a defeated campaign boss cannot be counted twice");
   session.dispose();
 });
