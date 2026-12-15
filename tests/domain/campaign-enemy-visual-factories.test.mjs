@@ -151,5 +151,10 @@ test("metallic worm visual switches between burrow, lava emergence and surface a
   assert.match(source, /wormPhaseElapsed \/ wormPhaseDuration/);
   assert.match(source, /segment\.rotation\.z = wave \* 0\.035/);
   assert.match(source, /wormLavaRing\.scaling\.set\(pulse, 1, pulse\)/);
+  assert.match(source, /scene\.onBeforeRenderObservable\.add\(function \(\)/,
+    'worm animation must be advanced by the active scene render loop');
+  assert.match(source, /campaignBehaviorCallbacks\.updateAnimation\(delta\)/);
+  assert.match(source, /scene\.onBeforeRenderObservable\.remove\(wormAnimationObserver\)/,
+    'the animation observer must be removed when the boss visual is disposed');
   assert.match(source, /wormLavaMaterial && typeof wormLavaMaterial\.dispose === 'function'/);
 });
