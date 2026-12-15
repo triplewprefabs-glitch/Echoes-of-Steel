@@ -65,7 +65,11 @@ test("campaign scene schema validates common encounter spawn anchors and enemy c
       ]
     }
   });
+  stage.encounters.waves[0].units[1].scaleWithCoop = false;
   assert.equal(schema.validateStage(stage), true);
+  stage.encounters.waves[0].units[1].scaleWithCoop = "false";
+  assert.throws(() => schema.validateStage(stage), /scaleWithCoop must be boolean/);
+  stage.encounters.waves[0].units[1].scaleWithCoop = false;
   stage.encounters.waves[0].units[0].spawnPointId = "unmapped";
   assert.throws(() => schema.validateStage(stage), /spawnPointId must reference a configured encounter spawn point/);
   stage.encounters.waves[0].units[0].spawnPointId = "west-entry";
