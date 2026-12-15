@@ -204,6 +204,35 @@
       if (behavior.weaponSide && !weapons[behavior.weaponSide]) {
         throw new TypeError('Enemy behavior.weaponSide must reference a registered weapon profile');
       }
+      if (behavior.tactic != null && [
+        'intercept', 'standoff-strafe', 'swarm-dive', 'boss-aerial-sweep'
+      ].indexOf(behavior.tactic) < 0) {
+        throw new TypeError('Enemy behavior.tactic is not supported');
+      }
+      if (visualConfig && visualConfig.archetype === 'boss' &&
+          visualConfig.bossType === 'flyer_mech' && behavior.tactic != null &&
+          behavior.tactic !== 'boss-aerial-sweep') {
+        throw new TypeError('Flying mech boss behavior.tactic must be boss-aerial-sweep');
+      }
+      if (behavior.tactic === 'boss-aerial-sweep') {
+        ['sweepDuration', 'bossPhaseDuration', 'diveSpeed'].forEach(function (key) {
+          if (behavior[key] != null && (!Number.isFinite(behavior[key]) || behavior[key] <= 0)) {
+            throw new TypeError('Enemy behavior.' + key + ' must be positive and finite');
+          }
+        });
+        if (behavior.volleyBurstCount != null &&
+            (!Number.isInteger(behavior.volleyBurstCount) || behavior.volleyBurstCount < 1 || behavior.volleyBurstCount > 12)) {
+          throw new RangeError('Enemy behavior.volleyBurstCount must be an integer between 1 and 12');
+        }
+        if (behavior.bossAttackSequence != null &&
+            (!Array.isArray(behavior.bossAttackSequence) || behavior.bossAttackSequence.length < 2 ||
+             behavior.bossAttackSequence.length > 6 ||
+             behavior.bossAttackSequence.some(function (phase) {
+               return ['sweep', 'dive', 'volley'].indexOf(phase) < 0;
+             }))) {
+          throw new TypeError('Enemy behavior.bossAttackSequence must contain 2 to 6 supported phases');
+        }
+      }
     }
     var normalized = clone(definition);
     normalized.visualId = visualId;
