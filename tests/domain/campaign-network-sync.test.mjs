@@ -156,7 +156,14 @@ test("host relays player states and enemy snapshots to clients with interpolatio
         hp: 40,
         maxHp: 100,
         facing: -1,
-        destroyed: false
+        destroyed: false,
+        boss: {
+          type: "metal_worm", phase: "subterranean", phaseIndex: 3, attackIndex: 2,
+          lastAttack: {
+            attackIndex: 2, targetId: "campaign-player", damage: 8,
+            phaseType: "subterranean", attackType: "underground-strike"
+          }
+        }
       }]
     }),
     onRemotePlayerState: state => remotePlayers.push(state)
@@ -185,6 +192,9 @@ test("host relays player states and enemy snapshots to clients with interpolatio
   assert.ok(remotePlayers.some(state => state.playerId === "host"));
   assert.ok(remotePlayers.some(state => state.playerId === "host" && state.loadout && state.loadout.bodyType === "light"));
   assert.ok(remoteEnemies.some(state => state.actorId === "raider-1" && state.hp === 40));
+  assert.ok(remoteEnemies.some(state => state.actorId === "raider-1" &&
+    state.boss && state.boss.phase === "subterranean" &&
+    state.boss.lastAttack && state.boss.lastAttack.attackIndex === 2));
   assert.equal(client.getSnapshot().role, "client");
   host.dispose();
   client.dispose();
@@ -684,4 +694,37 @@ test("simultaneous pickup claims award exactly once and retries are idempotent",
   first.dispose();
   second.dispose();
   host.dispose();
+});
+
+
+test("network sync rejects malformed boss phase and attack metadata", async () => {
+  const Network = await load();
+  let handler;
+  const sync = Network.create({
+    role: "client", sessionId: "boss-sync", localPlayerId: "guest",
+    hostPlayerId: "host", playerIds: ["host", "guest"],
+    transport: {
+      subscribe(callback) { handler = callback; return () => { handler = null; }; },
+      send() {}
+    },
+    getLocalSnapshot: () => ({ player: player("guest", 0), enemies: [] })
+  });
+  const envelope = boss => ({
+    protocol: Network.protocol, version: Network.version, type: "world-state",
+    sessionId: "boss-sync", senderId: "host", sequence: 1,
+    payload: {
+      players: [player("host", 0)],
+      enemies: [{
+        actorId: "worm-1", position: { x: 1, y: 1, z: 0 },
+        hp: 100, maxHp: 100, boss
+      }]
+    }
+  });
+  assert.equal(handler(envelope({
+    type: "metal_worm", phase: "unknown", phaseIndex: 0, attackIndex: 0
+  })), false);
+  assert.equal(handler(envelope({
+    type: "metal_worm", phase: "subterranean", phaseIndex: -1, attackIndex: 0
+  })), false);
+  sync.dispose();
 });
