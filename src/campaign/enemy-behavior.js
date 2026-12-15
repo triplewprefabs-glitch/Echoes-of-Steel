@@ -35,7 +35,7 @@
     if (burstCount < 1 || burstCount > 12) throw new RangeError('Enemy AI config.burstCount must be between 1 and 12');
     var burstInterval = Number(config.burstInterval) || 0.12;
     var tactic = config.tactic || 'intercept';
-    if (['intercept', 'standoff-strafe', 'swarm-dive', 'boss-aerial-sweep'].indexOf(tactic) === -1) {
+    if (['intercept', 'standoff-strafe', 'swarm-dive', 'boss-aerial-sweep', 'boss-underground-lava'].indexOf(tactic) === -1) {
       throw new TypeError('Enemy AI tactic is not supported');
     }
     var strafeDirection = Number(config.strafeDirection) < 0 ? -1 : 1;
@@ -49,6 +49,25 @@
     if (bossAttackSequence.length < 2 || bossAttackSequence.length > 6 ||
         bossAttackSequence.some(function (phase) { return ['sweep', 'dive', 'volley'].indexOf(phase) < 0; })) {
       throw new TypeError('Enemy AI config.bossAttackSequence must contain 2 to 6 supported phases');
+    }
+    var wormAttackSequence = config.wormAttackSequence == null
+      ? ['subterranean', 'lava-emergence', 'surface-attack'] : config.wormAttackSequence.slice();
+    if (wormAttackSequence.length < 2 || wormAttackSequence.length > 6 ||
+        wormAttackSequence.some(function (phase) {
+          return ['subterranean', 'lava-emergence', 'surface-attack'].indexOf(phase) < 0;
+        })) throw new TypeError('Enemy AI config.wormAttackSequence must contain 2 to 6 supported phases');
+    if (tactic === 'boss-underground-lava' &&
+        (!Number.isFinite(config.bossPhaseDuration) || config.bossPhaseDuration <= 0)) {
+      throw new TypeError('Underground lava boss requires a positive bossPhaseDuration');
+    }
+    var wormPhaseIndex = 0, wormPhase = 'subterranean';
+    var wormPhaseTimer = Number(config.bossPhaseDuration) || 0;
+    var wormPhaseAnnounced = false;
+    function announceWormPhase(target, phaseNumber) {
+      if (typeof callbacks.onAttackPhase === 'function') callbacks.onAttackPhase({
+        phase: phaseNumber, phaseType: wormPhase, targetId: target ? target.actorId : null,
+        duration: config.bossPhaseDuration
+      });
     }
     var diveSpeed = Number(config.diveSpeed) > 0 ? Number(config.diveSpeed) : config.chaseSpeed * 1.8;
     var volleyBurstCount = config.volleyBurstCount == null ? Math.max(burstCount, 3) : Math.floor(config.volleyBurstCount);
@@ -109,6 +128,34 @@
       }
       var preferredRange = Number.isFinite(config.preferredRange) ? config.preferredRange : config.attackRange;
       var retreatRange = Number.isFinite(config.retreatRange) ? config.retreatRange : 0;
+      if (tactic === 'boss-underground-lava') {
+        if (!wormPhaseAnnounced) {
+          wormPhaseAnnounced = true;
+          announceWormPhase(target, 0);
+        }
+        wormPhaseTimer -= dt;
+        if (wormPhaseTimer <= 0) {
+          wormPhaseIndex = (wormPhaseIndex + 1) % wormAttackSequence.length;
+          wormPhase = wormAttackSequence[wormPhaseIndex];
+          wormPhaseTimer = config.bossPhaseDuration;
+          announceWormPhase(target, wormPhaseIndex);
+        }
+        if (wormPhase === 'subterranean') {
+          transition('chase', target);
+          if (typeof callbacks.moveUnderground === 'function') callbacks.moveUnderground(target.position, config.chaseSpeed, dt);
+          else callbacks.moveToward(target.position, config.chaseSpeed, dt);
+          if (typeof callbacks.attackUnderground === 'function' && cooldown <= 1e-9) {
+            callbacks.attackUnderground(target.actorId, config);
+            cooldown = config.attackCooldown;
+          }
+          return finishFrame(dt);
+        }
+        if (wormPhase === 'lava-emergence') {
+          transition('chase', target);
+          if (typeof callbacks.emergeFromLava === 'function') callbacks.emergeFromLava(target.position, dt);
+          return finishFrame(dt);
+        }
+      }
       if (tactic === 'boss-aerial-sweep') {
         if (!bossPhaseAnnounced) {
           bossPhaseAnnounced = true;
