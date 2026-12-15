@@ -4140,6 +4140,8 @@
           superweaponVisual ? '#22c55e' : '#0ea5e9', 1, superweaponVisual ? '#4ade80' : '#38bdf8');
         var darkMaterial = mats.darkGunmetal;
         var parts = {};
+        var wormLavaMaterial = null;
+        var wormLavaRing = null;
         function attach(mesh, position, material) {
           mesh.material = material;
           mesh.position.set(position[0], position[1], position[2]);
@@ -4181,6 +4183,14 @@
           }
           parts.jaw = attach(B.MeshBuilder.CreateBox('campaign-boss-worm-jaw-' + descriptor.id,
             { width: 0.62, height: 0.16, depth: 0.72 }, scene), [1.42, -0.42, 0], darkMaterial);
+          wormLavaMaterial = createSimpleColorMat('campaign-boss-worm-lava-' + descriptor.id, '#f97316', 1, '#fb923c');
+          wormLavaRing = attach(B.MeshBuilder.CreateTorus('campaign-boss-worm-lava-ring-' + descriptor.id,
+            { diameter: 1.9, thickness: 0.12, tessellation: 24 }, scene), [0, -0.48, 0], wormLavaMaterial);
+          wormLavaRing.isPickable = false;
+          wormLavaRing.setEnabled(true);
+          [parts.head, parts.jaw].concat(parts.segments).forEach(function (part) {
+            if (part && typeof part.setEnabled === 'function') part.setEnabled(false);
+          });
         } else if (deviceType === 'boss_superweapon') {
           parts.hip = attach(B.MeshBuilder.CreateBox('campaign-superweapon-hip-' + descriptor.id,
             { width: 1.10, height: 0.48, depth: 1.0 }, scene), [0, 1.15, 0], darkMaterial);
@@ -4277,13 +4287,35 @@
             campaignParts[partId] = resolveCampaignMechPart(parts, definition.parts[partId].visualRef);
           });
         }
+        var campaignBehaviorCallbacks = deviceType === 'boss_metal_worm' ? {
+          onAttackPhase: function (event) {
+            var phase = event && event.phaseType;
+            var visible = phase !== 'subterranean';
+            [parts.head, parts.jaw].concat(parts.segments || []).forEach(function (part) {
+              if (!part) return;
+              if (typeof part.setEnabled === 'function') part.setEnabled(visible);
+              else part.isVisible = visible;
+            });
+            if (wormLavaRing) {
+              if (typeof wormLavaRing.setEnabled === 'function') wormLavaRing.setEnabled(phase !== 'surface-attack');
+              else wormLavaRing.isVisible = phase !== 'surface-attack';
+            }
+            if (parts.jaw) parts.jaw.rotation.z = phase === 'surface-attack' ? -0.18 : 0;
+            (parts.segments || []).forEach(function (segment, index) {
+              segment.scaling.y = phase === 'lava-emergence' ? 1.12 : 1;
+              segment.position.y = -Math.sin(index * 0.48) * (phase === 'lava-emergence' ? 0.26 : 0.18);
+            });
+          }
+        } : null;
         return {
           root: root,
           campaignParts: campaignParts,
+          campaignBehaviorCallbacks: campaignBehaviorCallbacks,
           dispose: function () {
             if (root && typeof root.dispose === 'function') root.dispose(false, false);
             if (shellMaterial && typeof shellMaterial.dispose === 'function') shellMaterial.dispose();
             if (accentMaterial && typeof accentMaterial.dispose === 'function') accentMaterial.dispose();
+            if (wormLavaMaterial && typeof wormLavaMaterial.dispose === 'function') wormLavaMaterial.dispose();
           }
         };
       }
