@@ -4064,6 +4064,26 @@
         };
       }
 
+      function createCampaignFlyerMechBossVisual(descriptor, context, definition) {
+        // Este é um ator-chefe: o modelo de mech é apenas sua representação visual.
+        // Não cria rig de jogador, loadout pilotável nem caminho de transferência de controle.
+        var visual = createCampaignMechVisual(
+          descriptor,
+          Object.assign({}, context || {}, { bossScale: true }),
+          definition,
+          'flyer'
+        );
+        visual.root.name = 'campaign-boss-flyer-mech-' + descriptor.id;
+        visual.root.metadata = Object.assign({}, visual.root.metadata || {}, {
+          campaignKind: 'boss',
+          campaignBoss: true,
+          campaignBossType: 'flyer_mech',
+          campaignPlayerMech: false,
+          campaignStealable: false
+        });
+        return visual;
+      }
+
       function createCampaignHumanVisual(descriptor, definition, withBazooka) {
         var root = new B.TransformNode('campaign-human-' + descriptor.id, scene);
         root.scaling.setAll(0.36);
@@ -4307,7 +4327,7 @@
           return createCampaignDeviceVisual(descriptor, definition, 'boss_ground_cannon');
         });
         registerCampaignEnemyVisual('mw.boss.flyer-mech', function (descriptor, context, definition) {
-          return createCampaignMechVisual(descriptor, Object.assign({}, context || {}, { bossScale: true }), definition, 'flyer');
+          return createCampaignFlyerMechBossVisual(descriptor, context, definition);
         });
         registerCampaignEnemyVisual('mw.boss.metal-worm', function (descriptor, context, definition) {
           return createCampaignDeviceVisual(descriptor, definition, 'boss_metal_worm');
