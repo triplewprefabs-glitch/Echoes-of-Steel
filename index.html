@@ -4113,8 +4113,11 @@
 
       function createCampaignDeviceVisual(descriptor, definition, deviceType) {
         var root = new B.TransformNode('campaign-' + deviceType + '-' + descriptor.id, scene);
-        var shellMaterial = createSimpleColorMat('campaign-device-shell-' + descriptor.id, '#64748b', 1);
-        var accentMaterial = createSimpleColorMat('campaign-device-accent-' + descriptor.id, '#0ea5e9', 1, '#38bdf8');
+        var superweaponVisual = deviceType === 'boss_superweapon';
+        var shellMaterial = createSimpleColorMat('campaign-device-shell-' + descriptor.id,
+          superweaponVisual ? '#166534' : '#64748b', 1);
+        var accentMaterial = createSimpleColorMat('campaign-device-accent-' + descriptor.id,
+          superweaponVisual ? '#22c55e' : '#0ea5e9', 1, superweaponVisual ? '#4ade80' : '#38bdf8');
         var darkMaterial = mats.darkGunmetal;
         var parts = {};
         function attach(mesh, position, material) {
