@@ -41,6 +41,9 @@
     var strafeDirection = Number(config.strafeDirection) < 0 ? -1 : 1;
     var sweepDuration = Number(config.sweepDuration) > 0 ? Number(config.sweepDuration) : 3.5;
     var bossPhaseDuration = Number(config.bossPhaseDuration) > 0 ? Number(config.bossPhaseDuration) : sweepDuration;
+    if (config.bossAttackSequence != null && !Array.isArray(config.bossAttackSequence)) {
+      throw new TypeError('Enemy AI config.bossAttackSequence must be an array');
+    }
     var bossAttackSequence = config.bossAttackSequence == null
       ? ['sweep', 'dive', 'volley'] : config.bossAttackSequence.slice();
     if (bossAttackSequence.length < 2 || bossAttackSequence.length > 6 ||
@@ -50,7 +53,6 @@
     var diveSpeed = Number(config.diveSpeed) > 0 ? Number(config.diveSpeed) : config.chaseSpeed * 1.8;
     var volleyBurstCount = config.volleyBurstCount == null ? Math.max(burstCount, 3) : Math.floor(config.volleyBurstCount);
     if (volleyBurstCount < 1 || volleyBurstCount > 12) throw new RangeError('Enemy AI config.volleyBurstCount must be between 1 and 12');
-    var sweepTimer = sweepDuration;
     var bossPhaseTimer = bossPhaseDuration;
     var sweepPhase = 0;
     var bossPhaseIndex = 0;
@@ -103,7 +105,6 @@
           bossPhaseTimer = bossPhaseDuration;
           sweepPhase += 1;
           if (bossPhase === 'sweep') {
-            sweepTimer = sweepDuration;
             strafeDirection *= -1;
           }
           burstRemaining = 0;
@@ -138,6 +139,12 @@
         }
         if (bossPhase === 'sweep' && typeof callbacks.strafeAroundTarget === 'function') {
           callbacks.strafeAroundTarget(target.position, preferredRange, config.chaseSpeed, dt, strafeDirection);
+        } else if (bossPhase === 'volley' && target.distance > config.attackRange) {
+          callbacks.moveToward({
+            x: target.position.x,
+            y: target.position.y + (Number(config.verticalOffset) || 0),
+            z: target.position.z
+          }, config.chaseSpeed, dt);
         }
         if (target.distance > config.attackRange) {
           transition('chase', target);
