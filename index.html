@@ -4123,7 +4123,24 @@
           mesh.parent = root;
           return mesh;
         }
-        if (deviceType === 'sphere_drone') {
+        if (deviceType === 'land_mine') {
+          parts.base = attach(B.MeshBuilder.CreateCylinder('campaign-land-mine-base-' + descriptor.id,
+            { height: 0.16, diameter: 0.72, tessellation: 12 }, scene), [0, 0, 0], darkMaterial);
+          parts.plate = attach(B.MeshBuilder.CreateCylinder('campaign-land-mine-plate-' + descriptor.id,
+            { height: 0.08, diameter: 0.54, tessellation: 12 }, scene), [0, 0.11, 0], shellMaterial);
+          parts.trigger = attach(B.MeshBuilder.CreateSphere('campaign-land-mine-trigger-' + descriptor.id,
+            { diameter: 0.16, segments: 8 }, scene), [0, 0.20, 0], accentMaterial);
+        } else if (deviceType === 'ceiling_rail_turret') {
+          parts.rail = attach(B.MeshBuilder.CreateBox('campaign-ceiling-turret-rail-' + descriptor.id,
+            { width: 2.4, height: 0.12, depth: 0.16 }, scene), [0, 0.68, 0], darkMaterial);
+          parts.carriage = attach(B.MeshBuilder.CreateBox('campaign-ceiling-turret-carriage-' + descriptor.id,
+            { width: 0.48, height: 0.20, depth: 0.42 }, scene), [0, 0.48, 0], shellMaterial);
+          parts.turret = attach(B.MeshBuilder.CreateBox('campaign-ceiling-turret-body-' + descriptor.id,
+            { width: 0.48, height: 0.34, depth: 0.48 }, scene), [0, 0.18, 0], shellMaterial);
+          parts.barrel = attach(B.MeshBuilder.CreateCylinder('campaign-ceiling-turret-barrel-' + descriptor.id,
+            { height: 0.82, diameter: 0.10, tessellation: 10 }, scene), [0.34, 0.10, 0], accentMaterial);
+          parts.barrel.rotation.z = Math.PI / 2;
+        } else if (deviceType === 'sphere_drone') {
           parts.core = attach(B.MeshBuilder.CreateSphere('campaign-drone-core-' + descriptor.id,
             { diameter: 0.72, segments: 12 }, scene), [0, 0, 0], shellMaterial);
           parts.sensor = attach(B.MeshBuilder.CreateSphere('campaign-drone-sensor-' + descriptor.id,
@@ -4188,6 +4205,12 @@
         });
         registerCampaignEnemyVisual('mw.mine.air', function (descriptor, context, definition) {
           return createCampaignDeviceVisual(descriptor, definition, 'air_mine');
+        });
+        registerCampaignEnemyVisual('mw.mine.land', function (descriptor, context, definition) {
+          return createCampaignDeviceVisual(descriptor, definition, 'land_mine');
+        });
+        registerCampaignEnemyVisual('mw.turret.ceiling-rail', function (descriptor, context, definition) {
+          return createCampaignDeviceVisual(descriptor, definition, 'ceiling_rail_turret');
         });
       }
 
