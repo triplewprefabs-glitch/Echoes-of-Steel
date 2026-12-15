@@ -110,4 +110,9 @@ test("flying boss attack phase events are published to its visual actor metadata
   assert.match(gameplay, /campaignBossPhase: phaseEvent\.phaseType/);
   assert.match(gameplay, /campaignBossPhaseIndex: phaseEvent\.phase/);
   assert.match(gameplay, /suppliedBossPhaseCallback\(phaseEvent\)/);
+  assert.match(gameplay, /campaignBossVisualCallbacks = enemyRecord\.instance\.campaignBossVisualCallbacks/);
+  assert.match(gameplay, /bossVisualCallbacks\.onPhase\(phaseEvent\)/);
+  assert.match(gameplay, /bossVisualCallbacks\.onAttack\(attackEvent\)/);
+  assert.match(gameplay, /campaignBossLastAttack: attackEvent/);
+  assert.match(gameplay, /phaseType: enemyRecord\.instance\.root[\s\S]*?campaignBossPhase/);
 });
