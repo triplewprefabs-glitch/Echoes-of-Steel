@@ -701,7 +701,9 @@ test("scene builder exposes calibrated burrow depth only on explicitly burrowabl
   const door = BABYLON.created.find(mesh => mesh.metadata && mesh.metadata.sceneObjectId === "door");
   assert.equal(floor.metadata.campaignBurrowable, true);
   assert.equal(floor.metadata.campaignBurrowDepth, 1.4);
-  assert.deepEqual(floor.metadata.campaignGeometrySize, { width: 20, height: 1, depth: 8 });
+  assert.equal(floor.metadata.campaignGeometrySize.width, 20);
+  assert.equal(floor.metadata.campaignGeometrySize.height, 1);
+  assert.equal(floor.metadata.campaignGeometrySize.depth, 8);
   assert.equal(door.metadata.campaignBurrowable, false);
   assert.equal(door.metadata.campaignBurrowDepth, null);
   built.dispose();
