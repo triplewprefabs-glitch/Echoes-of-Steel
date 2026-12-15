@@ -2459,7 +2459,8 @@
         var behaviorCallbacks = Object.assign({}, movementCallbacks || {},
           enemyRecord.instance.campaignBehaviorCallbacks || {}, callbacks || {});
         if (enemyRecord.instance.campaignBossType === 'flyer_mech') {
-          var bossVisualCallbacks = enemyRecord.instance.campaignBossVisualCallbacks || {};
+          var bossVisualCallbacks = enemyRecord.instance.campaignBossVisualCallbacks ||
+            enemyRecord.instance.campaignBehaviorCallbacks || {};
           var configuredVulnerablePhases = Array.isArray(normalizedConfig.vulnerablePhases)
             ? normalizedConfig.vulnerablePhases.slice() : null;
           [enemyRecord.instance.root, enemyRecord.instance.physicsRoot].forEach(function (node) {
