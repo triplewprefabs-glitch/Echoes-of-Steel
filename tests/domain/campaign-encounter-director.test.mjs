@@ -63,7 +63,10 @@ test("common encounter director keeps explicitly unscaled boss groups at their a
   director.start();
   director.update(0.016);
   assert.equal(spawned.filter(actor => actor.type === "raider").length, 4);
-  assert.equal(spawned.filter(actor => actor.type === "giant-metallic-worm").length, 3);
+  const worms = spawned.filter(actor => actor.type === "giant-metallic-worm");
+  assert.equal(worms.length, 3);
+  assert.equal(new Set(worms.map(actor => actor.id)).size, 3,
+    "each metallic worm must receive an independent actor identity");
   assert.equal(director.getSnapshot().alive, 7);
   spawned.filter(actor => actor.type === "giant-metallic-worm").slice(0, 2)
     .forEach(actor => director.reportEnemyDefeated(actor.id));
