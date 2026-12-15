@@ -112,6 +112,28 @@ test("enemy registry validates explicit per-part health and real visual referenc
   }})).partCollisionBounds.legacyPart.size.width, 1);
 });
 
+test("enemy registry accepts the complete non-mech and mech enemy archetype catalog", async () => {
+  const registry = (await loadRegistry()).MWCampaignEnemyRegistry;
+  const archetypes = [
+    "human_soldier", "human_bazooka", "sphere_drone", "war_tank", "walker",
+    "land_mine", "air_mine", "ceiling_rail_turret", "boss",
+    "mech_biped", "spider_enemy", "flyer_enemy"
+  ];
+  for (const archetype of archetypes) {
+    const normalized = registry.validate(definition({ visualConfig: { archetype } }));
+    assert.equal(normalized.visualConfig.archetype, archetype);
+  }
+  assert.equal(registry.validate(definition({
+    visualConfig: { archetype: "spider_enemy" }
+  })).visualConfig.bodyType, "spider");
+  assert.throws(() => registry.validate(definition({
+    visualConfig: { archetype: "unknown_enemy" }
+  })), /supported enemy archetype/);
+  assert.throws(() => registry.validate(definition({
+    visualConfig: { archetype: "war_tank", bodyType: "hover" }
+  })), /bodyType/);
+});
+
 test("enemy registry accepts explicit flying movement and validates altitude bounds", async () => {
   const ctx = await loadRegistry();
   const flying = ctx.MWCampaignEnemyRegistry.validate(definition({
