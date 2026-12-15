@@ -565,11 +565,25 @@ test("burrowable campaign terrain requires a solid unrotated platform and explic
 test("lava emergence vents require an explicit collidable platform and radius", async () => {
   const schema = await loadSchema();
   const valid = validStage();
+  valid.geometry[0].burrowable = true;
+  valid.geometry[0].burrowDepth = 1.2;
   valid.geometry[0].lavaVent = true;
   valid.geometry[0].lavaVentRadius = 3.5;
+  valid.geometry[0].burrowSurfaceId = "floor";
   assert.equal(schema.validateStage(valid), true);
+  const unknownSurface = validStage();
+  unknownSurface.geometry[0].lavaVent = true;
+  unknownSurface.geometry[0].lavaVentRadius = 2;
+  unknownSurface.geometry[0].burrowSurfaceId = "missing-surface";
+  assert.throws(() => schema.validateStage(unknownSurface), /burrowSurfaceId must reference a collidable burrowable platform/);
+  const nonBurrowableSurface = validStage();
+  nonBurrowableSurface.geometry[0].lavaVent = true;
+  nonBurrowableSurface.geometry[0].lavaVentRadius = 2;
+  nonBurrowableSurface.geometry[0].burrowSurfaceId = "floor";
+  assert.throws(() => schema.validateStage(nonBurrowableSurface), /burrowSurfaceId must reference a collidable burrowable platform/);
   const missingRadius = validStage();
   missingRadius.geometry[0].lavaVent = true;
+  missingRadius.geometry[0].burrowSurfaceId = "floor";
   assert.throws(() => schema.validateStage(missingRadius), /lavaVentRadius must be a positive finite number/);
   const invalidPlatform = validStage();
   invalidPlatform.geometry[0].kind = "structure";
@@ -578,7 +592,7 @@ test("lava emergence vents require an explicit collidable platform and radius", 
   assert.throws(() => schema.validateStage(invalidPlatform), /lavaVent requires a collidable platform/);
   const orphanRadius = validStage();
   orphanRadius.geometry[0].lavaVentRadius = 2;
-  assert.throws(() => schema.validateStage(orphanRadius), /lavaVentRadius requires lavaVent:true/);
+  assert.throws(() => schema.validateStage(orphanRadius), /lavaVentRadius and burrowSurfaceId require lavaVent:true/);
   const invalidFlag = validStage();
   invalidFlag.geometry[0].lavaVent = "yes";
   assert.throws(() => schema.validateStage(invalidFlag), /lavaVent must be boolean/);
