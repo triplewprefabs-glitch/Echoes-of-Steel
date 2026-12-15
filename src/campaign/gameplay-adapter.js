@@ -1689,7 +1689,17 @@
           velocityY = 0;
           actor.velocityY = 0;
           if (visual && typeof visual.setEnabled === 'function') visual.setEnabled(false);
-          moveToward(position, speed, dt);
+          if (position && Number.isFinite(position.x) && Number.isFinite(speed) && speed > 0 &&
+              Number.isFinite(dt) && dt > 0) {
+            var undergroundDx = position.x - physics.position.x;
+            var undergroundDz = (Number(position.z) || 0) - physics.position.z;
+            var undergroundDistance = Math.hypot(undergroundDx, undergroundDz);
+            var undergroundStep = Math.min(undergroundDistance, speed * Math.min(0.25, dt));
+            if (undergroundDistance > 0.0001) {
+              physics.position.x += undergroundDx / undergroundDistance * undergroundStep;
+              physics.position.z += undergroundDz / undergroundDistance * undergroundStep;
+            }
+          }
           return { handled: true, surfaceId: surface.metadata.sceneObjectId };
         } : undefined,
         emergeFromLava: actor.campaignBossType === 'metal_worm' ? function () {
