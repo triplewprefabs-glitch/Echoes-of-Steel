@@ -107,6 +107,7 @@ test("flying boss attack phase events are published to its visual actor metadata
   const factory = await readFile(new URL("../../src/campaign/actor-factory.js", import.meta.url), "utf8");
   const gameplay = await readFile(new URL("../../src/campaign/gameplay-adapter.js", import.meta.url), "utf8");
   const session = await readFile(new URL("../../src/campaign/session.js", import.meta.url), "utf8");
+  const visuals = await readFile(new URL("../../index.html", import.meta.url), "utf8");
   assert.match(factory, /bossVisualConfig\.bossType === 'flyer_mech'[\s\S]*?campaignBehaviorConfig\.tactic = 'boss-aerial-sweep'/);
   assert.match(gameplay, /campaignBossType === 'flyer_mech'[\s\S]*?onAttackPhase = function \(event\)/);
   assert.match(gameplay, /campaignBossPhase: phaseEvent\.phaseType/);
@@ -119,6 +120,9 @@ test("flying boss attack phase events are published to its visual actor metadata
   assert.match(gameplay, /suppliedBossAttackCallback !== bossVisualCallbacks\.onAttack/);
   assert.match(gameplay, /projectileId: event && event\.result && event\.result\.projectileId/);
   assert.match(gameplay, /bossVisualCallbacks\.onProjectile\(Object\.assign\(\{\}, attackEvent/);
+  assert.match(gameplay, /event\.result\.handled === true/);
+  assert.match(visuals, /onAttackPhase: function \(event\)[\s\S]*?visualBehaviorCallbacks\.onAttackPhase\(event\)/);
+  assert.match(visuals, /onProjectile: function \(event\)[\s\S]*?visualBehaviorCallbacks\.onProjectile\(event\)/);
   assert.match(gameplay, /campaignBossLastAttack: attackEvent/);
   assert.match(gameplay, /phaseType: enemyRecord\.instance\.root[\s\S]*?campaignBossPhase/);
   assert.match(gameplay, /configuredVulnerablePhases\.indexOf\('sweep'\) >= 0/);
