@@ -98,7 +98,8 @@ test("flying mech boss is a dedicated non-stealable boss actor, not a player mec
   assert.match(gameplay, /options\.canDamageEnemy\(record, enemy, partId\)/);
   assert.match(gameplay, /reason: 'boss-fight-not-active'/);
   assert.match(session, /var isCampaignBoss = visualConfig\.archetype === 'boss'/);
-  assert.match(session, /return !isCampaignBoss \|\| bossEncounterStarted/);
+  assert.match(session, /if \(!bossEncounterStarted\) return false/);
+  assert.match(session, /return bossMetadata\.campaignBossVulnerable !== false/);
 });
 
 
@@ -110,7 +111,7 @@ test("flying boss attack phase events are published to its visual actor metadata
   assert.match(gameplay, /campaignBossPhase: phaseEvent\.phaseType/);
   assert.match(gameplay, /campaignBossPhaseIndex: phaseEvent\.phase/);
   assert.match(gameplay, /suppliedBossPhaseCallback\(phaseEvent\)/);
-  assert.match(gameplay, /campaignBossVisualCallbacks = enemyRecord\.instance\.campaignBossVisualCallbacks/);
+  assert.match(gameplay, /campaignBossVisualCallbacks = enemyRecord\.instance\.campaignBossVisualCallbacks \|\|[\s\S]*?campaignBehaviorCallbacks \|\| \{\}/);
   assert.match(gameplay, /bossVisualCallbacks\.onPhase\(phaseEvent\)/);
   assert.match(gameplay, /bossVisualCallbacks\.onAttack\(attackEvent\)/);
   assert.match(gameplay, /campaignBossLastAttack: attackEvent/);
