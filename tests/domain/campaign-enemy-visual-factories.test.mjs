@@ -115,4 +115,8 @@ test("flying boss attack phase events are published to its visual actor metadata
   assert.match(gameplay, /bossVisualCallbacks\.onAttack\(attackEvent\)/);
   assert.match(gameplay, /campaignBossLastAttack: attackEvent/);
   assert.match(gameplay, /phaseType: enemyRecord\.instance\.root[\s\S]*?campaignBossPhase/);
+  assert.match(gameplay, /configuredVulnerablePhases\.indexOf\('sweep'\) >= 0/);
+  assert.match(gameplay, /campaignBossVulnerable: configuredVulnerablePhases/);
+  assert.match(session, /bossMetadata\.campaignBossVulnerable !== false/);
+  assert.match(session, /if \(!bossEncounterStarted\) return false/);
 });
