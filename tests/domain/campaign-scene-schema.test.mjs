@@ -514,7 +514,7 @@ test("campaign boss encounters require a destroy or eliminate objective and manu
       size: { width: 120, height: 1, depth: 8 }, collidable: true, materialId: "industrial-floor"
     }, {
       id: "reactor-core", kind: "structure", position: { x: 60, y: 4, z: 0 },
-      size: { width: 2, height: 2, depth: 2 }, collidable: true, materialId: "reactor", destructible: true
+      size: { width: 2, height: 2, depth: 2 }, collidable: true, materialId: "reactor", destructible: { maxHealth: 500 }
     }],
     encounters: {
       autoStart: false,
