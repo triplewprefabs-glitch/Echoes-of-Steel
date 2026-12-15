@@ -1703,16 +1703,46 @@
           return { handled: true, surfaceId: surface.metadata.sceneObjectId };
         } : undefined,
         emergeFromLava: actor.campaignBossType === 'metal_worm' ? function () {
-          if (activeBurrowSurface && activeBurrowSurface.checkCollisions === true) {
-            physics.position.y = activeBurrowSurface.position.y +
-              activeBurrowSurface.metadata.campaignGeometrySize.height / 2 + halfHeight;
+          if (!activeBurrowSurface || activeBurrowSurface.checkCollisions !== true ||
+              !scene || !Array.isArray(scene.meshes)) {
+            return { handled: false, ignored: true, reason: 'burrow-surface-unavailable' };
           }
+          var surfaceSize = activeBurrowSurface.metadata && activeBurrowSurface.metadata.campaignGeometrySize;
+          if (!surfaceSize) return { handled: false, ignored: true, reason: 'burrow-surface-metadata-unavailable' };
+          var selectedVent = null;
+          var selectedDistance = Infinity;
+          for (var ventIndex = 0; ventIndex < scene.meshes.length; ventIndex += 1) {
+            var vent = scene.meshes[ventIndex];
+            var ventMetadata = vent && vent.metadata;
+            var ventSize = ventMetadata && ventMetadata.campaignGeometrySize;
+            var ventRadius = ventMetadata && ventMetadata.campaignLavaVentRadius;
+            if (!ventMetadata || ventMetadata.campaignLavaVent !== true || vent.checkCollisions !== true ||
+                !ventSize || !Number.isFinite(ventRadius) || ventRadius <= 0) continue;
+            var ventWithinBurrowSurface =
+              Math.abs(vent.position.x - activeBurrowSurface.position.x) <= surfaceSize.width / 2 &&
+              Math.abs(vent.position.z - activeBurrowSurface.position.z) <= surfaceSize.depth / 2;
+            if (!ventWithinBurrowSurface) continue;
+            var ventDistance = Math.hypot(vent.position.x - physics.position.x, vent.position.z - physics.position.z);
+            if (ventDistance <= ventRadius && ventDistance < selectedDistance) {
+              selectedVent = vent;
+              selectedDistance = ventDistance;
+            }
+          }
+          if (!selectedVent) {
+            return { handled: false, ignored: true, reason: 'no-configured-lava-vent-in-range' };
+          }
+          var selectedVentSize = selectedVent.metadata.campaignGeometrySize;
+          physics.position.x = selectedVent.position.x;
+          physics.position.z = selectedVent.position.z;
+          physics.position.y = selectedVent.position.y + selectedVentSize.height / 2 + halfHeight;
           physics.checkCollisions = true;
           actor.grounded = true;
           velocityY = 0;
           actor.velocityY = 0;
+          var ventId = selectedVent.metadata.sceneObjectId || selectedVent.id || null;
           activeBurrowSurface = null;
           if (visual && typeof visual.setEnabled === 'function') visual.setEnabled(true);
+          return { handled: true, ventId: ventId, distance: selectedDistance };
         } : undefined,
         attackUnderground: actor.campaignBossType === 'metal_worm' ? function (targetActorId, config) {
           if (!actor.campaignCombat || typeof actor.campaignCombat.damageTarget !== 'function' ||
