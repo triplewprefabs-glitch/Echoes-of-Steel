@@ -2074,3 +2074,47 @@ test("metallic worm movement callbacks hide during burrowing and reveal on lava 
   assert.match(source, /worm-target-out-of-range/);
   assert.match(source, /actor\.campaignCombat\.damageTarget\(targetActorId, damage\)/);
 });
+
+
+test("metallic worm underground strike damages the player only on the authoritative host and inside range",async()=>{
+  const ctx=await load();
+  const {gameplay,actors}=setup(ctx,null,records=>{
+    const worm=records.enemy1.instance;
+    worm.campaignBossType="metal_worm";
+    worm.campaignBossActor=true;
+    worm.campaignEnemyDefinition={stats:{maxHp:300}};
+    worm.root.position.set(2,1,0);
+  });
+  const attacks=[];
+  gameplay.createEnemyBehavior("enemy1",{
+    detectionRange:20,attackRange:4,attackCooldown:1,damage:9,chaseSpeed:1,
+    tactic:"boss-underground-lava",bossPhaseDuration:2
+  },{
+    onAttack(event){attacks.push(event);}
+  });
+  gameplay.setEnabled(true);
+  const startingHealth=gameplay.activeRig.hp;
+
+  gameplay.setEnemyAuthority(false);
+  gameplay.update(0.1);
+  assert.equal(gameplay.activeRig.hp,startingHealth,
+    "a non-authoritative client must not run the worm damage cycle");
+  assert.equal(attacks.length,0);
+
+  gameplay.setEnemyAuthority(true);
+  gameplay.update(0.1);
+  assert.equal(gameplay.activeRig.hp,startingHealth-9,
+    "the host routes the underground strike through the player damage adapter");
+  assert.equal(attacks.length,1);
+  assert.equal(attacks[0].damage,9);
+  assert.equal(attacks[0].attackType,"underground-strike");
+  assert.equal(attacks[0].result.targetId,gameplay.playerTargetId);
+
+  actors.enemy1.instance.physicsRoot.position.set(12,1.78,0);
+  for(let i=0;i<6;i++) gameplay.update(0.25);
+  assert.equal(gameplay.activeRig.hp,startingHealth-9,
+    "a target outside the configured underground attack range receives no further damage");
+  assert.equal(attacks.length,1,
+    "out-of-range strike attempts must not emit successful-hit feedback");
+  gameplay.dispose();
+});
