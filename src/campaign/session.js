@@ -80,6 +80,24 @@
     var defenseConfig = options.waveDefense || stage.waveDefense || null;
     var checkpointStorageKey = 'metal-warriors.campaign.checkpoint.' + stage.id;
     var checkpoint = null;
+    var bossEncounterStarted = false;
+    function tryStartBossEncounter() {
+      if (!stage.bossEncounter || bossEncounterStarted || disposed || !encounterDirector ||
+          (networkSync && options.network.role !== 'host')) return false;
+      var snapshot = objectives && objectives.getSnapshot();
+      var trigger = snapshot && snapshot.objectives.find(function (item) {
+        return item.id === stage.bossEncounter.triggerObjectiveId;
+      });
+      if (!trigger || !trigger.complete) return false;
+      var started = encounterDirector.start();
+      if (started) {
+        bossEncounterStarted = true;
+        if (typeof options.onBossEncounterStarted === 'function') {
+          options.onBossEncounterStarted({ stageId: stage.id, triggerObjectiveId: trigger.id });
+        }
+      }
+      return started;
+    }
     function spawnRuntimeEncounterEnemy(enemyDefinitionId, meta) {
       if (!actorFactory || typeof actorFactory.create !== 'function' || !gameplay ||
           typeof gameplay.createEnemyBehavior !== 'function') {
@@ -264,6 +282,7 @@
         onStructureDestroyed: function (event) {
           if (objectives && event && typeof event.id === 'string') {
             objectives.reportMatching('destroy', event.id);
+            tryStartBossEncounter();
           }
           if (typeof options.onStructureDestroyed === 'function') options.onStructureDestroyed(event);
         },
@@ -296,7 +315,10 @@
           return !!(networkSync && networkSync.sendCombatIntent(intent));
         },
         onEnemyDestroyed: function (event) {
-          if (objectives && event) objectives.reportMatching('eliminate', event.actorId);
+          if (objectives && event) {
+            objectives.reportMatching('eliminate', event.actorId);
+            tryStartBossEncounter();
+          }
           if (encounterDirector && event && encounterDirector.reportEnemyDefeated(event.actorId)) {
             forgetEncounterEnemy(event.actorId);
             despawnEncounterEnemyRuntime(event.actorId);
@@ -485,7 +507,8 @@
           onComplete: options.onEncountersComplete,
           onWaveStart: options.onEncounterWaveStart
         });
-        if (stage.encounters.autoStart !== false && (!options.network || options.network.role !== 'client')) encounterDirector.start();
+        if (!stage.bossEncounter && stage.encounters.autoStart !== false &&
+            (!options.network || options.network.role !== 'client')) encounterDirector.start();
       }
       if (defenseConfig) {
         if (root.MWCampaignShipDamageAdapter && typeof root.MWCampaignShipDamageAdapter.create === 'function') {
@@ -690,7 +713,9 @@
     function isExitReached() { return exitReached; }
     function reportObjectiveProgress(id, amount) {
       if (disposed || !objectives || (networkSync && options.network.role !== 'host')) return false;
-      return objectives.report(id, amount);
+      var changed = objectives.report(id, amount);
+      if (changed) tryStartBossEncounter();
+      return changed;
     }
     function clearCheckpoint() {
       if (disposed) return false;
@@ -891,7 +916,16 @@
       pushDebris: pushDebris,
       getDebrisState: getDebrisState,
       startWaveDefense: startWaveDefense,
-      startEncounters: function () { return !disposed && encounterDirector && (!networkSync || options.network.role === 'host') ? encounterDirector.start() : false; },
+      startEncounters: function () {
+        if (disposed || !encounterDirector || (networkSync && options.network.role !== 'host')) return false;
+        if (stage.bossEncounter) return tryStartBossEncounter();
+        return encounterDirector.start();
+      },
+      getBossEncounterSnapshot: function () {
+        return Object.freeze({ configured: !!stage.bossEncounter, started: bossEncounterStarted,
+          triggerObjectiveId: stage.bossEncounter ? stage.bossEncounter.triggerObjectiveId : null,
+          state: encounterDirector ? encounterDirector.getSnapshot().state : 'unconfigured' });
+      },
       getEncounterSnapshot: function () { return encounterDirector ? encounterDirector.getSnapshot() : null; },
       reportEncounterEnemyDefeated: function (id) {
         if (disposed || !encounterDirector || (networkSync && options.network.role !== 'host')) return false;
