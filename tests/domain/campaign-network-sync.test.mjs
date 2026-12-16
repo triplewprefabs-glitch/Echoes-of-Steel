@@ -789,3 +789,65 @@ test("client boss damage intent is applied by host and replicated back as author
   host.dispose();
   client.dispose();
 });
+
+
+test("defeated metallic worm boss state reaches every cooperative client exactly as authoritative state", async () => {
+  const Network = await load();
+  const bus = createBus();
+  const enemy = {
+    actorId: "stage-7:boss:worm-3",
+    position: { x: 18, y: 1, z: 0 },
+    hp: 150,
+    maxHp: 150,
+    facing: 1,
+    destroyed: false,
+    boss: { type: "metal_worm", phase: "surface-attack", phaseIndex: 3, attackIndex: 2 }
+  };
+  const received = { guestA: [], guestB: [] };
+  const host = Network.create({
+    role: "host",
+    sessionId: "worm-defeat-replication",
+    localPlayerId: "host",
+    playerIds: ["host", "guestA", "guestB"],
+    transport: bus.endpoint(),
+    tickInterval: 0.05,
+    getLocalSnapshot: () => ({ player: player("host", 0), enemies: [enemy] }),
+    authorizeCombatIntent: intent => intent.actorId === enemy.actorId && intent.damage <= 100,
+    onCombatIntent: intent => {
+      enemy.hp = Math.max(0, enemy.hp - intent.damage);
+      enemy.destroyed = enemy.hp === 0;
+    }
+  });
+  const clients = ["guestA", "guestB"].map(id => Network.create({
+    role: "client",
+    sessionId: "worm-defeat-replication",
+    localPlayerId: id,
+    hostPlayerId: "host",
+    playerIds: ["host", "guestA", "guestB"],
+    transport: bus.endpoint(),
+    tickInterval: 0.05,
+    getLocalSnapshot: () => ({ player: player(id, id === "guestA" ? 1 : 2), enemies: [] }),
+    onEnemyState: state => received[id].push(state)
+  }));
+
+  assert.equal(clients[0].sendCombatIntent({
+    targetType: "enemy", actorId: enemy.actorId, damage: 75
+  }), true);
+  assert.equal(enemy.hp, 75);
+  assert.equal(clients[1].sendCombatIntent({
+    targetType: "enemy", actorId: enemy.actorId, damage: 75
+  }), true);
+  assert.equal(enemy.hp, 0);
+  assert.equal(enemy.destroyed, true);
+
+  host.update(0.05);
+  clients.forEach(client => client.update(0.05));
+  for (const id of ["guestA", "guestB"]) {
+    assert.ok(received[id].some(state => state.actorId === enemy.actorId &&
+      state.hp === 0 && state.maxHp === 150 && state.destroyed === true),
+    id + " receives the defeated boss state from the host");
+  }
+  assert.equal(enemy.hp, 0, "client replication never reapplies combat damage");
+  host.dispose();
+  clients.forEach(client => client.dispose());
+});
