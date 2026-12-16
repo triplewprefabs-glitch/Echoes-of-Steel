@@ -728,3 +728,64 @@ test("network sync rejects malformed boss phase and attack metadata", async () =
   })), false);
   sync.dispose();
 });
+
+
+test("client boss damage intent is applied by host and replicated back as authoritative boss health", async () => {
+  const Network = await load();
+  const bus = createBus();
+  const enemy = {
+    actorId: "stage-7:boss:worm-2",
+    position: { x: 12, y: 1, z: 0 },
+    hp: 300,
+    maxHp: 300,
+    facing: 1,
+    destroyed: false,
+    boss: { type: "metal_worm", phase: "surface-attack", phaseIndex: 2, attackIndex: 1 }
+  };
+  const clientStates = [];
+  const host = Network.create({
+    role: "host",
+    sessionId: "boss-combat-replication",
+    localPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: bus.endpoint(),
+    tickInterval: 0.05,
+    getLocalSnapshot: () => ({
+      player: player("host", 0),
+      enemies: [enemy]
+    }),
+    authorizeCombatIntent: intent => intent.actorId === enemy.actorId &&
+      intent.targetType === "enemy" && intent.damage <= 100,
+    onCombatIntent: intent => {
+      enemy.hp = Math.max(0, enemy.hp - intent.damage);
+      enemy.destroyed = enemy.hp === 0;
+    }
+  });
+  const client = Network.create({
+    role: "client",
+    sessionId: "boss-combat-replication",
+    localPlayerId: "guest",
+    hostPlayerId: "host",
+    playerIds: ["host", "guest"],
+    transport: bus.endpoint(),
+    tickInterval: 0.05,
+    getLocalSnapshot: () => ({ player: player("guest", 1), enemies: [] }),
+    onEnemyState: state => clientStates.push(state)
+  });
+
+  assert.equal(client.sendCombatIntent({
+    targetType: "enemy",
+    actorId: enemy.actorId,
+    damage: 75,
+    hitPosition: { x: 12, y: 1, z: 0 }
+  }), true);
+  assert.equal(enemy.hp, 225, "host applies the accepted hit to its authoritative boss state");
+  host.update(0.05);
+  client.update(0.05);
+  assert.ok(clientStates.some(state => state.actorId === enemy.actorId &&
+    state.hp === 225 && state.maxHp === 300),
+  "client receives the host's updated boss health for its health bar");
+  assert.equal(enemy.hp, 225, "replication does not apply the same hit a second time");
+  host.dispose();
+  client.dispose();
+});
