@@ -530,3 +530,62 @@ test("campaign boss encounter waits for its objective trigger and then starts ex
     "a defeated campaign boss cannot be counted twice");
   session.dispose();
 });
+
+test("campaign session connects gameplay destruction events to boss encounter completion exactly once", async () => {
+  const ctx = await load();
+  setup(ctx);
+  const spawned = [];
+  const despawned = [];
+  const session = ctx.MWCampaignSession.create({
+    BABYLON: {}, scene: {},
+    stage: {
+      id: "worm-session-integration",
+      objectives: [{
+        id: "lava-gate", type: "destroy", targetId: "lava-gate",
+        description: "Open the lava route", count: 1
+      }],
+      bossEncounter: { triggerObjectiveId: "lava-gate" },
+      encounters: {
+        autoStart: false,
+        spawnPoints: [{ id: "entry", anchorId: "ship-spawn", offset: { x: 0, y: 0, z: 0 } }],
+        waves: [{ units: [{
+          enemyDefinitionId: "giant-metallic-worm",
+          count: 3,
+          scaleWithCoop: false,
+          spawnPointId: "entry"
+        }] }]
+      }
+    },
+    cooperativePlayerIds: ["host", "guest"],
+    originalMech: { mechDefinitionId: "starter", loadout: {} },
+    mechState: {}, resolveMechStats() {},
+    spawnEncounterEnemy(definitionId) {
+      const id = "worm-" + (spawned.length + 1);
+      spawned.push({ id, definitionId });
+      return id;
+    },
+    despawnEncounterEnemy(id) { despawned.push(id); }
+  });
+
+  ctx.__campaignRuntimeOptions.onStructureDestroyed({ id: "lava-gate" });
+  session.update(0.016);
+  assert.deepEqual(spawned.map(item => item.id), ["worm-1", "worm-2", "worm-3"]);
+
+  const onEnemyDestroyed = ctx.__campaignGameplayOptions.onEnemyDestroyed;
+  assert.equal(typeof onEnemyDestroyed, "function");
+  onEnemyDestroyed({ actorId: "worm-1" });
+  assert.equal(session.getEncounterSnapshot().state, "active");
+  assert.equal(session.getEncounterSnapshot().defeated, 1);
+  onEnemyDestroyed({ actorId: "worm-1" });
+  assert.equal(session.getEncounterSnapshot().defeated, 1,
+    "duplicate destruction callbacks must not count the same worm twice");
+  onEnemyDestroyed({ actorId: "worm-2" });
+  assert.equal(session.getEncounterSnapshot().state, "active");
+  onEnemyDestroyed({ actorId: "worm-3" });
+
+  assert.equal(session.getEncounterSnapshot().state, "victory");
+  assert.equal(session.getEncounterSnapshot().defeated, 3);
+  assert.deepEqual(despawned, ["worm-1", "worm-2", "worm-3"]);
+  session.dispose();
+});
+
